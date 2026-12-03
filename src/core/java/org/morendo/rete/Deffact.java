@@ -178,13 +178,15 @@ public class Deffact implements Fact {
                 return value;
             } else if (value instanceof java.util.Collection<?> c) {
                 return c.toArray();
+            } else if (value == null) {
+                // a call that gave nothing: no field
+                return new Object[0];
             }
             return new Object[] {value};
         }
-        if (target.getValueType() == ValueType.STRING && value != null) {
-            return value.toString();
-        }
-        return value;
+        // a call that gave nothing (Java null) is nil: a null slot value threw in slotHash. The
+        // slot's type is checked when the fact is asserted (Deftemplate.typedValue)
+        return value == null ? Symbol.NIL : value;
     }
 
     /**
@@ -458,23 +460,14 @@ public class Deffact implements Fact {
             // probably need to revisit this and make sure
             if (this.slots[idx].value instanceof FunctionParam2 fp2) {
                 slts[idx].value = callValue(slts[idx], fp2.evaluate());
-            } else if (this.slots[idx].value instanceof BoundParam) {
-                if (slts[idx].getValueType() == ValueType.STRING) {
-                    slts[idx].value = ((BoundParam) this.slots[idx].value).getValue().toString();
-                } else {
-
-                    /* The below does not work, at least in OpenJDK 11.
-
-                     slts[idx].value = ((BoundParam) this.slots[idx].value)
-                    .getValue();
-
-                     However, the below does - although the two should be equivalent,
-                     for some reason the intermediate object seems to be rewuired.
-                     */
-
-                    Object v = this.slots[idx].value;
-                    slts[idx].value = ((BoundParam) v).getValue();
-                }
+            } else if (this.slots[idx].value instanceof BoundParam bp) {
+                // the variable's value; nil for none (a STRING slot's toString threw on null,
+                // and the type is checked when the fact is asserted)
+                Object val = bp.getValue();
+                slts[idx].value =
+                        slts[idx] instanceof MultiSlot
+                                ? callValue(slts[idx], val)
+                                : (val == null ? Symbol.NIL : val);
             } else if (this.slots[idx] instanceof MultiSlot) {
                 // it's multislot so we have to replace the bound values
                 // correctly

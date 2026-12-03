@@ -1472,4 +1472,27 @@ public class Bugs02Test {
                                 (fire)
                                 """));
     }
+
+    // ---- 3.9: a call that gives no value in a slot
+
+    @Test
+    public void callWithoutAValueInASlot() {
+        assertEquals(
+                "f-1 (_initialFact)|f-2 (p (x FALSE) (m FALSE) (s \"\") )"
+                        + "|f-4 (p (x 7) (m) (s \"xyz\") )|for a total of 3",
+                run(
+                        """
+                        (deftemplate p (slot x) (multislot m) (slot s (type STRING)))
+                        (deffunction nothing () (if FALSE then 1))
+                        (defrule r ?f <- (p (x 5))
+                          => (modify ?f (x (if FALSE then 1)) (m (nothing))))
+                        (defrule q (p (x 6)) => (bind ?w xyz) (assert (p (x 7) (s ?w))))
+                        (assert (p (x 5)))
+                        (fire)
+                        (assert (p (x 6)))
+                        (fire)
+                        (retract 3)
+                        (facts)
+                        """));
+    }
 }

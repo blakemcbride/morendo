@@ -106,7 +106,7 @@ unwatch & (unwatch <what>+) & Turns tracing off. \\
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-if & (if <test> then <expr>+ [else <expr>+]) & Conditional evaluation; returns the value of the last expression run. \\
+if & (if <test> then <expr>+ [else <expr>+]) & Conditional evaluation; returns the value of the last expression run, \fn{FALSE} when no branch runs. \\
 progn & (progn <expr>*) & Evaluates the expressions in order; returns the last value. \\
 while & (while <test> [do] <action>*) & Repeats the actions while the test is true; returns \fn{false}. \\
 loop-for-\br{}count & (loop-for-count (?<var> [<start>] <end>) [do] <action>*), (loop-for-count <n> <action>*) & Counts from \fn{start} (default 1) to \fn{end} inclusive with the variable bound, or runs \fn{n} times; returns \fn{false}. \\

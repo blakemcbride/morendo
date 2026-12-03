@@ -47,6 +47,9 @@ public class IfFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Object result = null;
+        // as in CLIPS, FALSE when no branch runs ((if FALSE then 1) answered Java null, which a
+        // slot could not hold)
+        boolean ran = false;
         if (params != null) {
             if (params.length >= 3) {
                 // CLIPS truth: anything but FALSE is true
@@ -60,6 +63,7 @@ public class IfFunction implements Function {
                         } else {
                             if ((conditionValue && !elseExpressions)
                                     || (!conditionValue && elseExpressions)) {
+                                ran = true;
                                 if (params[i] instanceof ValueParam) {
                                     ValueParam n = (ValueParam) params[i];
                                     result = n.getValue();
@@ -80,6 +84,9 @@ public class IfFunction implements Function {
                     }
                 }
             }
+        }
+        if (!ran) {
+            result = Boolean.FALSE;
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, result);
