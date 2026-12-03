@@ -38,7 +38,7 @@ public class SetFocusFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
@@ -48,7 +48,8 @@ public class SetFocusFunction implements Function {
             engine.setFocus(params[0].getStringValue());
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, focus);
+        DefaultReturnValue rv =
+                new DefaultReturnValue(ValueType.SYMBOL, org.morendo.rete.Symbol.of(focus));
         ret.addReturnValue(rv);
         return ret;
     }

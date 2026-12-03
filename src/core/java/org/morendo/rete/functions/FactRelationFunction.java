@@ -31,7 +31,7 @@ public class FactRelationFunction implements Function {
     public static final String FACT_RELATION = "fact-relation";
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
@@ -40,7 +40,9 @@ public class FactRelationFunction implements Function {
                 params != null && params.length == 1 ? FactLookup.find(engine, params[0]) : null;
         if (fact != null) {
             ret.addReturnValue(
-                    new DefaultReturnValue(ValueType.STRING, fact.getDeftemplate().getName()));
+                    new DefaultReturnValue(
+                            ValueType.SYMBOL,
+                            org.morendo.rete.Symbol.of(fact.getDeftemplate().getName())));
         } else {
             ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
         }

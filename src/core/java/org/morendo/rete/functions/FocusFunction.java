@@ -52,7 +52,8 @@ public class FocusFunction implements Function {
         if (params == null || params.length == 0) {
             ret.addReturnValue(
                     new DefaultReturnValue(
-                            ValueType.STRING, engine.getCurrentFocus().getModuleName()));
+                            ValueType.SYMBOL,
+                            org.morendo.rete.Symbol.of(engine.getCurrentFocus().getModuleName())));
             return ret;
         }
         Module[] mods = new Module[params.length];

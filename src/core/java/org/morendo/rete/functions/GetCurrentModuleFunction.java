@@ -43,13 +43,16 @@ public class GetCurrentModuleFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector rvector = new DefaultReturnVector();
         Module module = engine.getCurrentFocus();
-        DefaultReturnValue rval = new DefaultReturnValue(ValueType.STRING, module.getModuleName());
+        DefaultReturnValue rval =
+                // a symbol, as in CLIPS: (eq (get-current-module) MAIN) was FALSE
+                new DefaultReturnValue(
+                        ValueType.SYMBOL, org.morendo.rete.Symbol.of(module.getModuleName()));
         rvector.addReturnValue(rval);
         return rvector;
     }

@@ -1741,4 +1741,21 @@ public class Bugs02Test {
                         (printout t (stringp (get-member ?a status)) " " (get-member ?a status) crlf)
                         """));
     }
+
+    // ---- 4.6: functions that return names give symbols
+
+    @Test
+    public void nameFunctionsReturnSymbols() {
+        assertEquals(
+                "TRUE TRUE TRUE TRUE TRUE TRUE TRUE",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (bind ?id (assert (t (x 1))))
+                        (printout t (eq (get-current-module) MAIN) " " (eq (get-strategy) depth)
+                          " " (symbolp (get-strategy)) " " (symbolp (set-strategy depth))
+                          " " (eq (fact-relation ?id) t) " " (eq (focus) MAIN)
+                          " " (symbolp (set-focus MAIN)) crlf)
+                        """));
+    }
 }

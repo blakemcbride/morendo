@@ -40,7 +40,7 @@ public class SetStrategyFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
@@ -57,7 +57,8 @@ public class SetStrategyFunction implements Function {
             strategy = engine.getCurrentFocus().getStrategy().getName();
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, old);
+        DefaultReturnValue rv =
+                new DefaultReturnValue(ValueType.SYMBOL, org.morendo.rete.Symbol.of(old));
         ret.addReturnValue(rv);
         return ret;
     }

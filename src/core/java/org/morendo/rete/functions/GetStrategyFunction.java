@@ -38,13 +38,14 @@ public class GetStrategyFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         String current = engine.getCurrentFocus().getStrategy().getName();
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, current);
+        DefaultReturnValue rv =
+                new DefaultReturnValue(ValueType.SYMBOL, org.morendo.rete.Symbol.of(current));
         ret.addReturnValue(rv);
         return ret;
     }
