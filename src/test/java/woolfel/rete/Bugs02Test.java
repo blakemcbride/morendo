@@ -578,4 +578,22 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 6.1: a query join with no shared variable starts empty on every run
+
+    @Test
+    public void queryCrossJoinDoesNotKeepOldRows() {
+        assertEquals(
+                "1 1 0",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot y))
+                        (assert (a (x 1)))
+                        (assert (b (y 2)))
+                        (defquery q (declare (variables ?x)) (a (x ?x)) (b (y ?y)))
+                        (printout t (length$ (run-query q 1)) " " (length$ (run-query q 1)) " "
+                          (length$ (run-query q 3)) crlf)
+                        """));
+    }
 }

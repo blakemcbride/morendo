@@ -17,7 +17,6 @@
 package org.morendo.rete.query;
 
 import org.morendo.rete.BaseNode;
-import org.morendo.rete.BetaMemory;
 import org.morendo.rete.Binding;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Index;
@@ -50,19 +49,9 @@ public class QueryZeroJoin extends QueryBaseJoin {
 
     /** clear will clear the lists */
     public void clear(WorkingMemory mem) {
-        Map<?, ?> leftmem = mem.getQueryBetaMemory(this);
-        Map<?, ?> rightmem = mem.getQueryRightMemory(this);
-        Iterator<?> itr = leftmem.keySet().iterator();
-        // first we iterate over the list for each fact
-        // and clear it.
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) leftmem.get(itr.next());
-            bmem.clear();
-        }
-        // now that we've cleared the list for each fact, we
-        // can clear the Map.
-        leftmem.clear();
-        rightmem.clear();
+        // the left memory holds tuples, the right one facts
+        mem.<Map<?, ?>>getQueryBetaMemory(this).clear();
+        mem.<Map<?, ?>>getQueryRightMemory(this).clear();
     }
 
     /**
@@ -73,10 +62,12 @@ public class QueryZeroJoin extends QueryBaseJoin {
      * @param engine
      */
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        // the query's own memories, which a run empties first (the rule memories it used kept
+        // every earlier run's facts)
+        Map<Index, Index> leftmem = mem.getQueryBetaMemory(this);
 
         leftmem.put(linx, linx);
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
+        Map<?, ?> rightmem = mem.getQueryRightMemory(this);
         Iterator<?> itr = rightmem.values().iterator();
         while (itr.hasNext()) {
             Fact rfcts = (Fact) itr.next();
@@ -92,9 +83,9 @@ public class QueryZeroJoin extends QueryBaseJoin {
      * @param engine
      */
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        Map<Fact, Fact> rightmem = mem.getQueryRightMemory(this);
         rightmem.put(rfact, rfact);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
+        Map<?, ?> leftmem = mem.getQueryBetaMemory(this);
         Iterator<?> itr = leftmem.values().iterator();
         while (itr.hasNext()) {
             Index bmem = (Index) itr.next();
