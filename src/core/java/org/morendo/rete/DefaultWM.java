@@ -846,6 +846,9 @@ public class DefaultWM implements WorkingMemory {
         this.alphaMemories.remove(node);
         this.betaLeftMemories.remove(node);
         this.betaRightMemories.remove(node);
+        // a removed rule's terminal memory too: it kept the fired matches, and their facts,
+        // until (clear)
+        this.terminalMemories.remove(node);
     }
 
     public Module removeModule(String name) {

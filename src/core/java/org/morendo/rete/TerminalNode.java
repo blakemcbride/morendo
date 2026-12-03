@@ -73,10 +73,12 @@ public abstract class TerminalNode extends BaseNode {
         long now = System.currentTimeMillis();
         boolean expired = false;
         for (Fact f : inx.getFacts()) {
-            if (f instanceof TemporalFact tf
+            // a multifield pattern passes the fact wrapped (it was never found expired)
+            if (f != null
+                    && f.base() instanceof TemporalFact tf
                     && tf.getExpirationTime() > 0
                     && tf.getExpirationTime() < now) {
-                engine.retractLater(f);
+                engine.retractLater(f.base());
                 expired = true;
             }
         }

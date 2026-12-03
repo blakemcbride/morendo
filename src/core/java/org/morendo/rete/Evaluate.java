@@ -105,8 +105,13 @@ public class Evaluate {
         }
         if (n instanceof java.math.BigDecimal bd) {
             java.math.BigDecimal stripped = bd.stripTrailingZeros();
-            if (stripped.scale() <= 0 && stripped.precision() - stripped.scale() < 19) {
-                return stripped.longValueExact();
+            // a whole number that fits a long keys as a long, as a Long of that value does (19
+            // digits keyed as a double, so 10^18 never matched a bean's long)
+            if (stripped.scale() <= 0) {
+                BigInteger whole = stripped.toBigIntegerExact();
+                if (whole.bitLength() < 64) {
+                    return whole.longValue();
+                }
             }
             return bd.doubleValue();
         }

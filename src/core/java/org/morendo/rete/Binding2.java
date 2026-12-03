@@ -109,8 +109,9 @@ public class Binding2 extends Binding {
                         // a global or a query parameter: its current value
                         vp.value = engine.getBinding(bp.getVariableName());
                     } else if (bp.column < 0) {
-                        // a fact binding, ?f
-                        Fact f = facts[bp.rowId];
+                        // a fact binding, ?f: the fact, not the wrapper a multifield pattern
+                        // passes ((eq ?r ?f) was false for the same fact)
+                        Fact f = facts[bp.rowId].base();
                         vp.value = f.getObjectInstance() != null ? f.getObjectInstance() : f;
                     } else {
                         vp.value = facts[bp.rowId].getSlotValue(bp.column);

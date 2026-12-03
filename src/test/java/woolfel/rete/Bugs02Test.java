@@ -1294,4 +1294,98 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 2.9: smaller node defects
+
+    /** Loads CLIPS text into an engine, returning what it printed. */
+    private static String load(Rete engine, String clips) {
+        StringWriter out = new StringWriter();
+        engine.addPrintWriter("load", out);
+        try {
+            engine.loadRuleset(new ByteArrayInputStream(clips.getBytes(StandardCharsets.UTF_8)));
+        } finally {
+            engine.removePrintWriter("load");
+        }
+        return out.toString().strip().replace(System.lineSeparator(), "|");
+    }
+
+    @Test
+    public void temporalJoinRetractsAfterAPurge() throws Exception {
+        for (String declare :
+                new String[] {"(relative-time 1)", "(relative-time 1) (interval-time 0)"}) {
+            Rete engine = new Rete();
+            try {
+                assertEquals(
+                        "100 r: f-3,f-2|for a total of 1",
+                        load(
+                                engine,
+                                "(deftemplate a (slot k) (slot n))\n"
+                                        + "(deftemplate b (slot k))\n"
+                                        + "(defrule r (a (k ?k) (n ?n))"
+                                        + " (temporal (declare ?t "
+                                        + declare
+                                        + ") (b (k ?k))) => (printout t \"r \" ?n crlf))\n"
+                                        + "(assert (b (k 1)))\n"
+                                        + "(assert (a (k 1) (n 1)))\n"
+                                        + "(agenda)\n"));
+                Thread.sleep(1300);
+                // a2 finds b out of its window and drops it; retracting a1 still takes back
+                // the (a1, b) activation
+                assertEquals(
+                        "for a total of 0",
+                        load(engine, "(assert (a (k 1) (n 2)))\n(retract 3)\n(agenda)\n"));
+            } finally {
+                engine.close();
+            }
+        }
+    }
+
+    @Test
+    public void alphaMemoryCountsTheFactsItHolds() {
+        Rete engine = new Rete();
+        try {
+            load(engine, "(deftemplate a (slot x))\n(assert (a (x 1)))\n(assert (a (x 2)))\n");
+            org.morendo.rete.Fact f1 = engine.getFactById(2);
+            org.morendo.rete.Fact f2 = engine.getFactById(3);
+            org.morendo.rete.HashedAlphaMemoryImpl mem =
+                    new org.morendo.rete.HashedAlphaMemoryImpl("m", engine);
+            org.morendo.rete.EqHashIndex key = new org.morendo.rete.EqHashIndex(new Object[] {"k"});
+            mem.addPartialMatch(key, f1, engine);
+            mem.addPartialMatch(key, f1, engine);
+            mem.removePartialMatch(key, f2);
+            mem.addPartialMatch(key, f2, engine);
+            assertEquals(2, mem.iterateAll().length);
+            mem.clear();
+            assertEquals(0, mem.iterateAll().length);
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void nodeDefectsInRules() {
+        assertEquals(
+                "big|ta fired valid|same",
+                run(
+                        """
+                        (deftemplate big (slot n))
+                        (defrule b (big (n 1000000000000000000)) => (printout t "big" crlf))
+                        (assert (big (n (* 1000000000 1000000000))))
+                        (fire)
+                        (deftemplate evt (multislot m))
+                        (defrule ta (declare (temporal-activation TRUE)) (evt (m x $?r))
+                          => (printout t "ta fired " (nth$ 1 ?r) crlf))
+                        (assert-temporal (evt (effective-time 0) (expiration-time 1) (m x old)))
+                        (assert-temporal
+                          (evt (effective-time 0) (expiration-time 4102444800000) (m x valid)))
+                        (fire)
+                        (deftemplate r (slot ref))
+                        (deftemplate m (multislot items))
+                        (defrule mk ?f <- (m (items a $?)) => (assert (r (ref ?f))))
+                        (defrule y ?f <- (m (items a $?)) (r (ref ?g&:(eq ?f ?g ?f)))
+                          => (printout t "same" crlf))
+                        (assert (m (items a b)))
+                        (fire)
+                        """));
+    }
 }

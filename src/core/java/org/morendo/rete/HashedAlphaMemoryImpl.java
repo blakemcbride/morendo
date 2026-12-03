@@ -42,13 +42,17 @@ public class HashedAlphaMemoryImpl {
     public int addPartialMatch(HashIndex index, Fact fact, Rete engine) {
         Map<Object, Object> matches = this.memory.get(index);
         int count = 0;
+        // the count follows the facts held: a fact added twice, or removed when absent, changed
+        // it, and iterateAll sized its array from it (AIOOBE)
         if (matches == null) {
             count = this.addNewPartialMatch(index, fact, engine);
+            this.counter++;
         } else {
-            matches.put(fact, fact);
+            if (matches.put(fact, fact) == null) {
+                this.counter++;
+            }
             count = matches.size();
         }
-        this.counter++;
         return count;
     }
 
@@ -65,6 +69,7 @@ public class HashedAlphaMemoryImpl {
             matches.clear();
         }
         this.memory.clear();
+        this.counter = 0;
     }
 
     public boolean isPartialMatch(HashIndex index, Fact fact) {
@@ -80,11 +85,12 @@ public class HashedAlphaMemoryImpl {
     public int removePartialMatch(HashIndex index, Fact fact) {
         Map<Object, Object> list = this.memory.get(index);
         if (list != null) {
-            list.remove(fact);
+            if (list.remove(fact) != null) {
+                this.counter--;
+            }
             if (list.size() == 0) {
                 this.memory.remove(index);
             }
-            this.counter--;
             return list.size();
         } else {
             return 0;
@@ -129,15 +135,11 @@ public class HashedAlphaMemoryImpl {
      * @return
      */
     public Object[] iterateAll() {
-        Object[] all = new Object[this.counter];
-        int idx = 0;
+        java.util.List<Object> all = new java.util.ArrayList<>();
         for (Map<Object, Object> f : this.memory.values()) {
-            for (Object fact : f.values()) {
-                all[idx] = fact;
-                idx++;
-            }
+            all.addAll(f.values());
         }
-        return all;
+        return all.toArray();
     }
 
     public Iterator<HashIndex> iterateIndexKeys() {

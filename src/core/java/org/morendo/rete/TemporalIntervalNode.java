@@ -40,14 +40,21 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         this.nextTime = lastTime + interval;
     }
 
+    /*
+     * The left memory holds a BetaMemory per tuple: the right facts it was joined with and passed
+     * on (when the interval released them). A retract takes those back, whatever the right memory
+     * holds now: stale facts are dropped from it, and a retract that looked there missed the
+     * combinations they had made.
+     */
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         long time = getRightTime();
-        Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
-        leftmem.put(linx, linx);
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        leftmem.put(linx, new BetaMemoryImpl(linx, engine));
         EqHashIndex inx = new EqHashIndex(NodeUtils.getLeftValues(hashBinds(), linx.getFacts()));
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         Iterator<?> itr = rightmem.iterator(inx);
         if (itr != null) {
+            List<Fact> stale = new ArrayList<>();
             while (itr.hasNext()) {
                 Fact vl = (Fact) itr.next();
                 if (vl != null) {
@@ -57,10 +64,13 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
                             this.partialMatches.put(newindx, newindx);
                         }
                     } else {
-                        removeFromPartialMatches(vl);
-                        rightmem.removePartialMatch(inx, vl);
+                        stale.add(vl);
                     }
                 }
+            }
+            for (Fact vl : stale) {
+                removeFromPartialMatches(vl);
+                rightmem.removePartialMatch(inx, vl);
             }
         }
         // the node should only propogate if it has reached the interval
@@ -72,25 +82,20 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(hashBinds(), rfact));
         rightmem.addPartialMatch(inx, rfact, engine);
-        // now that we've added the facts to the list, we
-        // proceed with evaluating the fact
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        // since there may be key collisions, we iterate over the
-        // values of the HashMap. If we used keySet to iterate,
-        // we could encounter a ClassCastException in the case of
-        // key collision.
-        Iterator<?> itr = leftmem.values().iterator();
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        Iterator<BetaMemory> itr = leftmem.values().iterator();
         while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
-            if (this.evaluate(linx.getFacts(), rfact, time, engine)) {
-                // now we propogate
-                Index newindx = linx.add(rfact);
+            BetaMemory bmem = itr.next();
+            if (this.evaluate(bmem.getLeftFacts(), rfact, time, engine)) {
+                Index newindx = bmem.getIndex().add(rfact);
                 this.partialMatches.put(newindx, newindx);
-            } else if (!fresh(linx.getFacts(), time)) {
-                // only a tuple out of its window is dropped (it used to be dropped on any
-                // binding mismatch)
-                removeFromPartialMatches(linx);
-                itr.remove();
+            } else if (!fresh(bmem.getLeftFacts(), time)) {
+                // a tuple out of its window joins nothing more; it stays while combinations it
+                // passed on stand, for its retract to take them back
+                removeFromPartialMatches(bmem.getIndex());
+                if (bmem.matchCount() == 0) {
+                    itr.remove();
+                }
             }
         }
         this.propogateAssert(engine, mem);
@@ -98,21 +103,19 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
 
     /** retract will evaluate and propogate retract immediately */
     public void retractLeft(Index linx, Rete engine, WorkingMemory mem) throws RetractException {
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        leftmem.remove(linx);
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        BetaMemory bmem = leftmem.remove(linx);
         // a match not yet released must not be released later
         removeFromPartialMatches(linx);
-        EqHashIndex eqinx = new EqHashIndex(NodeUtils.getLeftValues(hashBinds(), linx.getFacts()));
-        TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
-
-        // now we propogate the retract. To do that, we have
-        // merge each item in the list with the Fact array
-        // and call retract in the successor nodes
-        Iterator<?> itr = rightmem.iterator(eqinx);
-        if (itr != null) {
-            while (itr.hasNext()) {
-                propagateRetract(linx.add((Fact) itr.next()), engine, mem);
-            }
+        if (bmem == null) {
+            return;
+        }
+        List<Fact> joined = new ArrayList<>();
+        for (Iterator<?> itr = bmem.iterateRightFacts(); itr.hasNext(); ) {
+            joined.add((Fact) itr.next());
+        }
+        for (Fact right : joined) {
+            propagateRetract(linx.add(right), engine, mem);
         }
     }
 
@@ -124,13 +127,11 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         rightmem.removePartialMatch(inx, rfact);
         // a match not yet released must not be released later
         removeFromPartialMatches(rfact);
-        // now we see the left memory matched and remove it also
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
-            if (matches(linx.getFacts(), rfact, engine)) {
-                propagateRetract(linx.add(rfact), engine, mem);
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : new ArrayList<>(leftmem.values())) {
+            if (bmem.matched(rfact)) {
+                bmem.removeMatch(rfact);
+                propagateRetract(bmem.getIndex().add(rfact), engine, mem);
             }
         }
     }
@@ -168,10 +169,17 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
                 // without a function every collected match is passed on
                 proplist = new ArrayList<Object>(this.partialMatches.values());
             }
-            if (proplist.size() > 0) {
-                for (int idx = 0; idx < proplist.size(); idx++) {
-                    this.propagateAssert((Index) proplist.get(idx), engine, mem);
+            Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+            for (Object released : proplist) {
+                Index match = (Index) released;
+                Fact[] facts = match.getFacts();
+                // recorded on its tuple, which the retracts read
+                BetaMemory bmem =
+                        leftmem.get(new Index(java.util.Arrays.copyOf(facts, facts.length - 1)));
+                if (bmem != null) {
+                    bmem.addMatch(facts[facts.length - 1]);
                 }
+                this.propagateAssert(match, engine, mem);
             }
             proplist.clear();
             this.partialMatches.clear();

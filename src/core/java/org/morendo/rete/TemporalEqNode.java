@@ -4,7 +4,9 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.util.NodeUtils;
 
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 public class TemporalEqNode extends AbstractTemporalNode {
@@ -14,25 +16,37 @@ public class TemporalEqNode extends AbstractTemporalNode {
         super(id);
     }
 
+    /*
+     * The left memory holds a BetaMemory per tuple: the right facts it was joined with and passed
+     * on. A retract takes those back, whatever the right memory holds now: a stale right fact is
+     * dropped from the right memory when a newer tuple meets it, and a retract that looked there
+     * missed the combinations it made with older tuples.
+     */
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         long time = getRightTime();
-        Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
-        leftmem.put(linx, linx);
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        BetaMemory bmem = new BetaMemoryImpl(linx, engine);
+        leftmem.put(linx, bmem);
         EqHashIndex inx = new EqHashIndex(NodeUtils.getLeftValues(hashBinds(), linx.getFacts()));
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         Iterator<?> itr = rightmem.iterator(inx);
         if (itr != null) {
+            List<Fact> stale = new ArrayList<>();
             while (itr.hasNext()) {
                 Fact vl = (Fact) itr.next();
                 if (vl == null) {
                     continue;
                 }
                 if (vl.timeStamp() <= time) {
-                    // stale: it never joined this tuple, so there is nothing to retract
-                    rightmem.removePartialMatch(inx, vl);
+                    // out of the window for this and every later tuple
+                    stale.add(vl);
                 } else if (matches(linx.getFacts(), vl, engine)) {
+                    bmem.addMatch(vl);
                     this.propagateAssert(linx.add(vl), engine, mem);
                 }
+            }
+            for (Fact vl : stale) {
+                rightmem.removePartialMatch(inx, vl);
             }
         }
     }
@@ -42,31 +56,30 @@ public class TemporalEqNode extends AbstractTemporalNode {
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(hashBinds(), rfact));
         rightmem.addPartialMatch(inx, rfact, engine);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
         // since there may be key collisions, we iterate over the values of the HashMap
-        for (Object value : new java.util.ArrayList<>(leftmem.values())) {
-            Index linx = (Index) value;
+        for (BetaMemory bmem : new ArrayList<>(leftmem.values())) {
             // a combination is passed on once; one that does not match was never passed on,
             // so nothing is retracted for it
-            if (this.evaluate(linx.getFacts(), rfact, time, engine)) {
-                this.propagateAssert(linx.add(rfact), engine, mem);
+            if (this.evaluate(bmem.getLeftFacts(), rfact, time, engine)) {
+                bmem.addMatch(rfact);
+                this.propagateAssert(bmem.getIndex().add(rfact), engine, mem);
             }
         }
     }
 
     public void retractLeft(Index linx, Rete engine, WorkingMemory mem) throws RetractException {
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        leftmem.remove(linx);
-        EqHashIndex eqinx = new EqHashIndex(NodeUtils.getLeftValues(hashBinds(), linx.getFacts()));
-        TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = rightmem.iterator(eqinx);
-        if (itr != null) {
-            while (itr.hasNext()) {
-                Fact right = (Fact) itr.next();
-                if (matches(linx.getFacts(), right, engine)) {
-                    propagateRetract(linx.add(right), engine, mem);
-                }
-            }
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        BetaMemory bmem = leftmem.remove(linx);
+        if (bmem == null) {
+            return;
+        }
+        List<Fact> joined = new ArrayList<>();
+        for (Iterator<?> itr = bmem.iterateRightFacts(); itr.hasNext(); ) {
+            joined.add((Fact) itr.next());
+        }
+        for (Fact right : joined) {
+            propagateRetract(linx.add(right), engine, mem);
         }
     }
 
@@ -75,13 +88,12 @@ public class TemporalEqNode extends AbstractTemporalNode {
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         // first we remove the fact from the right
         rightmem.removePartialMatch(inx, rfact);
-        // then every combination it made goes, whatever the time now (it used to retract only
-        // inside the window, so an activation outlived its fact)
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        for (Object value : new java.util.ArrayList<>(leftmem.values())) {
-            Index linx = (Index) value;
-            if (matches(linx.getFacts(), rfact, engine)) {
-                propagateRetract(linx.add(rfact), engine, mem);
+        // then every combination it made goes, whatever the time now
+        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : new ArrayList<>(leftmem.values())) {
+            if (bmem.matched(rfact)) {
+                bmem.removeMatch(rfact);
+                propagateRetract(bmem.getIndex().add(rfact), engine, mem);
             }
         }
     }
