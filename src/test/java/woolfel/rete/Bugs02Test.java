@@ -1268,4 +1268,30 @@ public class Bugs02Test {
                 """)
                         .replace("f-1 (_initialFact)|f-2 (st (items a) (n 1) )|", ""));
     }
+
+    // ---- 2.8: a predicate join retracts what it passed on, not what the predicate says now
+
+    @Test
+    public void predicateJoinRetractsFromItsMemory() {
+        assertEquals(
+                "r 1 50",
+                run(
+                        """
+                        (defglobal ?*lim* = 10)
+                        (deftemplate a (slot v))
+                        (deftemplate b (slot v))
+                        (defrule r (a (v ?x)) (b (v ?y&:(> ?y (+ ?x ?*lim*))))
+                          => (printout t "r " ?x " " ?y crlf))
+                        (assert (a (v 1)))
+                        (bind ?b (assert (b (v 20))))
+                        (bind ?*lim* 100)
+                        (retract ?b)
+                        (fire)
+                        (bind ?*lim* 10)
+                        (bind ?c (assert (b (v 50))))
+                        (bind ?*lim* 100)
+                        (printout t "" crlf)
+                        (fire)
+                        """));
+    }
 }

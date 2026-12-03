@@ -19,7 +19,9 @@ package org.morendo.rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -113,13 +115,18 @@ public class PredicateBNode extends BaseJoin {
      */
     public void retractLeft(Index linx, Rete engine, WorkingMemory mem) throws RetractException {
         Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        leftmem.remove(linx);
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = rightmem.keySet().iterator();
-        if (itr != null) {
-            while (itr.hasNext()) {
-                propagateRetract(linx.add((Fact) itr.next()), engine, mem);
-            }
+        // the combinations passed on are the ones the tuple's memory recorded (every right fact
+        // was retracted with it, matched or not)
+        BetaMemory bmem = (BetaMemory) leftmem.remove(linx);
+        if (bmem == null) {
+            return;
+        }
+        List<Fact> matched = new ArrayList<>();
+        for (Iterator<?> itr = bmem.iterateRightFacts(); itr.hasNext(); ) {
+            matched.add((Fact) itr.next());
+        }
+        for (Fact rfact : matched) {
+            propagateRetract(linx.add(rfact), engine, mem);
         }
     }
 
@@ -137,7 +144,9 @@ public class PredicateBNode extends BaseJoin {
         Iterator<?> itr = leftmem.values().iterator();
         while (itr.hasNext()) {
             BetaMemory bmem = (BetaMemory) itr.next();
-            if (this.evaluate(bmem.getLeftFacts(), rfact, engine)) {
+            // what matched when the fact came, not the predicate now: a global or a side
+            // effect may have changed its answer, and the match passed on stayed
+            if (bmem.matched(rfact)) {
                 bmem.removeMatch(rfact);
                 propagateRetract(bmem.getIndex().add(rfact), engine, mem);
             }
