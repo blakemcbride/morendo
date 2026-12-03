@@ -316,6 +316,12 @@ public class Deftemplate implements Template, Serializable {
             requireSlot(s.getName());
             for (int idx = 0; idx < values.length; idx++) {
                 if (values[idx].getName().equals(s.getName())) {
+                    if (!(values[idx] instanceof MultiSlot)
+                            && s.value instanceof Object[] none
+                            && none.length == 0) {
+                        // (x) with no value: a single slot keeps its default
+                        break;
+                    }
                     if (s instanceof MultiSlot multiSlot && !(s.value instanceof BoundParam)) {
                         // since the value is multislot, we have to
                         // check for boundparams

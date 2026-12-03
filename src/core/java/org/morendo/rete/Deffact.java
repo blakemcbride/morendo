@@ -345,6 +345,16 @@ public class Deffact implements Fact {
         for (int idx = 0; idx < updates.length; idx++) {
             BaseSlot uslot = updates[idx];
             BaseSlot target = this.slots[uslot.getId()];
+            if (!(target instanceof MultiSlot)
+                    && uslot.value instanceof Object[] none
+                    && none.length == 0) {
+                throw new IllegalArgumentException(
+                        "slot "
+                                + target.getName()
+                                + " of template "
+                                + this.deftemplate.getName()
+                                + " takes one value");
+            }
             if (uslot.value instanceof BoundParam bp) {
                 Object val = engine.getBinding(bp.getVariableName());
                 target.value = target instanceof MultiSlot ? callValue(target, val) : val;
@@ -357,7 +367,10 @@ public class Deffact implements Fact {
                 this.slots[uslot.getId()].value =
                         callValue(this.slots[uslot.getId()], fp2.evaluate());
             } else {
-                this.slots[uslot.getId()].value = uslot.value;
+                // one value in a multislot is a list of one ((items a) was stored as a, so a
+                // modify to the same value was taken for a change)
+                target.value =
+                        target instanceof MultiSlot ? callValue(target, uslot.value) : uslot.value;
             }
         }
         this.timeStamp = System.currentTimeMillis();

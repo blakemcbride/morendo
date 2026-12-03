@@ -147,7 +147,9 @@ because their arguments are not expressions:
 A slot value is a literal, a variable or a call, evaluated when the fact
 is built; a multislot lists several values, a variable or call that
 yields a list being spliced in. Inside \fn{assert} an empty
-\fn{(slot)} gives the slot its default, for a multislot the empty list.
+\fn{(slot)} gives the slot its default, for a multislot the empty list;
+in \fn{modify} and \fn{duplicate} it empties a multislot and is an error
+for a single slot.
 
 \section{Tokens}
 

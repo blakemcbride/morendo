@@ -1439,4 +1439,37 @@ public class Bugs02Test {
                                                 + "(fire)"));
         assertEquals("duplicate: template p has no slot named zz", e.getMessage());
     }
+
+    // ---- 3.8: a multislot modify to one value, and to no value
+
+    @Test
+    public void multislotModifyToOneValueAndToNone() {
+        assertEquals(
+                "touch|f-1 (_initialFact)|f-2 (m (items a) (n 4) )|f-3 (m (items) (n 4) )"
+                        + "|f-4 (m (items w) (n 4) )|f-5 (m (items) (n 9) )|for a total of 5",
+                run(
+                        """
+                        (deftemplate m (multislot items) (slot n (default 4)))
+                        (defrule touch ?f <- (m (items a))
+                          => (printout t "touch" crlf) (modify ?f (items a)))
+                        (assert (m (items a)))
+                        (fire)
+                        (defrule empty ?g <- (m (items x y) (n 4)) => (modify ?g (items)))
+                        (defrule dup ?g <- (m (items w)) => (duplicate ?g (items) (n 9)))
+                        (assert (m (items x y) (n)))
+                        (assert (m (items w)))
+                        (fire)
+                        (facts)
+                        """));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        run(
+                                """
+                                (deftemplate m (multislot items) (slot n))
+                                (defrule bad ?g <- (m (items z)) => (modify ?g (n)))
+                                (assert (m (items z)))
+                                (fire)
+                                """));
+    }
 }

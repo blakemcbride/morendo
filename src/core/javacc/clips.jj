@@ -1242,16 +1242,19 @@ void assertContents(List<Object> tokens) :
 {
   <LBRACE> exp = slotName() (body = checkMultiSlot())? <RBRACE>
   {
-    if (body != null) {
-      if (body instanceof Object[]) {
-        MultiSlot msl = new MultiSlot(exp.image);
-        msl.setValue(body);
-        tokens.add(msl);
-      } else {
-        Slot s = new Slot(exp.image);
-        s.setValue(body);
-        tokens.add(s);
-      }
+    if (body == null) {
+      // (items) with no value: the empty list (it was dropped, so a modify to the empty list
+      // did nothing); in an assert a single slot keeps its default
+      body = new Object[0];
+    }
+    if (body instanceof Object[]) {
+      MultiSlot msl = new MultiSlot(exp.image);
+      msl.setValue(body);
+      tokens.add(msl);
+    } else {
+      Slot s = new Slot(exp.image);
+      s.setValue(body);
+      tokens.add(s);
     }
     exp = null;
     body = null;
