@@ -310,7 +310,8 @@ public class Deffact implements Fact {
                             + Evaluate.factKey(this.slots[idx].value).hashCode();
         }
         if (this.objInstance != null) {
-            hash += this.objInstance.hashCode();
+            // the object itself, as slotEquals compares it
+            hash += System.identityHashCode(this.objInstance);
         }
         return hash;
     }
@@ -411,6 +412,12 @@ public class Deffact implements Fact {
      * @return
      */
     public boolean slotEquals(Fact fact) {
+        // the facts of two Java objects are two facts, however equal the objects and their
+        // properties (two beans with a value-based equals were taken for a duplicate, and the
+        // second never matched)
+        if (this.objInstance != ((Deffact) fact).objInstance) {
+            return false;
+        }
         boolean eq = true;
         BaseSlot[] cslots = ((Deffact) fact).slots;
         for (int idx = 0; idx < this.slots.length; idx++) {

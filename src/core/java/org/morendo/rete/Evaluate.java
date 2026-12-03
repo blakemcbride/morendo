@@ -239,8 +239,18 @@ public class Evaluate {
         if (!(right instanceof Number r)) {
             return false;
         }
-        if (isIntegral(left) && isIntegral(r)) {
+        if (isIntegral(left)
+                && isIntegral(r)
+                && !(left instanceof BigInteger)
+                && !(r instanceof BigInteger)) {
             return test(operator, Long.compare(left.longValue(), r.longValue()));
+        }
+        // exactly when both are finite: as doubles 9007199254740993 was not greater than
+        // 9007199254740992, and a BigInteger was cut to a long
+        java.math.BigDecimal a = exact(left);
+        java.math.BigDecimal b = exact(r);
+        if (a != null && b != null) {
+            return test(operator, a.compareTo(b));
         }
         double l = left.doubleValue();
         double d = r.doubleValue();
@@ -253,6 +263,22 @@ public class Evaluate {
             case GREATEREQUAL -> l >= d;
             default -> false;
         };
+    }
+
+    /** A number as a BigDecimal (a double by its decimal text), or null for NaN and infinity. */
+    private static java.math.BigDecimal exact(Number n) {
+        if (n instanceof java.math.BigDecimal bd) {
+            return bd;
+        } else if (n instanceof BigInteger bi) {
+            return new java.math.BigDecimal(bi);
+        } else if (n instanceof Double || n instanceof Float) {
+            double d = n.doubleValue();
+            return Double.isFinite(d) ? java.math.BigDecimal.valueOf(d) : null;
+        } else if (isIntegral(n)) {
+            return java.math.BigDecimal.valueOf(n.longValue());
+        }
+        double d = n.doubleValue();
+        return Double.isFinite(d) ? java.math.BigDecimal.valueOf(d) : null;
     }
 
     private static boolean isIntegral(Number n) {

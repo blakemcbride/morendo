@@ -179,12 +179,13 @@ public class DefaultWM implements WorkingMemory {
         if (!this.containsFact(f)) {
             this.deffactMap.put(fact.equalityIndex(), f);
             f.setFactId(engine);
+            // watched whether or not profiled (profiling silenced the watch)
+            if (this.watchFact) {
+                engine.writeMessage("==> " + fact.toFactString() + Constants.LINEBREAK, "t");
+            }
             if (this.profileAssert) {
                 this.assertFactWProfile(f);
             } else {
-                if (this.watchFact) {
-                    engine.writeMessage("==> " + fact.toFactString() + Constants.LINEBREAK, "t");
-                }
                 this.root.assertObject(f, engine, this);
             }
             engine.fireEngineEvent(
@@ -366,6 +367,9 @@ public class DefaultWM implements WorkingMemory {
         }
         this.betaRightMemories.clear();
         this.terminalMemories.clear();
+        // the queries' memories too (they were kept)
+        this.queryLeftMemories.clear();
+        this.queryRightMemories.clear();
         this.root.clear();
         this.focusStack.clear();
         this.contexts.clear();
@@ -485,8 +489,19 @@ public class DefaultWM implements WorkingMemory {
      * @param id
      * @return
      */
-    protected Fact createNSFact(Object data, Defclass dclass, long id) {
+    protected Fact createNSFact(Object data, Defclass dclass, long id) throws AssertException {
+        // the focus module's template, else any module's (it threw NullPointerException when
+        // the class was declared in another module)
         Deftemplate dft = (Deftemplate) getCurrentFocus().getTemplate(dclass);
+        for (Iterator<?> itr = this.modules.values().iterator(); dft == null && itr.hasNext(); ) {
+            Module mod = (Module) itr.next();
+            if (mod.containsTemplate(dclass)) {
+                dft = (Deftemplate) mod.getTemplate(dclass);
+            }
+        }
+        if (dft == null) {
+            throw new AssertException("Could not find the template");
+        }
         NSFact fact = new NSFact(dft, dclass, data, dft.getAllSlots(), id);
         return fact;
     }
@@ -863,12 +878,12 @@ public class DefaultWM implements WorkingMemory {
             return;
         }
         this.deffactMap.remove(fact.equalityIndex());
+        if (watchFact) {
+            engine.writeMessage("<== " + fact.toFactString() + Constants.LINEBREAK, "t");
+        }
         if (this.profileRetract) {
             this.retractFactWProfile(fact);
         } else {
-            if (watchFact) {
-                engine.writeMessage("<== " + fact.toFactString() + Constants.LINEBREAK, "t");
-            }
             this.root.retractObject(fact, engine, this);
         }
         engine.fireEngineEvent(

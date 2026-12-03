@@ -445,7 +445,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @return
      */
     public int fire(int count) throws ExecuteException {
-        return fireUpTo(count);
+        // a negative count runs to the end, as (run -1) does in CLIPS (it fired nothing)
+        return fireUpTo(count < 0 ? Integer.MAX_VALUE : count);
     }
 
     /**

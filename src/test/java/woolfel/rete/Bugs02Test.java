@@ -1571,4 +1571,75 @@ public class Bugs02Test {
                 RuntimeException.class,
                 () -> run("(defglobal ?*x* = 5)\n(clear)\n(printout t (+ ?*x* 1) crlf)"));
     }
+
+    // ---- 3.12: smaller engine defects
+
+    @Test
+    public void smallerEngineDefects() {
+        assertEquals(
+                "==> f-2 (t (x 1) )|==> f-3 (t (x 2) )|big|fired 3",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (watch facts)
+                        (profile assert-fact)
+                        (assert (t (x 1)))
+                        (unprofile all)
+                        (unwatch facts)
+                        (watch facts)
+                        (assert (t (x 2)))
+                        (unwatch facts)
+                        (deftemplate n (slot v))
+                        (defrule big (n (v ?v&:(> ?v 9007199254740992))) => (printout t "big" crlf))
+                        (assert (n (v 9007199254740993)))
+                        (assert (n (v 9007199254740992)))
+                        (deftemplate c (slot k))
+                        (defrule c1 (c (k ?k)) => (printout t "" ))
+                        (assert (c (k 1)))
+                        (assert (c (k 2)))
+                        (bind ?n (fire -1))
+                        (printout t "fired " ?n crlf)
+                        """));
+    }
+
+    /** A bean whose equals and hashCode go by its value. */
+    public static class ValueBean {
+        private final int v;
+
+        public ValueBean(int v) {
+            this.v = v;
+        }
+
+        public int getV() {
+            return this.v;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof ValueBean b && b.v == this.v;
+        }
+
+        @Override
+        public int hashCode() {
+            return this.v;
+        }
+    }
+
+    @Test
+    public void equalBeansAreTwoFacts() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(ValueBean.class, "vb");
+            engine.assertObject(new ValueBean(1), null, false, false);
+            engine.assertObject(new ValueBean(1), null, false, false);
+            assertEquals(
+                    "1|1|2",
+                    load(
+                            engine,
+                            "(defrule one (vb (v ?v)) => (printout t ?v crlf))\n"
+                                    + "(printout t (fire) crlf)\n"));
+        } finally {
+            engine.close();
+        }
+    }
 }

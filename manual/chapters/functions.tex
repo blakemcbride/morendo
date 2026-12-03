@@ -52,7 +52,7 @@ fact-index & (fact-index <fact>) & The id of a bound fact. \\
 fact-relation & (fact-relation <fact> | <id>) & The template name of a fact. \\
 fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{false} for an unknown fact or slot. \\
 facts & (facts) & Prints working memory. \\
-fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations; returns the number fired. This is CLIPS's \fn{run}. \\
+fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations (a negative \fn{n} fires them all); returns the number fired. This is CLIPS's \fn{run}. \\
 focus & (focus [<module>+]) & Without arguments, returns the name of the module in focus; with modules, pushes them so the first is in focus, and returns TRUE. \\
 get-\br{}current-\br{}module & (get-current-module) & Returns the current module's name. \\
 gensym, gensym* & (gensym) & A new symbol \fn{gen1}, \fn{gen2}, ...; \fn{gensym*} skips names in use as variables. \\

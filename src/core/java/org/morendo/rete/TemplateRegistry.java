@@ -155,7 +155,9 @@ public class TemplateRegistry {
             }
             this.defclass.remove(clzz);
             this.defclassByName.remove(clzz.getName());
-            this.templateToDefclass.remove(clzz.getName());
+            // keyed by template name (it removed the class name, which differs when the
+            // template was given another name)
+            this.templateToDefclass.remove(template.getName());
             this.classToTemplate.remove(clzz);
             return true;
         }

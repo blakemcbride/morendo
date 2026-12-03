@@ -69,13 +69,19 @@ public final class MessageRouter {
     /** A parsed command waiting to be executed, and the channel it came from. */
     public record CommandObject(Object command, String channelId) {}
 
+    /** The command thread's stack size in bytes: 256 MB, some 30 times a thread's default. */
+    static final long COMMAND_STACK = 256L * 1024 * 1024;
+
     public MessageRouter(Rete engine) {
         this.engine = engine;
         this.interpreter = new CLIPSInterpreter(engine);
+        // a stack of its own, larger than a thread's default: a deffunction recursing 1600
+        // levels deep overflowed it (the memory is reserved, and used only as deep as needed)
         this.commandThread =
                 Thread.ofPlatform()
                         .name("morendo-router")
                         .daemon(true)
+                        .stackSize(COMMAND_STACK)
                         .unstarted(this::runCommands);
         this.commandThread.start();
     }
