@@ -1920,4 +1920,21 @@ public class Bugs02Test {
                 run("(printout t (add-minutes 1.5 \"2026-01-01T00:00:00Z\") crlf)"));
         assertThrows(RuntimeException.class, () -> run("(add-hours 1 \"garbage\")"));
     }
+
+    // ---- 5.3: use-macro without the macro classes keeps reflection
+
+    @Test
+    public void useMacroWithoutClasses() {
+        assertEquals(
+                "woolfel.examples.model.Address|f-2 (woolfel.examples.model.Address (accountId nil)"
+                        + " (city nil) (state nil) (street1 nil) (street2 nil) (zip nil) )",
+                run("""
+                (defclass woolfel.examples.model.Address)
+                (use-macro woolfel.examples.model.Address)
+                (bind ?a (new woolfel.examples.model.Address))
+                (definstance ?a woolfel.examples.model.Address)
+                (facts woolfel.examples.model.Address)
+                """)
+                        .replace("|for a total of 1", ""));
+    }
 }

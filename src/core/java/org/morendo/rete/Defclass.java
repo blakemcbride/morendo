@@ -499,12 +499,13 @@ public final class Defclass {
                 Class<?> wclzz = cl.loadClass(write);
                 WriteMacro wmacro = (WriteMacro) wclzz.getDeclaredConstructor().newInstance();
                 macro.setWriteMacro(wmacro);
-            } catch (ClassNotFoundException exc) {
-            } catch (InstantiationException e) {
-            } catch (IllegalAccessException e) {
+                macrolist.add(macro);
             } catch (Exception e) {
+                // a macro class is missing: the macros are not used (a macro without its
+                // classes was added all the same, and every later assert of the class threw
+                // NullPointerException)
+                return;
             }
-            macrolist.add(macro);
         }
         // only set the macros if we could load all of them
         // otherwise don't set the macros or the flag
