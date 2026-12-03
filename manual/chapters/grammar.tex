@@ -82,6 +82,8 @@ in \fn{<declare>} may appear in any order; each is optional.
 <ce>          ::= [ ?var <- ] <pattern>
                 | ( not <pattern> )
                 | ( not ( and <group-element>+ ) )
+                | ( not ( or <ce>+ ) ) | ( not ( not <ce> ) )
+                | ( not ( exists <ce>+ ) ) | ( not ( test ( <call> ) ) )
                 | ( test ( <call> ) )
                 | ( and <ce>+ )
                 | ( or <ce>+ )

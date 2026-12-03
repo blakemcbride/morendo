@@ -381,10 +381,14 @@ public class CLIPSParser {
         list.add(mc);
     }
 
-    /** Whether the token at i opens an element whose negation is (not (or ...)), (not (not ...)), (not (test ...)). */
+    /**
+     * Whether the token at i opens an element whose negation is taken: (not (or ...)),
+     * (not (not ...)), (not (test ...)), (not (exists ...)).
+     */
     private boolean negatableElement(int i) {
         int kind = getToken(i).kind;
-        return kind == TEST || ((kind == OR1 || kind == NOTCE) && startsConditionalElement(i));
+        return kind == TEST || kind == EXISTS
+            || ((kind == OR1 || kind == NOTCE) && startsConditionalElement(i));
     }
 
     /**
@@ -398,6 +402,16 @@ public class CLIPSParser {
             }
         } else if (ce instanceof AndCondition) {
             list.add(notAndCondition(((AndCondition) ce).getNestedConditionalElement()));
+        } else if (ce instanceof ExistCondition) {
+            // (not (exists A)) is (not A)
+            ExistCondition exc = (ExistCondition) ce;
+            ObjectCondition oc = new ObjectCondition();
+            oc.setTemplateName(exc.getTemplateName());
+            for (Constraint c : exc.getConstraints()) {
+                oc.addConstraint(c);
+            }
+            oc.setNegated(true);
+            list.add(oc);
         } else if (ce instanceof TestCondition) {
             TestCondition tc = (TestCondition) ce;
             tc.setNegated(!tc.isNegated());

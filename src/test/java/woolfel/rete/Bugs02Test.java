@@ -1058,4 +1058,27 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.20: (not (exists ...))
+
+    @Test
+    public void notExists() {
+        assertEquals(
+                "no b1|no pair|--",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot x))
+                        (defrule r (go) (not (exists (b (x 1)))) => (printout t "no b1" crlf))
+                        (defrule r2 (go) (not (exists (a (x ?v)) (b (x ?v))))
+                          => (printout t "no pair" crlf))
+                        (assert (go))
+                        (fire)
+                        (printout t "--" crlf)
+                        (assert (b (x 1)))
+                        (assert (a (x 1)))
+                        (fire)
+                        """));
+    }
 }

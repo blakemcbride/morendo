@@ -386,8 +386,8 @@ error. A \fn{defquery} pattern takes a multislot only whole, as
   for the facts bound so far when the call is false, as is
   \fn{(not (test (expr)))}. To negate several
   elements together, use \fn{(not (and ...))}. \fn{(not (or A B))} is
-  \fn{(not A) (not B)}, and \fn{(not (not A))} holds when \fn{A}
-  matches.
+  \fn{(not A) (not B)}, \fn{(not (not A))} holds when \fn{A}
+  matches, and \fn{(not (exists A))} is \fn{(not A)}.
 \item[\fn{(test (expr))}] Holds when the function call is true. Variables
   used in it must be bound by earlier patterns. When a test grows into
   deeply nested calls, a \fn{deffunction} with a descriptive name reads
