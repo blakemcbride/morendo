@@ -422,7 +422,7 @@ new & (new <classname> <arg>*) & Creates a Java object with the public construct
 call, member & (call <object> <method> <arg>*) & Invokes the object's public method that takes the arguments; the class need not be declared. \\
 get-\br{}member, set-\br{}member & (get-member <object> <property>) & Reads or writes a bean property. \\
 instanceof & (instanceof <object> <classname>) & Class test. \\
-load-package & (load-package <package>) & Registers a package prefix so short class names resolve. \\
+load-package & (load-package <package> | <class>) & Imports a package (\fn{java.util} or \fn{java.util.*}) or a class, so that \fn{new}, \fn{member} and \fn{instanceof} take short class names; a \fn{FunctionGroup} class is loaded instead. \\
 use-\br{}macro, generate-\br{}macro & (generate-macro <classname>) & Generate and load compiled property accessors that avoid reflection. \\
 \bottomrule
 \end{longtable}

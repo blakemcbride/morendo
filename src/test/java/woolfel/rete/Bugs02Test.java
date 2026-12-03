@@ -1951,4 +1951,19 @@ public class Bugs02Test {
                                 (definstance ?h)
                                 """));
     }
+
+    // ---- 5.5: load-package imports a package or a class
+
+    @Test
+    public void loadPackageImports() {
+        assertEquals(
+                "TRUE 1.5",
+                run(
+                        """
+                        (load-package java.util)
+                        (load-package "java.math.*")
+                        (bind ?l (new ArrayList))
+                        (printout t (instanceof ?l ArrayList) " " (new BigDecimal "1.5") crlf)
+                        """));
+    }
 }

@@ -60,8 +60,9 @@ public class ClassnameResolver {
         possibleNames.add(name);
         if (!isQualifiedClassname(name)) {
             for (String className : classes) {
+                // matched first (group() without it threw IllegalStateException)
                 Matcher matcher = classnamePattern.matcher(className);
-                if (matcher.group(2).equals(name)) {
+                if (matcher.matches() && matcher.group(2).equals(name)) {
                     possibleNames.add(className);
                 }
             }

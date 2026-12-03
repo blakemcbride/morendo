@@ -21,14 +21,11 @@ import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.FunctionGroup;
-import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.lang.reflect.InvocationTargetException;
 
 /**
  * @author Christian Ebert
@@ -47,41 +44,37 @@ public class LoadPackageFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Object o = null;
-        String classname = null;
-        if (params != null && params.length == 1) {
-            if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                classname = n.getStringValue();
-            } else if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                classname = String.valueOf(engine.getBinding(bp.getVariableName()));
-            } else if (params[0] instanceof FunctionParam2) {
-                FunctionParam2 n = (FunctionParam2) params[0];
-                n.setEngine(engine);
-                n.lookUpFunction();
-                ReturnVector rval = (ReturnVector) n.getValue();
-                classname = rval.firstReturnValue().getStringValue();
-            }
-            try {
-                Class<?> classDefinition = classnameResolver.resolveClass(classname);
-                o = classDefinition.getDeclaredConstructor().newInstance();
-                if (o instanceof FunctionGroup) {
-                    engine.declareFunctionGroup((FunctionGroup) o);
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected a package or class name");
+        }
+        String name = String.valueOf(params[0].getValue(engine, ValueType.STRING)).trim();
+        // a function group is loaded; any other class, and a package, is imported so that new,
+        // member and instanceof take its short names (only a function group was taken: (load-
+        // package java.util) failed with "Class java.util could not be found")
+        try {
+            if (name.endsWith(".*")) {
+                classnameResolver.addImport(name);
+            } else {
+                Class<?> found = null;
+                try {
+                    found = Class.forName(name);
+                } catch (ClassNotFoundException e) {
+                    // not a class: a package
                 }
-            } catch (ClassNotFoundException
-                    | InstantiationException
-                    | IllegalAccessException
-                    | SecurityException
-                    | IllegalArgumentException
-                    | InvocationTargetException
-                    | NoSuchMethodException e) {
-                engine.writeMessage(e.getMessage());
+                if (found == null) {
+                    classnameResolver.addImport(name + ".*");
+                } else if (FunctionGroup.class.isAssignableFrom(found)) {
+                    engine.declareFunctionGroup(
+                            (FunctionGroup) found.getDeclaredConstructor().newInstance());
+                } else {
+                    classnameResolver.addImport(name);
+                }
             }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException(getName() + ": " + e.getMessage(), e);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, o);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
         return ret;
     }
 
