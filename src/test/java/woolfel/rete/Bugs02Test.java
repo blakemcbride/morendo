@@ -212,4 +212,24 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.2: a repeated variable keeps its equality when the repeat carries a predicate
+
+    @Test
+    public void repeatedVariableWithPredicateOrChainKeepsEquality() {
+        assertEquals(
+                "r2 0 5|r1 5|r3 5|r1 5|r2 5 1|r3 5",
+                run(
+                        """
+                        (deftemplate p (slot a) (slot b) (slot c))
+                        (defrule r1 (p (a ?x) (b ?x&:(> ?x 1))) => (printout t "r1 " ?x crlf))
+                        (defrule r2 (p (c ?y) (a ?x) (b ?x&~?y)) => (printout t "r2 " ?x " " ?y crlf))
+                        (defrule r3 (p (b ?x&:(> ?x 1)) (a ?x)) => (printout t "r3 " ?x crlf))
+                        (assert (p (a 5) (b 7) (c 1)))
+                        (assert (p (a 5) (b 5) (c 1)))
+                        (assert (p (a 5) (b 5) (c 5)))
+                        (assert (p (a 0) (b 0) (c 5)))
+                        (fire)
+                        """));
+    }
 }

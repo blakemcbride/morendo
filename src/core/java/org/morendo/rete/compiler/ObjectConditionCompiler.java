@@ -105,6 +105,24 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             }
             for (int idx = 0; idx < constrs.length; idx++) {
                 Constraint cnstr = constrs[idx];
+                // a repeat of a variable another slot of this pattern declared that also carries
+                // a predicate or a chain, (b ?x&:(> ?x 1)) or (b ?x&~?y), must still equal that
+                // slot: the equality node comes first, then the constraint's own
+                BaseAlpha equality = repeatEquality(cnstr, local, templ);
+                if (equality != null) {
+                    if (first == null) {
+                        first = equality;
+                    } else {
+                        try {
+                            previous.addSuccessorNode(
+                                    equality, ruleCompiler.getEngine(), ruleCompiler.getMemory());
+                        } catch (AssertException e) {
+                            // send an event
+                        }
+                    }
+                    previous = equality;
+                    current = equality;
+                }
                 if (cnstr instanceof MultifieldConstraint mc) {
                     if (mc.getBase() >= 0) {
                         current = multifieldNode(mc, templ);
@@ -233,6 +251,37 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         }
         Integer declaring = local.get(bc.getVariableName());
         return declaring != null && declaring != Constraint.columnOf(bc, templ);
+    }
+
+    /**
+     * The equality node for a variable repeated in this pattern with a predicate or an intra-fact
+     * chain on it ({@link #isRepeatedLocal} covers the plain repeat), else null.
+     */
+    private BaseAlpha repeatEquality(Constraint c, Map<String, Integer> local, Template templ) {
+        String var;
+        if (c instanceof BoundConstraint bc
+                && !bc.getIsObjectBinding()
+                && !bc.getNegated()
+                && bc.hasIntraFactJoin()) {
+            var = bc.getVariableName();
+        } else if (c instanceof PredicateConstraint pc && pc.getVariableName() != null) {
+            var = pc.getVariableName();
+        } else {
+            return null;
+        }
+        if (templ.getSlot(c.getName()) == null) {
+            return null;
+        }
+        Integer declaring = local.get(var);
+        if (declaring == null || declaring == Constraint.columnOf(c, templ)) {
+            return null;
+        }
+        IntraFactNode ifnode = new IntraFactNode(ruleCompiler.getEngine().nextNodeId());
+        ifnode.setSlot(DefaultRuleCompiler.slotOf(c, templ));
+        ifnode.setRightSlot(DefaultRuleCompiler.slotAt(templ, declaring));
+        ifnode.incrementUseCount();
+        ifnode.setOperator(Operator.EQUAL);
+        return ifnode;
     }
 
     /** The alpha node comparing the slot with the slot that declared its variable. */
