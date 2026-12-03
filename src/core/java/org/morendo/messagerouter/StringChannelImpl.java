@@ -19,8 +19,10 @@ import org.morendo.parser.clips.TokenMgrError;
 
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class StringChannelImpl extends AbstractCommunicationChannel implements StringChannel {
 
@@ -38,42 +40,17 @@ public class StringChannelImpl extends AbstractCommunicationChannel implements S
     }
 
     public void executeCommand(String commandString, boolean blocked) {
+        alreadyReceived.clear();
+        if (blocked) {
+            executeCommand(commandString, alreadyReceived::add);
+            return;
+        }
         StringReader reader = new StringReader(commandString);
-        List<MessageEvent> commandMessages = blocked ? new LinkedList<MessageEvent>() : null;
         parser.ReInit(reader);
         Object command = null;
         try {
-            alreadyReceived.clear();
             while ((command = parser.basicExpr()) != null) {
                 router.enqueueCommand(command, getChannelId());
-                if (blocked) {
-                    try {
-                        while (blocked) {
-                            router.fillMessageList(getChannelId(), commandMessages);
-                            // done once the command's RESULT or ERROR is in, wherever it is in
-                            // the list (engine output may come after it), or when the router
-                            // has stopped, as after (exit): the command will never run
-                            boolean done = !router.isRunning();
-                            for (MessageEvent event : commandMessages) {
-                                if (event.getType() == MessageEvent.Type.RESULT
-                                        || event.getType() == MessageEvent.Type.ERROR) {
-                                    done = true;
-                                }
-                            }
-                            if (done) {
-                                alreadyReceived.addAll(commandMessages);
-                                commandMessages.clear();
-                                blocked = false;
-                            }
-                            if (blocked) {
-                                Thread.sleep(10);
-                            }
-                        }
-                    } catch (InterruptedException e) {
-                        /* TODO for now we just ignore this case */
-                    }
-                    blocked = true;
-                }
             }
         } catch (ParseException e) {
             router.postMessageEvent(
@@ -82,6 +59,48 @@ public class StringChannelImpl extends AbstractCommunicationChannel implements S
             router.postMessageEvent(
                     new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
             parser.ReInit(reader);
+        }
+    }
+
+    public void executeCommand(String commandString, Consumer<MessageEvent> sink) {
+        StringReader reader = new StringReader(commandString);
+        parser.ReInit(reader);
+        List<MessageEvent> batch = new ArrayList<>();
+        // the events used to be kept until the command ended, so a command printing without
+        // end filled the heap before anything was shown
+        router.startStreaming(getChannelId());
+        try {
+            Object command;
+            while ((command = parser.basicExpr()) != null) {
+                router.enqueueCommand(command, getChannelId());
+                // done once the command's RESULT or ERROR is in, or when the router has
+                // stopped, as after (exit): the command will never run
+                boolean done = false;
+                while (!done) {
+                    router.fillMessageList(getChannelId(), batch);
+                    done = !router.isRunning();
+                    for (MessageEvent event : batch) {
+                        if (event.getType() == MessageEvent.Type.RESULT
+                                || event.getType() == MessageEvent.Type.ERROR) {
+                            done = true;
+                        }
+                        sink.accept(event);
+                    }
+                    if (batch.isEmpty() && !done) {
+                        Thread.sleep(5);
+                    }
+                    batch.clear();
+                }
+            }
+        } catch (ParseException e) {
+            sink.accept(new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
+        } catch (TokenMgrError e) {
+            sink.accept(new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
+            parser.ReInit(reader);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            router.stopStreaming(getChannelId());
         }
     }
 

@@ -493,6 +493,14 @@ for (MessageEvent e : events) {
 engine.close();
 \end{lstlisting}
 
+\fn{executeCommand(text, true)} keeps the command's events until it
+ends. To handle them as they come instead, as the shell does, pass a
+consumer: \fn{channel.executeCommand(text, event -> ...)} returns once
+the last expression's result or error is in, and meanwhile the engine
+waits whenever ten thousand events are not yet taken, so a rule that
+prints without end runs no faster than the consumer and memory stays
+bounded.
+
 The router's command thread parses and executes each expression, so
 several channels may post commands concurrently and the engine still
 runs them one at a time. \fn{InterestType.ALL} makes a channel receive

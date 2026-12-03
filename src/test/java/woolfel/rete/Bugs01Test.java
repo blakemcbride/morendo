@@ -1414,4 +1414,61 @@ public class Bugs01Test {
                         (printout t (length$ (fact-slot-value 2 items)) crlf)
                         """));
     }
+
+    // ---- 10.14: the shell's channel hands output on as it comes, and the engine waits for it
+
+    @Test
+    public void aStreamingChannelBoundsTheWaitingOutput() {
+        Rete engine = new Rete();
+        try {
+            java.util.concurrent.atomic.AtomicInteger produced =
+                    new java.util.concurrent.atomic.AtomicInteger();
+            // a console writer sees each message as the engine writes it
+            engine.addPrintWriter(
+                    "count",
+                    new java.io.Writer() {
+                        @Override
+                        public void write(char[] buf, int off, int len) {
+                            if (len == 1 && buf[off] == 'n') {
+                                produced.incrementAndGet();
+                            }
+                        }
+
+                        @Override
+                        public void flush() {}
+
+                        @Override
+                        public void close() {}
+                    });
+            org.morendo.messagerouter.StringChannel channel =
+                    engine.getMessageRouter().openChannel("stream");
+            int[] consumed = {0};
+            int[] maxLead = {0};
+            Object[] last = {null};
+            channel.executeCommand(
+                    "(loop-for-count (?i 1 50000) (printout t n crlf))",
+                    event -> {
+                        last[0] = event.getType();
+                        if ("n".equals(event.getMessage())) {
+                            consumed[0]++;
+                            if (consumed[0] == 1) {
+                                // a slow terminal: the engine must wait, not run ahead
+                                try {
+                                    Thread.sleep(300);
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                }
+                            }
+                            maxLead[0] = Math.max(maxLead[0], produced.get() - consumed[0]);
+                        }
+                    });
+            assertEquals(50000, consumed[0]);
+            assertEquals(org.morendo.messagerouter.MessageEvent.Type.RESULT, last[0]);
+            assertTrue(
+                    maxLead[0] <= org.morendo.messagerouter.MessageRouter.STREAM_LIMIT,
+                    "the engine ran " + maxLead[0] + " lines ahead");
+        } finally {
+            engine.close();
+        }
+    }
 }

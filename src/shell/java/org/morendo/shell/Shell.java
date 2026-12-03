@@ -114,10 +114,13 @@ public class Shell {
     }
 
     /**
-     * Parses and executes the text, waiting for each expression's result, and prints the events.
+     * Parses and executes the text, printing each expression's output as it comes and then its
+     * result. (It used to print once the command had ended, so a rule loop printing without end
+     * showed nothing and ran out of memory.)
      */
     private void execute(String text) {
-        channel.executeCommand(text, true);
+        channel.executeCommand(text, this::print);
+        // anything that came after the last result
         List<MessageEvent> events = new ArrayList<>();
         channel.fillEventList(events);
         for (MessageEvent event : events) {

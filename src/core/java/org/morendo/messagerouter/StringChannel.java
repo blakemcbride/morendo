@@ -18,4 +18,14 @@ public interface StringChannel extends CommunicationChannel {
     public void executeCommand(String command);
 
     public void executeCommand(String command, boolean blocked);
+
+    /**
+     * Parses the text and executes its expressions one after another, handing every event of each
+     * (engine output, result, error, parse error) to the sink as soon as it arrives, on the calling
+     * thread. Returns once the last expression's result or error is in. While it runs the engine
+     * waits whenever {@link MessageRouter#STREAM_LIMIT} events are not yet handed over, so a
+     * command that prints without end runs no faster than the sink takes its output, and memory
+     * stays bounded.
+     */
+    public void executeCommand(String command, java.util.function.Consumer<MessageEvent> sink);
 }

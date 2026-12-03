@@ -199,6 +199,10 @@ line editing, collects input until the parentheses balance) does not call the pa
 sends each expression through a `StringChannel` on `messagerouter/MessageRouter`, whose daemon
 command thread takes it from a blocking queue, hands it to `CLIPSInterpreter`, and posts
 `MessageEvent`s (COMMAND, ENGINE output, RESULT or ERROR) that the channel reads back. The
+shell uses `StringChannel.executeCommand(text, sink)`, which hands each event to the sink as it
+arrives; while a channel streams, the router holds the command thread whenever
+`MessageRouter.STREAM_LIMIT` events are waiting for it, so a runaway loop's output stays bounded
+(the `true` variant still collects a command's events for `fillEventList`). The
 shell returns when the input ends or the engine is closed. `service/` wraps the same engine
 for embedding (`RuleService` -> `RuleApplication` -> `EngineContext`, JSON config in
 `samples/configuration`, plus a `servlet/` variant). Each application has an `EnginePool`

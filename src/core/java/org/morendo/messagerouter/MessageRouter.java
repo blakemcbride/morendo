@@ -56,6 +56,16 @@ public final class MessageRouter {
 
     private final Thread commandThread;
 
+    /**
+     * How many events a streaming channel may have waiting before the command thread stops to let
+     * it catch up.
+     */
+    public static final int STREAM_LIMIT = 10_000;
+
+    /** The channels handing their events on as they come (StringChannel's sink). */
+    private final java.util.Set<String> streaming =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** A parsed command waiting to be executed, and the channel it came from. */
     public record CommandObject(Object command, String channelId) {}
 
@@ -129,6 +139,44 @@ public final class MessageRouter {
                     }
                 }
             }
+        }
+        if (Thread.currentThread() == this.commandThread) {
+            awaitStreams();
+        }
+    }
+
+    /** A channel starts handing its events on as they come; see {@link #STREAM_LIMIT}. */
+    void startStreaming(String channelId) {
+        this.streaming.add(channelId);
+    }
+
+    void stopStreaming(String channelId) {
+        this.streaming.remove(channelId);
+    }
+
+    /**
+     * Holds the command thread while a streaming channel has {@link #STREAM_LIMIT} events waiting,
+     * until it takes them or stops streaming. Without it a command printing without end outran the
+     * shell and filled the heap.
+     */
+    private void awaitStreams() {
+        for (String id : this.streaming) {
+            while (this.streaming.contains(id) && pending(id) >= STREAM_LIMIT) {
+                try {
+                    Thread.sleep(1);
+                } catch (InterruptedException e) {
+                    // shutting down: let the command finish
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    private int pending(String channelId) {
+        synchronized (idToChannel) {
+            List<MessageEvent> messages = idToMessages.get(channelId);
+            return messages == null ? 0 : messages.size();
         }
     }
 
