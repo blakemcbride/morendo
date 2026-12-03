@@ -2310,4 +2310,23 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 1.23: the operator words + - * / are symbols where a value is expected
+
+    @Test
+    public void operatorWordsAreSymbols() {
+        assertEquals(
+                "(+ - * /)|a-b|TRUE|op + (- * /)|3 2.0",
+                run(
+                        """
+                        (printout t (create$ + - * /) crlf)
+                        (printout t (sym-cat a - b) crlf)
+                        (printout t (eq - -) crlf)
+                        (deftemplate t (slot op) (multislot ops))
+                        (assert (t (op +) (ops - * /)))
+                        (defrule r (t (op +) (ops $?o)) => (printout t "op + " ?o crlf))
+                        (fire)
+                        (printout t (- 5 2) " " (/ 8 4) crlf)
+                        """));
+    }
 }

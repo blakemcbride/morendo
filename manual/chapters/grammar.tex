@@ -171,6 +171,10 @@ operators & \fn{=> <<= <- + - * / < > <= >= = == <> != eq and or not \& | \texta
 \end{tabularx}
 \end{center}
 
+\fn{+ - * /} are also symbols wherever a value is expected, as in
+CLIPS: \fn{(create\$ + - * /)}, \fn{(sym-cat a - b)}, a slot value or a
+literal in a pattern.
+
 Reserved words that are tokens but appear in no production, and so are
 simply unusable as names: \fn{aggregate}, \fn{allowed-values},
 \fn{command}, \fn{describe-class}, \fn{logical}, \fn{no-loop},

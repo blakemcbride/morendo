@@ -1101,6 +1101,14 @@ void valueParams(List<Object> list) :
     list.add(vp);
   }
 |
+  tok = operatorSymbol()
+  {
+    vp = new ValueParam();
+    vp.setValueType(ValueType.SYMBOL);
+    vp.setValue(Symbol.of(tok.image));
+    list.add(vp);
+  }
+|
   exp = <NIL>
   {
     // the symbol nil, as an unset slot holds (Java null printed nothing, read as unbound in
@@ -1328,6 +1336,11 @@ Object slotValueType() :
     return Symbol.of(btoken.image);
   }
 |
+  btoken = operatorSymbol()
+  {
+    return Symbol.of(btoken.image);
+  }
+|
   // (slot nil): the slot holds nil, not its default
   <NIL>
   {
@@ -1342,6 +1355,19 @@ Token slotName() :
 }
 {
   ( t = <IDENTIFIER> | t = keywordSymbol() )
+  {
+    return t;
+  }
+}
+
+// the operator words + - * /, symbols where a value is expected, as in CLIPS (they were a
+// parse error anywhere but as a function name)
+Token operatorSymbol() :
+{
+  Token t;
+}
+{
+  ( t = <PLUS> | t = <MINUS> | t = <MULTIPLY> | t = <DIVIDE> )
   {
     return t;
   }
@@ -1418,6 +1444,11 @@ void arrayType(List<Object> tokens) :
   }
 |
   tval = keywordSymbol()
+  {
+    tokens.add(Symbol.of(tval.image));
+  }
+|
+  tval = operatorSymbol()
   {
     tokens.add(Symbol.of(tval.image));
   }
@@ -2307,6 +2338,14 @@ void propertyType(List<Object> list, Token identifier) :
   }
 |
   id = keywordSymbol()
+  {
+    vc = new LiteralConstraint();
+    vc.setName(identifier.image);
+    vc.setValue(Symbol.of(id.image));
+    list.add(vc);
+  }
+|
+  id = operatorSymbol()
   {
     vc = new LiteralConstraint();
     vc.setName(identifier.image);
