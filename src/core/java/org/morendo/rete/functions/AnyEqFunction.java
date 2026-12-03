@@ -19,6 +19,7 @@ package org.morendo.rete.functions;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
+import org.morendo.rete.Evaluate;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -28,7 +29,9 @@ import org.morendo.rete.ValueType;
 
 /**
  * @author Peter Lin Any equal is used to compare a literal value against one or more bindings. If
- *     any of the bindings is equal to the constant value, the function returns true.
+ *     any of the bindings is equal to the constant value, the function returns true. Values are
+ *     compared as a pattern compares them; the parser writes a connective constraint such as {@code
+ *     ?n&red|blue} with it.
  */
 public class AnyEqFunction implements Function {
 
@@ -50,7 +53,10 @@ public class AnyEqFunction implements Function {
         if (params != null && params.length > 1) {
             Object constant = params[0].getValue(engine, ValueType.OBJECT);
             for (int idx = 1; idx < params.length; idx++) {
-                if (constant.equals(params[idx].getValue(engine, ValueType.OBJECT))) {
+                // as a pattern compares: a symbol equals the string of its text, 1 equals 1.0
+                // (equals did neither, and a nil first value threw)
+                if (Evaluate.evaluateEqual(
+                        constant, params[idx].getValue(engine, ValueType.OBJECT))) {
                     eq = Boolean.TRUE;
                     break;
                 }

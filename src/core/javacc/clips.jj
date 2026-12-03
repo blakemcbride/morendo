@@ -118,6 +118,176 @@ public class CLIPSParser {
      * when another pattern bound them, joins); every literal is a literal constraint of its own.
      * A chain of literals only stays an AndLiteralConstraint.
      */
+    /** One term of a connective constraint: a literal, a variable, :(call) or =(call). */
+    static final class ConnTerm {
+        boolean negated;
+        /** 'l' literal, 'v' variable, ':' predicate call, '=' return-value call */
+        final char kind;
+        final Parameter param;
+
+        ConnTerm(char kind, Parameter param) {
+            this.kind = kind;
+            this.param = param;
+        }
+    }
+
+    private FunctionParam2 call(String name, List<Parameter> params) {
+        FunctionParam2 fp = new FunctionParam2();
+        fp.setFunctionName(name);
+        fp.setEngine(engine);
+        fp.setParameters(params.toArray(new Parameter[0]));
+        return fp;
+    }
+
+    private Parameter fieldTest(String field, ConnTerm t) {
+        Parameter test;
+        if (t.kind == ':') {
+            test = t.param;
+        } else {
+            // equal as a pattern compares: a symbol matches the string of its text
+            BoundParam own = new BoundParam();
+            own.setVariableName(field);
+            List<Parameter> args = new ArrayList<Parameter>();
+            args.add(own);
+            args.add(t.param);
+            test = call("any-eq", args);
+        }
+        if (t.negated) {
+            List<Parameter> args = new ArrayList<Parameter>();
+            args.add(test);
+            test = call("not", args);
+        }
+        return test;
+    }
+
+    /**
+     * A connective constraint the specific forms do not take, ?n&red|blue or ?v&:(> ?v 1)|0,
+     * becomes one predicate on the field: (or (and t11 t12 ...) (and t21 ...) ...), & binding
+     * tighter than |. A variable written first binds the field and the rest constrains it, as in
+     * CLIPS; without one the field gets a variable of its own.
+     */
+    private void addConnective(List<Object> list, String slot, String binder,
+            List<List<ConnTerm>> alternatives) {
+        String field = binder != null ? binder : "_c" + (++returnValueCounter);
+        List<Parameter> ors = new ArrayList<Parameter>();
+        for (List<ConnTerm> conj : alternatives) {
+            List<Parameter> ands = new ArrayList<Parameter>();
+            for (ConnTerm t : conj) {
+                ands.add(fieldTest(field, t));
+            }
+            ors.add(ands.size() == 1 ? ands.get(0) : call("and", ands));
+        }
+        PredicateConstraint pc = new PredicateConstraint();
+        pc.setName(slot);
+        pc.setVariableName(field);
+        pc.setFunctionName("or");
+        pc.addParameters(new ArrayList<Object>(ors));
+        list.add(pc);
+    }
+
+    /** The index of the token after the call that opens at token i, or -1. */
+    private int skipCall(int i) {
+        if (getToken(i).kind != LBRACE) {
+            return -1;
+        }
+        int depth = 0;
+        for (;; i++) {
+            Token t = getToken(i);
+            if (t.kind == EOF) {
+                return -1;
+            } else if (t.kind == LBRACE) {
+                depth++;
+            } else if (t.kind == RBRACE && --depth == 0) {
+                return i + 1;
+            }
+        }
+    }
+
+    private static boolean isPlainLiteral(int kind) {
+        return kind == IDENTIFIER || kind == STRING_LITERAL || kind == INTEGER_LITERAL
+            || kind == FLOATING_POINT_LITERAL;
+    }
+
+    /**
+     * True when the constraint at the next token is a connective that only the general form
+     * takes: & and | together, a variable, a call or nil, true, false or a keyword in a | chain,
+     * a call after the first term of an & chain, or a lone ~=(call) or :(call). The specific
+     * forms keep the rest (and their nodes).
+     */
+    private boolean generalConnective() {
+        int i = 1;
+        int terms = 0;
+        boolean and = false;
+        boolean or = false;
+        boolean variable = false;
+        boolean other = false;
+        boolean call = false;
+        boolean simplePredicate = false;
+        boolean loneCall = false;
+        while (true) {
+            Token t = getToken(i);
+            boolean tilde = false;
+            if (t.kind == TILDA) {
+                tilde = true;
+                t = getToken(++i);
+            }
+            if (t.kind == BIND2) {
+                // ?x&: is a variable, & and the predicate's colon
+                i = skipCall(i + 1);
+                if (i < 0) {
+                    return false;
+                }
+                simplePredicate = terms == 0 && !tilde;
+                variable = true;
+                and = true;
+                call = true;
+                terms += 2;
+            } else if (t.kind == BIND) {
+                variable = true;
+                terms++;
+                i++;
+            } else if ((t.kind == EQ3 || (t.kind == IDENTIFIER && t.image.equals(":")))
+                    && getToken(i + 1).kind == LBRACE) {
+                loneCall = terms == 0 && (tilde || t.kind != EQ3);
+                i = skipCall(i + 1);
+                if (i < 0) {
+                    return false;
+                }
+                call = true;
+                terms++;
+            } else if (isPlainLiteral(t.kind)) {
+                terms++;
+                i++;
+            } else if (t.kind == NIL || t.kind == TRUE || t.kind == TRUE2 || t.kind == FALSE
+                    || t.kind == FALSE2) {
+                other = true;
+                terms++;
+                i++;
+            } else {
+                return false;
+            }
+            int next = getToken(i).kind;
+            if (next == AND2) {
+                and = true;
+            } else if (next == OR2) {
+                or = true;
+            } else {
+                break;
+            }
+            i++;
+        }
+        if (terms == 1) {
+            return loneCall;
+        }
+        if (and && or) {
+            return true;
+        }
+        if (or) {
+            return variable || call || other;
+        }
+        return other || (call && !(simplePredicate && terms == 2));
+    }
+
     private void addAndChain(List<Object> list, String slot, Object head, boolean headNegated,
             List<Object> rest) {
         List<Object> all = new ArrayList<Object>();
@@ -1877,6 +2047,9 @@ void propertyType(List<Object> list, Token identifier) :
   MultiValue mv = null;
 }
 {
+  // & and | mixed, or a variable or a call in a | chain: ?n&red|blue, ?v&:(> ?v 1)|0, ?n|9
+  LOOKAHEAD({generalConnective()}) connective(list, identifier)
+|
   // (slot ?binding&:(> ?binding 3) )
   LOOKAHEAD(<BIND2>) predicateFunc(list,identifier)
   {
@@ -2065,6 +2238,121 @@ void propertyType(List<Object> list, Token identifier) :
       vc.setName(identifier.image);
       vc.setValue(null);
       list.add(vc);
+  }
+}
+
+// a connective constraint in general: [?var &] term ((& | "|") term)*, & binding tighter
+void connective(List<Object> list, Token identifier) :
+{
+  Token var = null;
+  List<List<ConnTerm>> alternatives = new ArrayList<List<ConnTerm>>();
+  List<ConnTerm> conj = new ArrayList<ConnTerm>();
+  ConnTerm call;
+}
+{
+  (
+    // ?v&:(call) ...: the variable binds the field, the predicate is the first term
+    LOOKAHEAD(<BIND2>) var = <BIND2> call = connectiveCall(':') { conj.add(call); }
+  |
+    LOOKAHEAD(<BIND><AND2>) var = <BIND> <AND2> connectiveTerm(conj)
+  |
+    connectiveTerm(conj)
+  )
+  (
+    <AND2> connectiveTerm(conj)
+  |
+    <OR2>
+    {
+      alternatives.add(conj);
+      conj = new ArrayList<ConnTerm>();
+    }
+    connectiveTerm(conj)
+  )*
+  {
+    alternatives.add(conj);
+    String binder = null;
+    if (var != null) {
+      binder = var.kind == BIND2 ? var.image.substring(1, var.image.length() - 2)
+          : var.image.substring(1);
+    }
+    addConnective(list, identifier.image, binder, alternatives);
+  }
+}
+
+// one term of a connective, ~ allowed; ?y&:(call) is two terms
+void connectiveTerm(List<ConnTerm> conj) :
+{
+  boolean negated = false;
+  Token tok;
+  Object val;
+  boolean bval;
+  ConnTerm term;
+  ValueParam vp;
+}
+{
+  [ <TILDA> { negated = true; } ]
+  (
+    tok = <BIND2> term = connectiveCall(':')
+    {
+      BoundParam bp = new BoundParam();
+      bp.setVariableName(tok.image.substring(0, tok.image.length() - 2));
+      ConnTerm v = new ConnTerm('v', bp);
+      v.negated = negated;
+      conj.add(v);
+      // the ~ belongs to the variable; the call is a term of its own
+      negated = false;
+    }
+  |
+    tok = <BIND>
+    {
+      BoundParam bp = new BoundParam();
+      bp.setVariableName(tok.image);
+      term = new ConnTerm('v', bp);
+    }
+  |
+    LOOKAHEAD(<EQ3><LBRACE>) <EQ3> term = connectiveCall('=')
+  |
+    LOOKAHEAD({getToken(1).kind == IDENTIFIER && getToken(1).image.equals(":")
+        && getToken(2).kind == LBRACE})
+    <IDENTIFIER> term = connectiveCall(':')
+  |
+    tok = <IDENTIFIER>
+    {
+      term = new ConnTerm('l', new ValueParam(ValueType.SYMBOL, Symbol.of(tok.image)));
+    }
+  |
+    val = typeExpr()
+    {
+      vp = new ValueParam();
+      vp.setValue(val);
+      vp.setValueType(val instanceof BigDecimal ? ValueType.BIG_DECIMAL : ValueType.STRING);
+      term = new ConnTerm('l', vp);
+    }
+  |
+    <NIL> { term = new ConnTerm('l', new ValueParam(ValueType.OBJECT, null)); }
+  |
+    bval = trueFalse() { term = new ConnTerm('l', new ValueParam(ValueType.BOOLEAN_OBJECT, bval)); }
+  )
+  {
+    term.negated = negated;
+    conj.add(term);
+  }
+}
+
+// the (call) of a :(call) or =(call) term
+ConnTerm connectiveCall(char kind) :
+{
+  Object body;
+}
+{
+  <LBRACE> body = expr() <RBRACE>
+  {
+    ShellFunction sf = (ShellFunction) body;
+    FunctionParam2 fp = new FunctionParam2();
+    fp.setFunctionName(sf.getName());
+    fp.setEngine(engine);
+    fp.setParameters(sf.getParameters());
+    return new ConnTerm(kind, fp);
   }
 }
 

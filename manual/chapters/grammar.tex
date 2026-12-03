@@ -103,15 +103,11 @@ in \fn{<declare>} may appear in any order; each is optional.
 <slot-constraint> ::= ( <slot-name> <constraint> )
                 | ( <slot-name> <field>* )          ; a multislot, field by field
 <field>       ::= <constraint> | ? | $?
-<constraint>  ::= <literal>
-                | ?var
-                | $?var
-                | ?var&:( <predicate> )
-                | =( <call> )
-                | ~?var | ~<string> | ~nil
-                | <literal> ( | <literal> )+
-                | <constraint-atom> ( & <constraint-atom> )+
-<constraint-atom> ::= <literal> | ~<literal> | ?var | ~?var
+<constraint>  ::= $?var
+                | [ ?var & ] <term> ( <connective> <term> )*
+<connective>  ::= & | "|"                   ; & binds tighter than |
+<term>        ::= [ ~ ] <atom>
+<atom>        ::= <literal> | nil | ?var | :( <predicate> ) | =( <call> )
 <predicate>   ::= <function-name> <argument>+
 \end{lstlisting}
 

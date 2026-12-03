@@ -276,7 +276,7 @@ fact of the template.
 \fn{(slot \textasciitilde "x")} & the slot differs from the string \\
 \fn{(slot 5\&\textasciitilde 3)}, \fn{(slot ?x\&?y)}, \fn{(slot ?x\&\textasciitilde ?y)} & conjunction of constraints \\
 \fn{(slot \textasciitilde "a"\&\textasciitilde "b")} & the slot is neither value \\
-\fn{(slot "a"|"b")} & disjunction of literals (see below) \\
+\fn{(slot "a"|"b")}, \fn{(slot ?x\&red|blue)}, \fn{(slot ?v\&:(> ?v 9)|0)} & disjunction; \fn{\&} binds tighter than \fn{|} (see below) \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -286,8 +286,7 @@ registered function or one of the operators \fn{+ - * / < > <= >= = ==
 <> != eq neq and or not}. Its arguments may be literals, the slot's
 variable, global variables and nested calls, so
 \fn{(age ?a\&:(and (> ?a 18) (< ?a ?*limit*)))} is a single
-predicate. Only one predicate per slot is allowed; combine tests with
-\fn{and}. Predicates that compare with an earlier binding, such as
+predicate; \fn{(v ?v\&:(> ?v 1)\&:(< ?v 5))} is two. Predicates that compare with an earlier binding, such as
 \fn{(age ?b\&:(> ?b ?a))}, are evaluated in the join and are the usual
 way to express relations between two facts. A \fn{test} element (below)
 does the same outside a slot.
@@ -298,6 +297,16 @@ symbol, a variable and \fn{nil}. A chained binding such as
 differ from \fn{?n1}: when \fn{?n1} was bound by an earlier pattern this
 is a join, and when it is another slot of the same pattern it is a
 comparison within the fact.
+
+The connectives combine any of these terms: a literal, a variable,
+\fn{:(expr)} and \fn{=(expr)}, each of them negated by
+\fn{\textasciitilde}. \fn{\&} binds tighter than \fn{|}, so
+\fn{(v 1|2\&\textasciitilde ?x)} is 1, or 2 when \fn{?x} is not 2. A
+variable written first binds the slot and the rest of the constraint
+tests it: \fn{(color ?c\&red|blue)} binds \fn{?c} to a color that is red
+or blue. Anywhere else a variable is compared with the slot, so it must
+be bound by an earlier pattern or by another slot of the same pattern:
+\fn{(w ?n|9)} matches the value of \fn{?n} or 9.
 
 A return-value constraint \fn{(slot =(expr))} requires the slot to equal
 the value of the call, which may use variables of earlier patterns; it

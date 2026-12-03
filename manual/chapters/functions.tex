@@ -29,7 +29,7 @@ call, an unknown function is an error. In particular there is no \fn{run}
 \endhead
 agenda & (agenda [<module>]) & Prints the activations in firing order: salience, rule and fact ids. \\
 and & (and <expr>+) & Logical and of its arguments. \\
-any-eq & (any-eq <value> <binding>+) & True if any binding equals the value. \\
+any-eq & (any-eq <value> <value>+) & True if any of the other values equals the first, compared as a pattern compares them (a symbol equals the string of its text, 1 equals 1.0). \\
 assert & (assert (<template> (<slot> <value>)+)) & Asserts a fact; returns its id. Grammar construct: the fact is written inline. \\
 assert-\br{}temporal & (assert-temporal (<template> ...)) & Like \fn{assert}, but the fact is a temporal fact (Chapter~\ref{ch:temporal}). \\
 bind & (bind ?<var> <expr>) & Binds a variable; \fn{(bind ?*g* <expr>)} sets a global. \\

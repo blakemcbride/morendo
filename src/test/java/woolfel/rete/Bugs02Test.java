@@ -676,4 +676,38 @@ public class Bugs02Test {
                           (length$ (run-query q2 bob)) (length$ (run-query q2 cy)) crlf)
                         """));
     }
+
+    // ---- 1.6: connectives mixing & and |, a variable or a call in a | chain
+
+    @Test
+    public void connectivesMixingAndOr() {
+        assertEquals(
+                "c4 9|c5 green|c5 blue|c1 blue|c4 2|c7 2|c1 red|c4 0",
+                run(
+                        """
+                        (deftemplate p (slot n) (slot v))
+                        (defrule c1 (p (n ?n&red|blue)) => (printout t "c1 " ?n crlf))
+                        (defrule c4 (p (v ?v&:(> ?v 1)|0)) => (printout t "c4 " ?v crlf))
+                        (defrule c5 (p (n ?n&~red)) (p (v ?n|9)) => (printout t "c5 " ?n crlf))
+                        (defrule c7 (p (v ?v&1|2|3)) => (printout t "c7 " ?v crlf))
+                        (assert (p (n red) (v 0)))
+                        (assert (p (n blue) (v 2)))
+                        (assert (p (n green) (v 9)))
+                        (fire)
+                        """));
+        assertEquals(
+                "c5 blue|c8 blue|c5 blue|c8 blue|d2 3",
+                run(
+                        """
+                        (deftemplate p (slot n) (slot v))
+                        (deftemplate q (slot w))
+                        (defrule c5 (p (n ?n)) (q (w ?n|9)) => (printout t "c5 " ?n crlf))
+                        (defrule c8 (p (n ?n)) (q (w 9|?n)) => (printout t "c8 " ?n crlf))
+                        (defrule d2 (p (v ?v&:(> ?v 1)&:(< ?v 5))) => (printout t "d2 " ?v crlf))
+                        (assert (p (n blue) (v 3)))
+                        (assert (q (w 9)))
+                        (assert (q (w blue)))
+                        (fire)
+                        """));
+    }
 }
