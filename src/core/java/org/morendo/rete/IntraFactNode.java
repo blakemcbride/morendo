@@ -83,7 +83,8 @@ public class IntraFactNode extends BaseAlpha2 {
     public String hashString() {
         if (this.hashstring == null) {
             this.hashstring =
-                    this.leftSlot.getName() + ":" + this.operator + ":" + this.rightSlot.getName();
+                    // by column: the fields of a multislot pattern all have the slot's name
+                    this.leftSlot.getId() + ":" + this.operator + ":" + this.rightSlot.getId();
         }
         return this.hashstring;
     }

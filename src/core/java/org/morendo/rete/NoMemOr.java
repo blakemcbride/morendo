@@ -136,7 +136,14 @@ public class NoMemOr extends BaseAlpha2 {
 
     /** method returns toString() for the hash */
     public String hashString() {
-        return toString();
+        // the column, not only the name: every field of a multislot pattern has the slot's name
+        // (and the use count of toString() is no part of what the node tests)
+        return "slot("
+                + this.slot.getId()
+                + ":"
+                + this.slot.getName()
+                + ") "
+                + this.slot.toString("|");
     }
 
     /**

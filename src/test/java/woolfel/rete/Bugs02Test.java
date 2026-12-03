@@ -278,4 +278,24 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 2.2: alpha nodes on different fields of a multislot are not shared
+
+    @Test
+    public void multifieldFieldTestsAreNotShared() {
+        assertEquals(
+                "second|aab",
+                run(
+                        """
+                        (deftemplate t (multislot items))
+                        (defrule first (t (items a|b ?)) => (printout t "first" crlf))
+                        (defrule second (t (items ? a|b)) => (printout t "second" crlf))
+                        (assert (t (items x a)))
+                        (fire)
+                        (defrule aba (t (items ?x ?y ?x)) => (printout t "aba" crlf))
+                        (defrule aab (t (items ?x ?x ?y)) => (printout t "aab" crlf))
+                        (assert (t (items p p q)))
+                        (fire)
+                        """));
+    }
 }
