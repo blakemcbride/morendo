@@ -875,4 +875,24 @@ public class Bugs02Test {
                         () -> run("(call (new java.util.ArrayList) nosuch 1)"));
         assertEquals("call: java.util.ArrayList has no method nosuch taking [1]", e.getMessage());
     }
+
+    // ---- 6.8: rows already in a cube are indexed for a cubequery defined after them
+
+    @Test
+    public void cubeRowsBeforeTheQueryAreIndexed() {
+        assertEquals(
+                "S|east 15",
+                run(
+                        """
+                        (deftemplate sale (slot region) (slot amount))
+                        (deftemplate ask (slot region))
+                        (defcube S <- (sale (region ?r) (amount ?a)) (dimension Region ?r) (Total (sum ?a)))
+                        (assert (sale (region east) (amount 10)))
+                        (assert (sale (region east) (amount 5)))
+                        (defrule rep (ask (region ?r)) ?c <- (cubequery (S (Region ?r) (Total ?t)))
+                          => (printout t ?r " " ?t crlf))
+                        (assert (ask (region east)))
+                        (fire)
+                        """));
+    }
 }

@@ -32,10 +32,19 @@ public class Defdimension implements CubeDimension {
     private String variableName;
     private Map<Object, Object> tokenIndex = null;
     private boolean profile = false;
+    private final Rete engine;
+
+    /** The rows of the cube, indexed when the index is switched on. */
+    private java.util.function.Supplier<java.util.Collection<Index>> rows = null;
 
     public Defdimension(Rete engine) {
         super();
+        this.engine = engine;
         tokenIndex = engine.newLocalMap();
+    }
+
+    public void setRows(java.util.function.Supplier<java.util.Collection<Index>> rows) {
+        this.rows = rows;
     }
 
     public String getName() {
@@ -82,7 +91,19 @@ public class Defdimension implements CubeDimension {
         return autoIndex;
     }
 
+    /**
+     * Switching the index on indexes the rows the cube already holds: a cubequery rule or an
+     * index-dimension after the data used to find nothing, since only rows added later were
+     * indexed. Switching it off drops the index.
+     */
     public void setAutoIndex(boolean autoIndex) {
+        if (autoIndex && !this.autoIndex && this.rows != null) {
+            for (Index index : this.rows.get()) {
+                indexData(index, this.engine);
+            }
+        } else if (!autoIndex) {
+            this.tokenIndex.clear();
+        }
         this.autoIndex = autoIndex;
     }
 

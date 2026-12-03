@@ -86,6 +86,16 @@ public class Defcube implements Cube {
 
     public void setDimensions(CubeDimension[] dimensions) {
         this.dimensions = dimensions;
+        giveRows();
+    }
+
+    /** Lets each dimension index the rows already in the cube when its index is switched on. */
+    private void giveRows() {
+        for (CubeDimension d : this.dimensions) {
+            if (d instanceof Defdimension dd) {
+                dd.setRows(this::allData);
+            }
+        }
     }
 
     public CubeDimension getDimension(String name) {
@@ -115,6 +125,7 @@ public class Defcube implements Cube {
     public void setDimensions(List<?> list) {
         CubeDimension[] dimens = new CubeDimension[list.size()];
         this.dimensions = list.toArray(dimens);
+        giveRows();
     }
 
     public void setDefmeasures(List<?> list) {
