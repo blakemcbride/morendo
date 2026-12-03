@@ -26,7 +26,7 @@ public class PartialMatchCostFunction implements Function {
         Boolean success = Boolean.FALSE;
         if (params != null && params.length > 0) {
             String rulename = params[0].getStringValue();
-            Defrule rule = (Defrule) engine.getCurrentFocus().findRule(rulename);
+            Defrule rule = (Defrule) engine.findRule(rulename);
             calculation.calculatePartialMatchCost(engine, rule);
             success = Boolean.TRUE;
         }

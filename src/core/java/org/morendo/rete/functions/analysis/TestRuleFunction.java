@@ -52,7 +52,7 @@ public class TestRuleFunction implements Function {
         DefaultReturnVector ret = new DefaultReturnVector();
         if (params != null && params.length == 1) {
             // String rlz = params[0].getStringValue(); Unused
-            Defrule r = (Defrule) engine.getCurrentFocus().findRule(params[0].getStringValue());
+            Defrule r = (Defrule) engine.findRule(params[0].getStringValue());
             ArrayList<?> facts = GenerateFacts.generateFacts(r, engine);
             if (facts.size() > 0) {
                 try {

@@ -591,6 +591,25 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     /**
+     * The rules a written rule name denotes: {@code M::name} in module M, a bare name in the focus
+     * module; an or rule's name gives all its members. Empty when there are none (or no module M).
+     */
+    public List<Rule> findRules(String name) {
+        int sep = name.indexOf("::");
+        if (sep > 0) {
+            Module mod = findModule(name.substring(0, sep));
+            return mod == null ? new ArrayList<>() : mod.findRules(name.substring(sep + 2));
+        }
+        return getCurrentFocus().findRules(name);
+    }
+
+    /** The first of {@link #findRules}, or null. */
+    public @Nullable Rule findRule(String name) {
+        List<Rule> rules = findRules(name);
+        return rules.isEmpty() ? null : rules.get(0);
+    }
+
+    /**
      * Add a new Cube definition. Unlike deftemplates, cubes are global and aren't specific to
      * modules. A cube is available to all modules currently defined in the engine.
      *

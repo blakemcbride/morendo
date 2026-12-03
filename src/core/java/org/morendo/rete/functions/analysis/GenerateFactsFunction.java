@@ -56,7 +56,7 @@ public class GenerateFactsFunction implements Function {
         ArrayList<?> facts = null;
         String output = null;
         if (params != null && params.length >= 1) {
-            Defrule r = (Defrule) engine.getCurrentFocus().findRule(params[0].getStringValue());
+            Defrule r = (Defrule) engine.findRule(params[0].getStringValue());
             if (params.length == 2) {
                 if (params[1].getBooleanValue()) {
                     echo = true;

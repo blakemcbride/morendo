@@ -1101,4 +1101,25 @@ public class Bugs02Test {
                         (printout t (undefrule s) crlf)
                         """));
     }
+
+    // ---- 1.21: the rule functions take M::name
+
+    @Test
+    public void ruleFunctionsTakeModuleQualifiedNames() {
+        assertEquals(
+                "TRUE|FALSE|FALSE|TRUE|FALSE",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule MAIN::u (a (x 1)) => (printout t "u" crlf))
+                        (defmodule M)
+                        (defrule M::r (or (a (x 1)) (a (x 2))) => (printout t "r" crlf))
+                        (printout t (undefrule MAIN::u) crlf)
+                        (printout t (undefrule MAIN::u) crlf)
+                        (printout t (undefrule X::r) crlf)
+                        (set-focus MAIN)
+                        (printout t (undefrule M::r) crlf)
+                        (printout t (undefrule M::r) crlf)
+                        """));
+    }
 }

@@ -43,7 +43,7 @@ public class RefreshFunction implements Function {
         DefaultReturnVector ret = new DefaultReturnVector();
         java.util.List<Rule> rules =
                 params != null && params.length == 1
-                        ? engine.getCurrentFocus().findRules(params[0].getStringValue())
+                        ? engine.findRules(params[0].getStringValue())
                         : java.util.List.of();
         if (rules.isEmpty()) {
             ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE));

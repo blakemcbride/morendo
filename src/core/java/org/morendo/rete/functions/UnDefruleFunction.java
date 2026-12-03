@@ -45,9 +45,9 @@ public class UnDefruleFunction implements Function {
         Boolean removed = Boolean.TRUE;
         if (params.length == 1) {
             String rl = params[0].getStringValue();
-            java.util.List<org.morendo.rule.Rule> found = engine.getCurrentFocus().findRules(rl);
+            java.util.List<org.morendo.rule.Rule> found = engine.findRules(rl);
             for (org.morendo.rule.Rule defrl : found) {
-                engine.getCurrentFocus().removeRule(defrl, engine, engine.getWorkingMemory());
+                defrl.getModule().removeRule(defrl, engine, engine.getWorkingMemory());
             }
             if (found.isEmpty()) {
                 removed = Boolean.FALSE;

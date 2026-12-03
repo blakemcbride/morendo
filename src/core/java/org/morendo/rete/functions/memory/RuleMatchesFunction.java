@@ -44,7 +44,7 @@ public class RuleMatchesFunction extends BaseMatchFunction implements Function {
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
                     String name = params[idx].getStringValue();
-                    Defrule r = (Defrule) engine.getCurrentFocus().findRule(name);
+                    Defrule r = (Defrule) engine.findRule(name);
                     if (r != null && !rules.contains(r)) {
                         rules.add(r);
                     }

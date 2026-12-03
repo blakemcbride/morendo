@@ -58,7 +58,7 @@ public class TopologyCostFunction implements Function {
                     BoundParam bp = (BoundParam) params[idx];
                     ruleName = (String) bp.getValue(engine, ValueType.STRING);
                 }
-                Defrule r = (Defrule) engine.getCurrentFocus().findRule(ruleName);
+                Defrule r = (Defrule) engine.findRule(ruleName);
                 if (r != null) {
                     costFunction.calculateCost(engine, r, engine.getRootNode());
                 }

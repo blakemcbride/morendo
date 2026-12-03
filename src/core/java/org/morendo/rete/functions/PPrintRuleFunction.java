@@ -47,7 +47,7 @@ public class PPrintRuleFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         if (params != null && params.length > 0) {
             for (int idx = 0; idx < params.length; idx++) {
-                for (Rule rls : engine.getCurrentFocus().findRules(params[idx].getStringValue())) {
+                for (Rule rls : engine.findRules(params[idx].getStringValue())) {
                     if (rls instanceof org.morendo.rule.Defrule d && d.getOrGroup() != null) {
                         // the rules of an or group print as the rule that was written
                         engine.writeMessage(
