@@ -27,11 +27,9 @@ public class StrCatFunction implements Function {
                     bp.resolveBinding(engine);
                 }
                 Object value = param.getValue(engine, ValueType.STRING);
-                if (value instanceof Number number) {
-                    // as printout writes it (1.0, not 1.0 with BigDecimal's scale; 1500.0)
-                    buf.append(org.morendo.rete.ConversionUtils.formatNumber(number));
-                } else if (value != null) {
-                    buf.append(value);
+                if (value != null) {
+                    // as printout writes it: TRUE (it was true), 1500.0, (a b)
+                    buf.append(org.morendo.rete.ConversionUtils.printText(value));
                 }
             }
         }

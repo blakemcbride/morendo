@@ -123,11 +123,12 @@ public class FormatFunction implements Function {
                 if (buf.length() > 0) {
                     buf.append(' ');
                 }
-                buf.append(v);
+                buf.append(org.morendo.rete.ConversionUtils.printText(v));
             }
             return buf.toString();
         }
-        return value.toString();
+        // as printout writes it: TRUE and FALSE (they were true and false), 1500.0
+        return org.morendo.rete.ConversionUtils.printText(value);
     }
 
     private static long parseLong(Object arg) {

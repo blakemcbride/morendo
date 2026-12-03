@@ -506,6 +506,26 @@ public class ConversionUtils {
         return buf.append(')').toString();
     }
 
+    /**
+     * A value as printout, str-cat, sym-cat and format write it: a string without its quotes, a
+     * symbol as it is, TRUE and FALSE in upper case, a number as CLIPS prints it, a list in
+     * parentheses and a fact as {@code <Fact-n>}. Booleans were true and false outside printout.
+     */
+    public static String printText(Object value) {
+        if (value == null) {
+            return Constants.NIL_SYMBOL;
+        } else if (value instanceof Boolean b) {
+            return b ? "TRUE" : "FALSE";
+        } else if (value instanceof Number number) {
+            return formatNumber(number);
+        } else if (value instanceof Fact fact) {
+            return "<Fact-" + fact.getFactId() + ">";
+        } else if (value.getClass().isArray()) {
+            return formatList(value);
+        }
+        return value.toString();
+    }
+
     public static String formatSlot(Object s) {
         if (s != null) {
             if (s instanceof Boolean) {

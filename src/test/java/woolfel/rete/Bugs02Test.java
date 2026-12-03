@@ -1758,4 +1758,19 @@ public class Bugs02Test {
                           " " (symbolp (set-focus MAIN)) crlf)
                         """));
     }
+
+    // ---- 4.7: booleans print as TRUE and FALSE in str-cat, sym-cat and format
+
+    @Test
+    public void booleansPrintUpperCase() {
+        assertEquals(
+                "TRUEFALSE|TRUE|FALSE-1.5|(a b)",
+                run(
+                        """
+                        (printout t (str-cat (eq 1 1) FALSE) crlf)
+                        (printout t (format nil "%s" TRUE) crlf)
+                        (printout t (sym-cat (eq 1 2) "-" 1.50) crlf)
+                        (printout t (str-cat (create$ a b)) crlf)
+                        """));
+    }
 }

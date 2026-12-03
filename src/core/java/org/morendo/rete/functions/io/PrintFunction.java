@@ -114,12 +114,7 @@ public class PrintFunction implements Function {
 
     /** A value as printout writes it: TRUE and FALSE in upper case, as CLIPS and (facts) do. */
     private static String text(Object value) {
-        if (value instanceof Boolean b) {
-            return b ? "TRUE" : "FALSE";
-        } else if (value instanceof Number number) {
-            return org.morendo.rete.ConversionUtils.formatNumber(number);
-        }
-        return String.valueOf(value);
+        return org.morendo.rete.ConversionUtils.printText(value);
     }
 
     public void writeArray(Object[] arry, Rete engine, String output, boolean linebreak) {
