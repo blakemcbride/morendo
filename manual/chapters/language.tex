@@ -47,8 +47,8 @@ summarizes the grammar formally.
 
 \begin{lstlisting}
 (deftemplate <name>
-  (slot <name> [(type <TYPE>)] [(default <literal>)])
-  (multislot <name>)
+  (slot <name> [(type <TYPE>)] [(default <value>)])
+  (multislot <name> [(type <TYPE>)] [(default <value>*)])
   ...)
 \end{lstlisting}
 
@@ -65,8 +65,9 @@ a number (a whole one becomes a float, \fn{2} is \fn{2.0}), a
 slot \fn{TRUE} or \fn{FALSE}; a \fn{DATE} slot reads a string in
 ISO-8601 form as a time; any slot takes \fn{nil}. Another value
 is an error and the fact is not asserted (a modify leaves the fact as it
-was). \fn{default} takes a number or a
-string and must come after \fn{type}. A slot with no default starts, as in
+was). \fn{default} takes a constant (a
+number, string or symbol) or a call, evaluated when the template is
+defined, and must come after \fn{type}. A slot with no default starts, as in
 CLIPS, at 0 when its type is \fn{INTEGER}, \fn{SHORT}, \fn{LONG} or
 \fn{NUMBER}, at 0.0 for \fn{FLOAT} and \fn{DOUBLE}, at \fn{""} for
 \fn{STRING}, and at \fn{nil} otherwise. A \fn{multislot} holds a list of

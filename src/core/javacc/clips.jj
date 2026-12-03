@@ -1597,9 +1597,51 @@ Object defaultValue() :
 }
 {
   /* default value is optional */
-  (LOOKAHEAD(<LBRACE> <DEFAULTVALUE>) <LBRACE> <DEFAULTVALUE> defobj = typeExpr() <RBRACE>)?
+  (LOOKAHEAD(<LBRACE> <DEFAULTVALUE>) <LBRACE> <DEFAULTVALUE> defobj = slotDefault() <RBRACE>)?
   {
     return defobj;
+  }
+}
+
+/**
+ * A slot's default: any constant, a symbol too, or a call evaluated when the template is defined
+ * (it took only a number or a string).
+ */
+Object slotDefault() :
+{
+  Object value;
+  Token t;
+  boolean flag;
+}
+{
+  value = typeExpr()
+  {
+    return value;
+  }
+|
+  ( t = <IDENTIFIER> | t = keywordSymbol() | t = operatorSymbol() )
+  {
+    return Symbol.of(t.image);
+  }
+|
+  flag = trueFalse()
+  {
+    return Boolean.valueOf(flag);
+  }
+|
+  <NIL>
+  {
+    return Symbol.NIL;
+  }
+|
+  <LBRACE> value = expr() <RBRACE>
+  {
+    ShellFunction call = (ShellFunction) value;
+    FunctionParam2 fp = new FunctionParam2();
+    fp.setFunctionName(call.getName());
+    fp.setEngine(engine);
+    fp.setParameters(call.getParameters());
+    return fp.getValue(engine, ValueType.OBJECT);
   }
 }
 

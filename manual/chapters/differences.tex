@@ -15,8 +15,8 @@ or behaves differently. It is written against \Morendo\ \version.
   \fn{defclass} in \Morendo\ declares a Java class as a template.
 \item A template takes \fn{type} and \fn{default} on a slot or a
   multislot and nothing else: no \fn{extends}, \fn{allowed-values},
-  \fn{range}, \fn{cardinality} or \fn{default-dynamic}, and a slot's
-  default is a number or a string.
+  \fn{range}, \fn{cardinality} or \fn{default-dynamic}, nor \fn{?DERIVE}
+  and \fn{?NONE} as a default.
 \item \fn{defmodule} takes no \fn{export} or \fn{import} lists; every
   template is visible from every module, and \fn{defmodule} makes the
   new module current.

@@ -2471,4 +2471,21 @@ public class Bugs02Test {
                         () -> run("(use-macro woolfel.examples.model.Account)"));
         assertTrue(e.getMessage().contains("no class woolfel.examples.model.Account"));
     }
+
+    // ---- 1.25: a slot's default takes a symbol, and a call
+
+    @Test
+    public void slotDefaultTakesAnyConstant() {
+        assertEquals(
+                "f-2 (p (s no) (n 3) (b TRUE) (m -) )|fired",
+                run("""
+                (deftemplate p (slot s (default no)) (slot n (default (+ 1 2)))
+                  (slot b (default TRUE)) (slot m (default -)))
+                (assert (p))
+                (defrule r (p (s no) (n 3)) => (printout t "fired" crlf))
+                (facts p)
+                (fire)
+                """)
+                        .replaceAll("\\|for a total of \\d+", ""));
+    }
 }

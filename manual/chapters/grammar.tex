@@ -35,7 +35,7 @@ contain \fn{<fact>}s only (below), without \fn{assert}.
 
 <deftemplate> ::= deftemplate <name> <slot-def>+
 <slot-def>    ::= ( slot <name> [ ( type <type> ) ]
-                               [ ( default <number> | <string> ) ] )
+                               [ ( default <constant> | <call> ) ] )
                 | ( multislot <name> [ ( type <type> ) ]
                                     [ ( default <field>* ) ] )
 <type>        ::= INTEGER | SHORT | LONG | FLOAT | DOUBLE | STRING | BOOLEAN
