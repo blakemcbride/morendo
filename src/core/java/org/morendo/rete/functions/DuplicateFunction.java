@@ -60,7 +60,7 @@ public class DuplicateFunction implements RuleFunction {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean exec = Boolean.FALSE;
         if (params != null && params.length >= 2 && params[0] instanceof BoundParam bp) {
-            Deffact fact = (Deffact) bp.getFact();
+            Deffact fact = (Deffact) bp.getFactAddress();
             try {
                 if (fact == null) {
                     // at the shell the variable holds the id the assert returned

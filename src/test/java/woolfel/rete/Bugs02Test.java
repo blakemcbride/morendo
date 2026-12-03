@@ -102,4 +102,35 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 3.1: a slot variable holding a fact id names that fact, not its own pattern's
+
+    @Test
+    public void slotVariableHoldingAnIdNamesThatFact() {
+        assertEquals(
+                "node|f-3 (link (target 2) )|for a total of 2",
+                run("""
+                (deftemplate node (slot name))
+                (deftemplate link (slot target))
+                (assert (node (name a)))
+                (assert (link (target 2)))
+                (defrule r (link (target ?t))
+                  => (printout t (fact-relation ?t) crlf) (retract ?t))
+                (fire)
+                (facts)
+                """)
+                        .replace("f-1 (_initialFact)|", ""));
+        assertEquals(
+                "f-2 (node (name a) )|f-3 (link (target 2) )|f-4 (node (name b) )|for a total of 4",
+                run("""
+                (deftemplate node (slot name))
+                (deftemplate link (slot target))
+                (assert (node (name z)))
+                (assert (link (target 2)))
+                (defrule r (link (target ?t)) => (modify ?t (name a)) (duplicate ?t (name b)))
+                (fire)
+                (facts)
+                """)
+                        .replace("f-1 (_initialFact)|", ""));
+    }
 }

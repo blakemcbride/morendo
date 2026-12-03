@@ -54,7 +54,7 @@ public class RetractFunction implements Function {
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof BoundParam) {
                     BoundParam bp = (BoundParam) params[idx];
-                    Deffact fact = (Deffact) bp.getFact();
+                    Deffact fact = (Deffact) bp.getFactAddress();
                     try {
                         if (fact == null) {
                             // an id, or a fact passed as a value (a deffunction's parameter)

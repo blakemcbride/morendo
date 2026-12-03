@@ -153,6 +153,14 @@ public final class BoundParam extends AbstractParam {
     }
 
     /**
+     * The fact a fact-address variable (?f &lt;- pattern) is bound to; null for every other
+     * variable, a slot variable included, whose value is the slot's.
+     */
+    public Fact getFactAddress() {
+        return this.column < 0 ? getFact() : null;
+    }
+
+    /**
      * The TestNode should call this method to set the fact. The fact should never be null, since it
      * has to have matched preceding patterns. We may be able to remove the check for null. If the
      * row id is less than zero, it means the binding is an object binding.

@@ -33,10 +33,14 @@ final class FactLookup {
     static Fact find(Rete engine, Parameter param) {
         Object value;
         if (param instanceof BoundParam bp) {
-            if (bp.getFact() != null) {
-                return bp.getFact();
+            if (bp.getFactAddress() != null) {
+                return bp.getFactAddress();
             }
-            value = engine.getBinding(bp.getVariableName());
+            // a slot variable is its slot's value (it used to be taken for its pattern's fact)
+            value =
+                    bp.getFact() != null
+                            ? bp.getValue(engine, ValueType.OBJECT)
+                            : engine.getBinding(bp.getVariableName());
         } else {
             value = param.getValue(engine, ValueType.OBJECT);
         }
