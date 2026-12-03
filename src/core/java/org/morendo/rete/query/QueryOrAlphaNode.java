@@ -107,19 +107,11 @@ public class QueryOrAlphaNode extends QueryBaseAlphaCondition {
      * @return
      */
     public boolean evaluate(Fact factInstance) {
-        boolean not =
-                ((Slot2) this.slot)
-                        .getNotEqualList()
-                        .contains(factInstance.getSlotValue(this.slot.getId()));
-        boolean eq =
-                ((Slot2) this.slot)
-                        .getEqualList()
-                        .contains(factInstance.getSlotValue(this.slot.getId()));
-        if (!not && eq) {
-            return true;
-        } else {
-            return false;
-        }
+        // as the rule network's AlphaNodeOr: by Evaluate, so a symbol matches (List.contains
+        // used equals, and a pattern's symbols never equalled the strings the grammar made)
+        Slot2 sl = (Slot2) this.slot;
+        Object value = factInstance.getSlotValue(this.slot.getId());
+        return sl.equalListContains(value) || sl.EvaluateNotList(value);
     }
 
     /** method is not implemented, since it doesn't apply */

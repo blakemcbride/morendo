@@ -656,4 +656,24 @@ public class Bugs02Test {
                         (printout t (length$ (run-query q5 a)) crlf)
                         """));
     }
+
+    // ---- 6.5: | and & in a query match symbols
+
+    @Test
+    public void queryOrAndConnectivesMatchSymbols() {
+        assertEquals(
+                "110 001",
+                run(
+                        """
+                        (deftemplate pet (slot kind) (slot owner))
+                        (assert (pet (kind dog) (owner ann)))
+                        (assert (pet (kind cat) (owner bob)))
+                        (assert (pet (kind cow) (owner cy)))
+                        (defquery q1 (declare (variables ?o)) (pet (kind dog|cat) (owner ?o)))
+                        (defquery q2 (declare (variables ?o)) (pet (kind ~dog&~cat) (owner ?o)))
+                        (printout t (length$ (run-query q1 ann)) (length$ (run-query q1 bob))
+                          (length$ (run-query q1 cy)) " " (length$ (run-query q2 ann))
+                          (length$ (run-query q2 bob)) (length$ (run-query q2 cy)) crlf)
+                        """));
+    }
 }

@@ -114,7 +114,8 @@ public class QueryAndAlphaNode extends QueryBaseAlphaCondition {
         Object fval = factInstance.getSlotValue(this.slot.getId());
         while (itr.hasNext()) {
             Object mv = itr.next();
-            if (!mv.equals(fval)) {
+            // by Evaluate, as the rule network's AlphaNodeAnd (equals never matched a symbol)
+            if (!org.morendo.rete.Evaluate.evaluateEqual(mv, fval)) {
                 equal = false;
                 break;
             }
@@ -123,7 +124,7 @@ public class QueryAndAlphaNode extends QueryBaseAlphaCondition {
             itr = ((Slot2) this.slot).getNotEqualList().iterator();
             while (itr.hasNext()) {
                 Object mv = itr.next();
-                if (mv.equals(fval)) {
+                if (org.morendo.rete.Evaluate.evaluateEqual(mv, fval)) {
                     equal = false;
                     break;
                 }
