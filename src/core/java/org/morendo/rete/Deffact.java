@@ -313,6 +313,17 @@ public class Deffact implements Fact {
         for (BaseSlot slot : this.slots) {
             if (!(slot instanceof MultiSlot)) {
                 slot.value = Deftemplate.typedValue(this.deftemplate.getName(), slot, slot.value);
+            } else if (slot instanceof MultiSlot ms
+                    && ms.getFieldType() != ValueType.OBJECT
+                    && slot.value instanceof Object[] fields) {
+                // a multislot's type applies to each of its fields
+                Slot field = new Slot(slot.getName());
+                field.setValueType(ms.getFieldType());
+                Object[] typed = new Object[fields.length];
+                for (int i = 0; i < fields.length; i++) {
+                    typed[i] = Deftemplate.typedValue(this.deftemplate.getName(), field, fields[i]);
+                }
+                slot.value = typed;
             }
         }
     }

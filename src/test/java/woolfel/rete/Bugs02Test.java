@@ -2329,4 +2329,24 @@ public class Bugs02Test {
                         (printout t (- 5 2) " " (/ 8 4) crlf)
                         """));
     }
+
+    // ---- 1.24: a multislot takes a type and a default
+
+    @Test
+    public void multislotAttributes() {
+        String template =
+                """
+                (deftemplate p (multislot e (default a b)) (multislot n (type INTEGER))
+                  (multislot f (type FLOAT) (default 1 2)) (multislot c (default (create$ x y) z)))
+                """;
+        assertEquals(
+                "(a b) (1 2) (1.0 2.0) (x y z)",
+                run(
+                        template
+                                + "(defrule r (p (e $?e) (n $?n) (f $?f) (c $?c))"
+                                + " => (printout t ?e \" \" ?n \" \" ?f \" \" ?c crlf))\n"
+                                + "(assert (p (n 1 2)))\n(fire)\n"));
+        // the type is checked on each field
+        assertThrows(RuntimeException.class, () -> run(template + "(assert (p (n 1 x)))\n"));
+    }
 }

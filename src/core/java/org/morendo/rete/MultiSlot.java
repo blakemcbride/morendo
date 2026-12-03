@@ -72,6 +72,17 @@ public class MultiSlot extends Slot {
      */
     public void setValueType(ValueType type) {}
 
+    /** The type of each field, from (type ...); OBJECT when none was declared. */
+    private ValueType fieldType = ValueType.OBJECT;
+
+    public void setFieldType(ValueType type) {
+        this.fieldType = type;
+    }
+
+    public ValueType getFieldType() {
+        return this.fieldType;
+    }
+
     /** Always return ARRAY_TYPE if asked */
     public ValueType getValueType() {
         return ValueType.ARRAY;
@@ -108,6 +119,7 @@ public class MultiSlot extends Slot {
         newms.setId(this.getId());
         newms.setName(this.getName());
         newms.setValue(this.getValue());
+        newms.fieldType = this.fieldType;
         return newms;
     }
 }

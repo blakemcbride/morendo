@@ -69,9 +69,11 @@ was). \fn{default} takes a number or a
 string and must come after \fn{type}. A slot with no default starts, as in
 CLIPS, at 0 when its type is \fn{INTEGER}, \fn{SHORT}, \fn{LONG} or
 \fn{NUMBER}, at 0.0 for \fn{FLOAT} and \fn{DOUBLE}, at \fn{""} for
-\fn{STRING}, and at \fn{nil} otherwise. A \fn{multislot} holds a list of values and
-takes neither type nor default; until it is given values it is the empty
-list.
+\fn{STRING}, and at \fn{nil} otherwise. A \fn{multislot} holds a list of
+values; its \fn{type} applies to each field, and its \fn{default} takes
+any number of values, \fn{(multislot tags (type SYMBOL) (default new
+open))}, a call among them evaluated when the template is defined.
+Without a default it is the empty list until it is given values.
 
 \begin{lstlisting}
 (deftemplate order

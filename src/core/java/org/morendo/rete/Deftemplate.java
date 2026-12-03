@@ -604,10 +604,10 @@ public class Deftemplate implements Template, Serializable {
                     .append(multi ? "multislot " : "slot ")
                     .append(slot.getName());
             String type = null;
-            if (!multi
-                    && slot.getValueType() != ValueType.OBJECT
-                    && slot.getValueType() != ValueType.ARRAY) {
-                type = ConversionUtils.getTypeName(slot.getValueType());
+            ValueType declared =
+                    slot instanceof MultiSlot ms ? ms.getFieldType() : slot.getValueType();
+            if (declared != ValueType.OBJECT && declared != ValueType.ARRAY) {
+                type = ConversionUtils.getTypeName(declared);
                 buf.append(" (type ").append(type).append(')');
             }
             Object value = slot.getDefaultValue();

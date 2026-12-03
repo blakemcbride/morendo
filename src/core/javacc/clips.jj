@@ -1492,6 +1492,7 @@ void templateBody(List<Object> slots) :
   Slot sl;
   MultiSlot msl;
   Object defaultvalue;
+  Object[] mdefault;
 }
 {
   LOOKAHEAD(<LBRACE> <SLOT>)<LBRACE> <SLOT> sname = slotName() 
@@ -1507,11 +1508,20 @@ void templateBody(List<Object> slots) :
     sname = null;
   }
 |
-  LOOKAHEAD(<LBRACE> <MULTISLOT>)<LBRACE> <MULTISLOT> sname = slotName() <RBRACE>
+  // a multislot takes a type, checked on each field, and a default of any number of values, as
+  // in CLIPS (it took no attributes)
+  LOOKAHEAD(<LBRACE> <MULTISLOT>)<LBRACE> <MULTISLOT> sname = slotName()
+  stype = slotType() mdefault = multiDefault() <RBRACE>
   {
     sid = slots.size();
     msl = new MultiSlot(sname.image);
     msl.setId(sid);
+    if (stype != null) {
+      msl.setFieldType(Slot.typeNamed(stype));
+    }
+    if (mdefault != null) {
+      msl.setDefaultValue(mdefault);
+    }
     slots.add(msl);
     sname = null;
   }
@@ -1539,6 +1549,39 @@ Object defaultValue() :
   (LOOKAHEAD(<LBRACE> <DEFAULTVALUE>) <LBRACE> <DEFAULTVALUE> defobj = typeExpr() <RBRACE>)?
   {
     return defobj;
+  }
+}
+
+/** A multislot's (default v*): its values, a call among them evaluated now; null when none. */
+Object[] multiDefault() :
+{
+  List<Object> values = new ArrayList<Object>();
+  boolean given = false;
+}
+{
+  (LOOKAHEAD(<LBRACE> <DEFAULTVALUE>) <LBRACE> <DEFAULTVALUE> (arrayType(values))* <RBRACE>
+   { given = true; })?
+  {
+    if (!given) {
+      return null;
+    }
+    List<Object> fields = new ArrayList<Object>();
+    for (Object value : values) {
+      if (value instanceof FunctionParam2) {
+        Object result = ((FunctionParam2) value).getValue(engine, ValueType.OBJECT);
+        if (result instanceof Object[]) {
+          fields.addAll(java.util.Arrays.asList((Object[]) result));
+        } else {
+          fields.add(result);
+        }
+      } else if (value instanceof BoundParam) {
+        throw new ParseException("a multislot default takes values, not the variable "
+            + ((BoundParam) value).getVariableName());
+      } else {
+        fields.add(value);
+      }
+    }
+    return fields.toArray();
   }
 }
 
