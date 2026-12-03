@@ -49,9 +49,11 @@ public class SetStrategyFunction implements Function {
         if (params != null && params.length == 1) {
             strategy = params[0].getStringValue();
             Strategy strat = Strategies.getStrategy(strategy);
-            if (strat != null) {
-                engine.getWorkingMemory().setStrategy(strat);
+            if (strat == null) {
+                // lex, mea, ... were ignored without a word
+                throw new IllegalArgumentException("set-strategy: unknown strategy " + strategy);
             }
+            engine.getWorkingMemory().setStrategy(strat);
             strategy = engine.getCurrentFocus().getStrategy().getName();
         }
         DefaultReturnVector ret = new DefaultReturnVector();

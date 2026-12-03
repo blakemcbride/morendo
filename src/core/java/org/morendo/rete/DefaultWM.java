@@ -911,6 +911,11 @@ public class DefaultWM implements WorkingMemory {
         }
     }
 
+    public void resetFocus() {
+        this.focusStack.clear();
+        this.currentModule = this.main;
+    }
+
     public boolean popFocus() {
         if (this.focusStack.isEmpty()) {
             return false;
@@ -932,12 +937,14 @@ public class DefaultWM implements WorkingMemory {
     }
 
     /**
-     * the implementation sets the strategy for the current module in focus. If there are multiple
-     * modules, it does not set the strategy for the other modules.
+     * Sets the strategy of every module: the engine has one, as in CLIPS (it used to change the
+     * module in focus only); a module defined later takes it as well.
      */
     public void setStrategy(Strategy strategy) {
         this.theStrat = strategy;
-        this.getCurrentFocus().setStrategy(strategy);
+        for (Module mod : this.modules.values()) {
+            mod.setStrategy(strategy);
+        }
     }
 
     public void setWatchFact(boolean watchFact) {

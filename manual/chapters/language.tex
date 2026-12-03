@@ -842,7 +842,8 @@ agrees with it when the change enters a rule's first pattern, which is
 what a depth-first search such as Manners relies on. No clock is
 involved, so a run is repeatable.
 
-\fn{(set-strategy name)} switches and returns the previous name;
+\fn{(set-strategy name)} switches every module and returns the previous
+name (an unknown name is an error);
 \fn{(get-strategy)} reports it. A class implementing
 \fn{org.morendo.rete.Strategy} can be registered with
 \fn{(defstrategy classname)}. \fn{(lazy-agenda true)} sorts activations
@@ -944,4 +945,8 @@ qualified form as well. \fn{defmodule} makes the new module current, as
 in CLIPS; \fn{(set-focus MAIN)} goes back. A rule declared
 \fn{auto-focus} pulls its module into focus when it activates, and
 \fn{fire} returns to the previous focus when that module's agenda is
-empty (Chapter~\ref{ch:rule-properties}).
+empty (Chapter~\ref{ch:rule-properties}). \fn{(focus A B)} does the
+same by hand, often in a rule's actions: it pushes \fn{B}, then \fn{A},
+so \fn{fire} drains \fn{A}, then \fn{B}, then returns to the module
+that was in focus before. \fn{(reset)} puts \fn{MAIN} in focus and
+forgets the pushed modules, as in CLIPS.

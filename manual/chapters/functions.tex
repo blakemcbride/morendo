@@ -53,7 +53,7 @@ fact-relation & (fact-relation <fact> | <id>) & The template name of a fact. \\
 fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{false} for an unknown fact or slot. \\
 facts & (facts) & Prints working memory. \\
 fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations; returns the number fired. This is CLIPS's \fn{run}. \\
-focus & (focus) & Returns the name of the module in focus. \\
+focus & (focus [<module>+]) & Without arguments, returns the name of the module in focus; with modules, pushes them so the first is in focus, and returns TRUE. \\
 get-\br{}current-\br{}module & (get-current-module) & Returns the current module's name. \\
 gensym, gensym* & (gensym) & A new symbol \fn{gen1}, \fn{gen2}, ...; \fn{gensym*} skips names in use as variables. \\
 get-strategy & (get-strategy) & Returns the name of the conflict-resolution strategy. \\
@@ -85,7 +85,7 @@ retract & (retract ?<fact> | <id>) & Removes a fact. Grammar construct. \\
 save-facts & (save-facts <file> [id|template]) & Writes every fact to a file, sorted by id (the default) or by template. \\
 set-focus & (set-focus <module>) & Sets the focus module; returns the previous one. \\
 setgen & (setgen <integer>) & Sets the number the next \fn{gensym} uses. \\
-set-strategy & (set-strategy depth|breadth|recency) & Selects the conflict-resolution strategy; returns the previous name. \\
+set-strategy & (set-strategy depth|breadth|recency) & Selects the conflict-resolution strategy of every module; returns the previous name. \\
 spool & (spool <name> <file>), (spool off <name>) & Copies engine output to a file until switched off. Alias: \fn{dribble}. \\
 system & (system <value>+) & Runs the arguments, joined with spaces, as a command of the operating system's shell; prints its output and returns the exit code. \\
 undeffacts & (undeffacts <name>) & Removes a deffacts; facts already asserted stay. \\

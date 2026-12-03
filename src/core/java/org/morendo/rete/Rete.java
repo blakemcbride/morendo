@@ -1515,6 +1515,9 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 && this.workingMem.getDynamicFacts().isEmpty()) {
             this.lastFactId = 1;
         }
+        // MAIN is in focus again and the focus stack is empty, as in CLIPS: a reset after
+        // (defmodule B) used to leave B in focus, so MAIN's rules never fired
+        this.workingMem.resetFocus();
         // globals go back to their defglobal values first, so deffacts see them
         this.workingMem.getDefglobals().resetValues();
         assertInitialFact();

@@ -131,6 +131,9 @@ public interface WorkingMemory {
     /** Restores the focus pushed last; false when nothing was pushed. */
     public boolean popFocus();
 
+    /** Puts MAIN in focus and forgets every pushed focus, as a reset does. */
+    public void resetFocus();
+
     /** Drops the alpha, left and right memories of the given query nodes. */
     public void clearQueryMemories(java.util.Collection<?> nodes);
 

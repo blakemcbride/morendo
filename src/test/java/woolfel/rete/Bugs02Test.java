@@ -763,4 +763,48 @@ public class Bugs02Test {
                         (facts)
                         """));
     }
+
+    // ---- 3.6: focus pushes its modules, reset puts MAIN in focus, the strategy is global
+
+    @Test
+    public void focusResetAndStrategy() {
+        assertEquals(
+                "TRUE|rm 1|r2 1|M2",
+                run(
+                        """
+                        (deftemplate p (slot a))
+                        (defrule MAIN::rm (p (a ?a)) => (printout t "rm " ?a crlf))
+                        (defmodule M2)
+                        (defrule M2::r2 (p (a ?a)) => (printout t "r2 " ?a crlf))
+                        (assert (p (a 1)))
+                        (printout t (focus MAIN) crlf)
+                        (fire)
+                        (printout t (focus) crlf)
+                        """));
+        assertEquals(
+                "start 1|MAIN",
+                run(
+                        """
+                        (deftemplate go (slot x))
+                        (defrule start (go (x ?x)) => (printout t "start " ?x crlf))
+                        (deffacts boot (go (x 1)))
+                        (defmodule B)
+                        (reset)
+                        (fire)
+                        (printout t (focus) crlf)
+                        """));
+        assertEquals(
+                "1|2",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (defrule r (t (x ?x)) => (printout t ?x crlf))
+                        (defmodule B)
+                        (set-strategy breadth)
+                        (set-focus MAIN)
+                        (assert (t (x 1)))
+                        (assert (t (x 2)))
+                        (fire)
+                        """));
+    }
 }
