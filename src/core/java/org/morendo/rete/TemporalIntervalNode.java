@@ -78,6 +78,11 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
     }
 
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
+        if (rfact.timeStamp() <= getRightTime()) {
+            // a fact already out of the window, replayed into a rule defined after it, joins
+            // nothing (a new fact is always inside it; an old one used to match)
+            return;
+        }
         long time = getLeftTime();
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(hashBinds(), rfact));

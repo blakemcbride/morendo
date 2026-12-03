@@ -678,10 +678,13 @@ public class DefaultRuleCompiler implements RuleCompiler {
         // create the join nodes. A rule with just 1 condition has
         // no joins
         boolean testFirst = conds.length > 0 && conds[0] instanceof TestCondition;
-        if (conds.length > 1 || testFirst) {
+        // a temporal element first is joined with the initial fact, so its window applies
+        // (it had no join, and every fact matched however old)
+        boolean temporalFirst = conds.length > 0 && conds[0] instanceof TemporalCondition;
+        if (conds.length > 1 || testFirst || temporalFirst) {
             int[] rows = rowsOf(conds);
             int start = 1;
-            if (isNegatedPattern(conds[0]) || testFirst) {
+            if (isNegatedPattern(conds[0]) || testFirst || temporalFirst) {
                 // a (test ...) first is evaluated against the initial fact as well
                 // (not ...) first: the rule starts from the initial fact, row 0 of its tuples,
                 // and the negated pattern is its first join
@@ -699,7 +702,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
             for (int idx = start; idx < conds.length; idx++) {
                 Condition cdt = conds[idx];
 
-                if (idx == 0 && !testFirst) {
+                if (idx == 0 && isNegatedPattern(cdt)) {
                     // nothing precedes the negated pattern, so it joins on nothing
                     joinNode = new NotJoin(engine.nextNodeId());
                     joinNode.setBindings(new Binding[0]);
@@ -750,13 +753,15 @@ public class DefaultRuleCompiler implements RuleCompiler {
 
     /**
      * True when the rule's tuples begin with the initial fact: the rule opens with a negated
-     * pattern followed by more conditions, with a forall, or with a (not (and ...)) group.
+     * pattern followed by more conditions, with a forall, a (not (and ...)) group, a test or a
+     * temporal element.
      */
     static boolean startsWithInitialFact(Condition[] conds) {
         return conds.length > 0
                 && (conds[0] instanceof ForallCondition
                         || conds[0] instanceof NotAndCondition
                         || conds[0] instanceof TestCondition
+                        || conds[0] instanceof TemporalCondition
                         || (conds.length > 1 && isNegatedPattern(conds[0])));
     }
 

@@ -2054,4 +2054,108 @@ public class Bugs02Test {
                           (within-days 1 (add-hours 20 ?t) ?t) crlf)
                         """));
     }
+
+    // ---- 6.10: cubes and temporal, smaller
+
+    static final String SALES =
+            """
+            (deftemplate sale (slot region) (slot amount))
+            (deftemplate ask (slot region) (slot min))
+            (defcube S <- (sale (region ?r) (amount ?a)) (dimension Region ?r) (dimension Amt ?a)
+              (Total (sum ?a)))
+            (assert (sale (region east) (amount 10)))
+            (assert (sale (region east) (amount 5)))
+            (assert (sale (region west) (amount 7)))
+            """;
+
+    @Test
+    public void cubequeryInADefquery() {
+        assertEquals(
+                "S|2 2",
+                run(
+                        SALES
+                                + """
+                                (assert (ask (region east)))
+                                (assert (ask (region west)))
+                                (defquery cq (declare (variables ?x))
+                                  (ask (region ?r)) (cubequery (S (Region ?r) (Total ?t))))
+                                (printout t (length$ (run-query cq 1)) " "
+                                  (length$ (run-query cq 1)) crlf)
+                                """));
+    }
+
+    @Test
+    public void cubequeryCachesByThreshold() {
+        assertEquals(
+                "S|r east 6 10|r east 4 15|all 6 17|all 4 22",
+                run(
+                        SALES
+                                + """
+                                (defrule r (ask (region ?r) (min ?m))
+                                  (cubequery (S (Region ?r) (Amt ?a&:(> ?a ?m)) (Total ?t)))
+                                  => (printout t "r " ?r " " ?m " " ?t crlf))
+                                (assert (ask (region east) (min 4)))
+                                (assert (ask (region east) (min 6)))
+                                (fire)
+                                (defrule all (ask (region ?r) (min ?m))
+                                  (cubequery (S (Amt ?a&:(> ?a ?m)) (Total ?t)))
+                                  => (printout t "all " ?m " " ?t crlf))
+                                (fire)
+                                """));
+    }
+
+    @Test
+    public void cubeMeasuresAreExact() {
+        assertEquals(
+                "C|b 55 5.5 9 8 7 2.872281323269014 10|a 0.3 0.15 0.2 0.2 0.2 0.05 0.2",
+                run(
+                        """
+                        (deftemplate v (slot g) (slot x))
+                        (deftemplate ask (slot g))
+                        (defcube C <- (v (g ?g) (x ?x)) (dimension G ?g) (Total (sum ?x))
+                          (Avg (average ?x)) (P90 (90-percentile ?x)) (P80 (80-percentile ?x))
+                          (P70 (70-percentile ?x)) (Sd (stdev ?x)) (Mx (max ?x)))
+                        (assert (v (g a) (x 0.1)))
+                        (assert (v (g a) (x 0.2)))
+                        (loop-for-count (?i 1 10) (assert (v (g b) (x ?i))))
+                        (defrule r (ask (g ?g))
+                          (cubequery (C (G ?g) (Total ?t) (Avg ?a) (P90 ?p) (P80 ?p8) (P70 ?p7)
+                            (Sd ?s) (Mx ?m)))
+                          => (printout t ?g " " ?t " " ?a " " ?p " " ?p8 " " ?p7 " " ?s " " ?m crlf))
+                        (assert (ask (g a)))
+                        (assert (ask (g b)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void leadingTemporalElementHasAWindow() throws Exception {
+        Rete engine = new Rete();
+        try {
+            load(
+                    engine,
+                    """
+                    (deftemplate e (slot n))
+                    (deftemplate k (slot n))
+                    (assert (e (n 1)))
+                    """);
+            Thread.sleep(1200);
+            assertEquals(
+                    "r2 2|r 2",
+                    load(
+                            engine,
+                            """
+                            (defrule r (temporal (declare ?t (relative-time 1)) (e (n ?n)))
+                              => (printout t "r " ?n crlf))
+                            (defrule r2 (temporal (declare ?t (relative-time 1)) (e (n ?n)))
+                              (k (n ?n)) => (printout t "r2 " ?n crlf))
+                            (assert (e (n 2)))
+                            (assert (k (n 2)))
+                            (assert (k (n 1)))
+                            (fire)
+                            """));
+        } finally {
+            engine.close();
+        }
+    }
 }

@@ -79,7 +79,7 @@ public class CubeQueryBNode extends BaseJoin {
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         Map<EqHashIndex, Map<?, ?>> leftmem = mem.getBetaLeftMemory(this);
         // first we create the hashIndex and put it in the left memory
-        EqHashIndex eqIndex = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
+        EqHashIndex eqIndex = NodeUtils.cubeKey(this.binds, this.numericBindings, linx.getFacts());
         @SuppressWarnings("unchecked")
         Map<Object, Object> values = (Map<Object, Object>) leftmem.get(eqIndex);
         if (values == null) {
@@ -176,7 +176,7 @@ public class CubeQueryBNode extends BaseJoin {
         // Get the Left memory, which is a Map
         Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
         // Create the EqHashIndex
-        EqHashIndex eqIndex = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
+        EqHashIndex eqIndex = NodeUtils.cubeKey(this.binds, this.numericBindings, linx.getFacts());
         // Get the entries matching the EqHashIndex from the Map
         Map<?, ?> entries = (Map<?, ?>) leftmem.get(eqIndex);
         if (entries == null || entries.remove(linx) == null) {
@@ -204,19 +204,20 @@ public class CubeQueryBNode extends BaseJoin {
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
         CubeHashMemoryImpl rightmem = mem.getBetaRightMemory(this);
         Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        // we iterate over the cache right memories
-        Object[] cachedResults = rightmem.iterateAll();
-        for (int idx = 0; idx < cachedResults.length; idx++) {
-            Fact right = (Fact) cachedResults[idx];
-            EqHashIndex eqIndex = new EqHashIndex(NodeUtils.getRightValues(this.binds, right));
+        // every group's cached result is retracted with the group's tuples (the key is no longer
+        // recoverable from the result fact alone, as it holds thresholds)
+        for (Object key : new ArrayList<>(leftmem.keySet())) {
+            EqHashIndex eqIndex = (EqHashIndex) key;
             Map<?, ?> partialMatches = (Map<?, ?>) leftmem.get(eqIndex);
-            if (partialMatches == null) {
+            Iterator<?> cached = rightmem.iterator(eqIndex);
+            if (partialMatches == null || cached == null) {
                 continue;
             }
-            Iterator<?> pmItr = partialMatches.values().iterator();
-            while (pmItr.hasNext()) {
-                Index match = (Index) pmItr.next();
-                this.propagateRetract(match.add(right), engine, mem);
+            while (cached.hasNext()) {
+                Fact right = (Fact) cached.next();
+                for (Object match : new ArrayList<>(partialMatches.values())) {
+                    this.propagateRetract(((Index) match).add(right), engine, mem);
+                }
             }
         }
         // the cached results go with the cube fact: a later assert queries the cube afresh

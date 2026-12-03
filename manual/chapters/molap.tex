@@ -78,8 +78,9 @@ will query by, the variable says where the value comes from. A measure is
 \fn{(name (function ?variable))}, where the function is one of the
 registered measures and the variable must be bound to a numeric slot. The
 built-in measures are \fn{sum}, \fn{average}, \fn{median}, \fn{min},
-\fn{max}, \fn{stdev} and the \fn{70-}, \fn{80-} and \fn{90-percentile};
-\fn{(measures)} lists them, and \fn{load-measure} or
+\fn{max}, \fn{stdev} and the \fn{70-}, \fn{80-} and \fn{90-percentile}
+(the nearest rank: the 90th percentile of 1 to 10 is 9); they compute in
+decimal, so the sum of 0.1 and 0.2 is 0.3. \fn{(measures)} lists them, and \fn{load-measure} or
 \fn{load-measure-group} add Java classes implementing
 \fn{org.morendo.rete.measures.Measure}. Load such a measure before
 defining any cube that uses it: \fn{defcube} rejects an unknown measure
@@ -136,7 +137,8 @@ A dimension bound to a variable that is already bound earlier in the rule
 receives the aggregate over that slice. The rule fires once per
 \fn{Report} with the measures for that application, and fires again when
 the cube changes. The result of a query is cached, so several rules
-asking for the same slice share one computation.
+asking for the same slice, with the same thresholds, share one
+computation. A \fn{cubequery} works in a \fn{defquery} as well.
 
 The compiler switches indexing on for every dimension a \fn{cubequery}
 uses; other dimensions are not indexed. \fn{(index-dimension cube dim

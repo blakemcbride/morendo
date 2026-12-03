@@ -18,14 +18,7 @@ public class NinetyPercentMeasure implements AggregateMeasure {
     protected BigDecimal calculate(Rete engine, Cube cube, List<BigDecimal> data) {
         if (data != null) {
             java.util.Collections.sort(data);
-            Object value = data.get((int) (data.size() * .9));
-            if (value instanceof BigDecimal bigDecimal) {
-                return bigDecimal;
-            } else if (value instanceof Number number) {
-                return new BigDecimal((number).doubleValue());
-            } else {
-                return new BigDecimal(value.toString());
-            }
+            return MeasureValues.percentile(data, 90);
         }
         return new BigDecimal(0);
     }

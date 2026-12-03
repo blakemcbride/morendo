@@ -18,7 +18,13 @@ package org.morendo.rete.util;
 
 import org.morendo.rete.BindValue;
 import org.morendo.rete.Binding;
+import org.morendo.rete.Binding2;
+import org.morendo.rete.EqHashIndex;
 import org.morendo.rete.Fact;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public class NodeUtils {
     /**
@@ -27,6 +33,25 @@ public class NodeUtils {
      * @param facts
      * @return
      */
+    /**
+     * The key a cubequery node caches a tuple's result under: the values of its equality bindings
+     * and of every threshold it reads from the tuple. Two tuples that differed only in a threshold,
+     * (> ?a ?m), shared one result.
+     */
+    public static EqHashIndex cubeKey(Binding[] binds, Binding[] numericBindings, Fact[] facts) {
+        Object[] values = getLeftValues(binds, facts);
+        if (numericBindings != null && numericBindings.length > 0) {
+            List<Object> all = new ArrayList<>(Arrays.asList(values));
+            for (Binding b : numericBindings) {
+                if (!(b instanceof Binding2 b2) || b2.getQueryValue() == null) {
+                    all.add(b.leftValue(facts));
+                }
+            }
+            values = all.toArray();
+        }
+        return new EqHashIndex(values);
+    }
+
     public static Object[] getLeftValues(Binding[] binds, Fact[] facts) {
         Object[] vals = new Object[binds.length];
         for (int idx = 0; idx < binds.length; idx++) {

@@ -127,7 +127,9 @@ meets them. A fact of the temporal pattern that arrives later is combined
 at once with the waiting facts of the preceding elements, however old
 they are, unless the element before it is temporal too, in which case
 that element's window applies to them. Either way the facts stay in
-working memory until something retracts them.
+working memory until something retracts them. A temporal element may
+open a rule: it is then joined with the initial fact, so a rule defined
+after its facts does not match those already out of the window.
 
 \begin{lstlisting}
 (defrule match_order

@@ -22,7 +22,6 @@ import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
-import java.math.BigInteger;
 
 public class MinMeasure implements AggregateMeasure {
 
@@ -40,12 +39,9 @@ public class MinMeasure implements AggregateMeasure {
                 Index facts = (Index) data[idx];
                 Object value =
                         facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                if (value instanceof Number n) {
-                    min = min.min(new BigDecimal(n.doubleValue()));
-                } else if (value instanceof BigDecimal bd) {
-                    min = min.min(bd);
-                } else if (value instanceof BigInteger bi) {
-                    min = min.min(new BigDecimal(bi.longValue()));
+                BigDecimal number = MeasureValues.number(value);
+                if (number != null) {
+                    min = min.min(number);
                 }
             }
             return min;

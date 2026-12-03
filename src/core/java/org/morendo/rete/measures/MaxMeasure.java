@@ -22,7 +22,6 @@ import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
-import java.math.BigInteger;
 
 public class MaxMeasure implements AggregateMeasure {
 
@@ -42,12 +41,9 @@ public class MaxMeasure implements AggregateMeasure {
                 Index facts = (Index) data[idx];
                 Object value =
                         facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                if (value instanceof Number n) {
-                    max = max.max(new BigDecimal(n.doubleValue()));
-                } else if (value instanceof BigDecimal bd) {
-                    max = max.max(bd);
-                } else if (value instanceof BigInteger bi) {
-                    max = max.max(new BigDecimal(bi.longValue()));
+                BigDecimal number = MeasureValues.number(value);
+                if (number != null) {
+                    max = max.max(number);
                 }
             }
             return max;

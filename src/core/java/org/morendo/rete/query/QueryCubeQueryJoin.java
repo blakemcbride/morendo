@@ -48,8 +48,10 @@ import java.util.Map;
  */
 public class QueryCubeQueryJoin extends QueryBaseJoin {
 
-    /** */
+    /** The cube fact of the current run, valid while the right memory is {@link #cubeMemory}. */
     private CubeFact cubeFact = null;
+
+    private CubeHashMemoryImpl cubeMemory = null;
 
     private Binding[] numericBindings = null;
     private CubeBinding[] measureBindings = null;
@@ -93,7 +95,7 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         Map<EqHashIndex, Map<?, ?>> leftmem = mem.getQueryBetaMemory(this);
         // first we create the hashIndex and put it in the left memory
-        EqHashIndex eqIndex = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
+        EqHashIndex eqIndex = NodeUtils.cubeKey(this.binds, this.numericBindings, linx.getFacts());
         @SuppressWarnings("unchecked")
         Map<Index, Index> values = (Map<Index, Index>) leftmem.get(eqIndex);
         if (values == null) {
@@ -102,11 +104,12 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
         }
         values.put(linx, linx);
 
-        // if we have a CubeFact proceed, otherwise do nothing
-        if (cubeFact != null) {
+        // if this run has seen the CubeFact proceed, otherwise do nothing: every run starts from
+        // fresh memories, and the last run's cube fact used to answer the tuples a second time
+        CubeHashMemoryImpl rightmem = mem.getQueryRightMemory(this);
+        if (cubeFact != null && rightmem == this.cubeMemory) {
             // if the CubeFact has propagated down, we need to check for cached
             // value before querying the cube
-            CubeHashMemoryImpl rightmem = mem.getQueryRightMemory(this);
             if (rightmem.count(eqIndex) > 0) {
                 // cached version already exists, so just propagate
                 Iterator<?> itr = rightmem.iterator(eqIndex);
@@ -142,6 +145,7 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
         // first set the reference to CubeFact
         this.cubeFact = (CubeFact) rfact;
         CubeHashMemoryImpl rightmem = mem.getQueryRightMemory(this);
+        this.cubeMemory = rightmem;
 
         // query the cube for the data
         Cube cube = (Cube) cubeFact.getObjectInstance();
@@ -174,7 +178,7 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
                         this.propogateAssert(linx.add(rsFact), engine, mem);
                     }
                 }
-                break;
+                // every group is queried (a break here stopped after the first one)
             }
         }
     }
@@ -191,13 +195,17 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
         if (this.binds.length > 0) {
             Binding b = this.binds[0];
             CubeDimension dimension = c.getDimensions()[b.getRightIndex()];
-            String parameter =
-                    linx.getFacts()[b.getLeftRow()].getSlotValue(b.getLeftIndex()).toString();
+            // the raw value, as the rule's node passes it: the dimension normalizes it as it
+            // does its keys (its text never matched a number's key)
+            Object parameter = linx.getFacts()[b.getLeftRow()].getSlotValue(b.getLeftIndex());
             resultFact.setSlotValue(b.getRightIndex(), parameter);
             firstResult = (Map<?, ?>) dimension.getData(parameter, b.negated());
             if (firstResult != null && firstResult.size() > 0) {
                 result.addAll(firstResult.keySet());
             }
+        } else {
+            // no equality filter: the numeric filters below select from every row
+            result.addAll(c.allData());
         }
 
         // we find the intersection of the all the results
@@ -205,13 +213,15 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
             for (int idx = 1; idx < this.binds.length; idx++) {
                 Binding b = this.binds[idx];
                 CubeDimension dimension = c.getDimensions()[b.getRightIndex()];
-                String parameter =
-                        linx.getFacts()[b.getLeftRow()].getSlotValue(b.getLeftIndex()).toString();
+                Object parameter = linx.getFacts()[b.getLeftRow()].getSlotValue(b.getLeftIndex());
                 resultFact.setSlotValue(b.getRightIndex(), parameter);
                 Map<?, ?> data = null;
                 data = (Map<?, ?>) dimension.getData(parameter, b.negated());
+                // a filter nothing satisfies empties the result (it used to be skipped)
                 if (data != null) {
                     result.retainAll(data.keySet());
+                } else {
+                    result.clear();
                 }
             }
         }
@@ -232,6 +242,8 @@ public class QueryCubeQueryJoin extends QueryBaseJoin {
                 data = (Map<?, ?>) dimension.getData(parameter, b.getOperator());
                 if (data != null) {
                     result.retainAll(data.keySet());
+                } else {
+                    result.clear();
                 }
             }
         }

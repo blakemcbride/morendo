@@ -22,7 +22,6 @@ import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
-import java.math.BigInteger;
 
 public class SumMeasure implements AggregateMeasure {
 
@@ -38,12 +37,9 @@ public class SumMeasure implements AggregateMeasure {
                 Index facts = (Index) data[idx];
                 Object value =
                         facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                if (value instanceof Number n) {
-                    sum = sum.add(new BigDecimal(n.doubleValue()));
-                } else if (value instanceof BigDecimal bd) {
-                    sum = sum.add(bd);
-                } else if (value instanceof BigInteger bi) {
-                    sum = sum.add(new BigDecimal(bi.longValue()));
+                BigDecimal number = MeasureValues.number(value);
+                if (number != null) {
+                    sum = sum.add(number);
                 }
             }
             return sum;
