@@ -64,7 +64,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setTitle(String val) {
-        if (!val.equals(this.title)) {
+        if (!java.util.Objects.equals(val, this.title)) {
             String old = this.title;
             this.title = val;
             notifyListener("title", old, this.title);
@@ -76,7 +76,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setFirst(String val) {
-        if (!val.equals(this.first)) {
+        if (!java.util.Objects.equals(val, this.first)) {
             String old = this.first;
             this.first = val;
             notifyListener("first", old, this.first);
@@ -88,7 +88,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setLast(String val) {
-        if (!val.equals(this.last)) {
+        if (!java.util.Objects.equals(val, this.last)) {
             String old = this.last;
             this.last = val;
             notifyListener("last", old, this.last);
@@ -100,7 +100,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setMiddle(String val) {
-        if (!val.equals(this.middle)) {
+        if (!java.util.Objects.equals(val, this.middle)) {
             String old = this.middle;
             this.middle = val;
             notifyListener("middle", old, this.middle);
@@ -112,7 +112,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setOfficeCode(String val) {
-        if (!val.equals(this.officeCode)) {
+        if (!java.util.Objects.equals(val, this.officeCode)) {
             String old = this.officeCode;
             this.officeCode = val;
             notifyListener("officeCode", old, this.officeCode);
@@ -124,7 +124,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setRegionCode(String val) {
-        if (!val.equals(this.regionCode)) {
+        if (!java.util.Objects.equals(val, this.regionCode)) {
             String old = this.regionCode;
             this.regionCode = val;
             notifyListener("regionCode", old, this.regionCode);
@@ -136,7 +136,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setStatus(String val) {
-        if (!val.equals(this.status)) {
+        if (!java.util.Objects.equals(val, this.status)) {
             String old = this.status;
             this.status = val;
             notifyListener("status", old, this.status);
@@ -148,7 +148,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setAccountId(String val) {
-        if (!val.equals(this.accountId)) {
+        if (!java.util.Objects.equals(val, this.accountId)) {
             String old = this.accountId;
             this.accountId = val;
             notifyListener("accountId", old, this.accountId);
@@ -160,7 +160,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setAccountType(String val) {
-        if (!val.equals(this.accountType)) {
+        if (!java.util.Objects.equals(val, this.accountType)) {
             String old = this.accountType;
             this.accountType = val;
             notifyListener("accountType", old, this.accountType);
@@ -172,7 +172,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setUsername(String val) {
-        if (!val.equals(this.username)) {
+        if (!java.util.Objects.equals(val, this.username)) {
             String old = this.username;
             this.username = val;
             notifyListener("username", old, this.username);
@@ -188,7 +188,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setAreaCode(String val) {
-        if (!val.equals(this.areaCode)) {
+        if (!java.util.Objects.equals(val, this.areaCode)) {
             String old = this.areaCode;
             this.areaCode = val;
             notifyListener("areaCode", old, this.areaCode);
@@ -200,7 +200,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setExchange(String val) {
-        if (!val.equals(this.exchange)) {
+        if (!java.util.Objects.equals(val, this.exchange)) {
             String old = this.exchange;
             this.exchange = val;
             notifyListener("exchange", old, this.exchange);
@@ -212,7 +212,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setNumber(String val) {
-        if (!val.equals(this.number)) {
+        if (!java.util.Objects.equals(val, this.number)) {
             String old = this.number;
             this.number = val;
             notifyListener("number", old, this.number);
@@ -224,7 +224,7 @@ public class Account implements IAccount, Serializable {
     }
 
     public void setExt(String val) {
-        if (!val.equals(this.ext)) {
+        if (!java.util.Objects.equals(val, this.ext)) {
             String old = this.ext;
             this.ext = val;
             notifyListener("ext", old, this.ext);

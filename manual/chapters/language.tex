@@ -30,7 +30,10 @@ summarizes the grammar formally.
   \fn{?e-index}). Global variables are \fn{?*name*}; multifield
   variables are \fn{\$?name}.
 \item \textbf{Booleans} are \fn{TRUE}/\fn{FALSE} or \fn{true}/\fn{false};
-  the null value is \fn{nil} (lower case).
+  the null value is the symbol \fn{nil} (lower case). It is a value like any
+  other: a variable may hold it, it prints as \fn{nil}, and it is true in
+  a condition (only \fn{FALSE} is false). A Java property set to \fn{nil}
+  becomes \fn{null}.
 \item \textbf{Reserved words} include the construct names and the words
   used inside them (\fn{slot}, \fn{declare}, \fn{salience}, \fn{not},
   \fn{exists}, \fn{test}, \fn{only}, \fn{multiple}, \fn{temporal},

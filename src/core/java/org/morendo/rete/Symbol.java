@@ -46,6 +46,10 @@ public record Symbol(String name) implements CharSequence, Comparable<Symbol>, S
      * functions that take text: anything else is returned as it is.
      */
     public static Object toJava(Object value) {
+        if (NIL.equals(value)) {
+            // nothing, to Java (it was the string "nil", which a bean property then held)
+            return null;
+        }
         if (value instanceof Symbol s) {
             return s.name;
         }
@@ -56,7 +60,7 @@ public record Symbol(String name) implements CharSequence, Comparable<Symbol>, S
                     if (copy == null) {
                         copy = list.clone();
                     }
-                    copy[i] = s.name;
+                    copy[i] = NIL.equals(s) ? null : s.name;
                 }
             }
             return copy != null ? copy : list;

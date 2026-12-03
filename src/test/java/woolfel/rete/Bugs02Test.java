@@ -1711,4 +1711,34 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 4.5: the literal nil is the symbol nil, and null to Java
+
+    @Test
+    public void nilIsASymbol() {
+        assertEquals(
+                "[nil]|NIL anilb yes TRUE TRUE|(a nil)",
+                run(
+                        """
+                        (bind ?x nil)
+                        (printout t "[" ?x "]" crlf)
+                        (printout t (upcase nil) " " (str-cat "a" nil "b") " "
+                          (if nil then yes else no) " " (symbolp nil) " " (eq ?x nil) crlf)
+                        (printout t (create$ a nil) crlf)
+                        """));
+        // the property is Java null, not the string "nil"
+        assertEquals(
+                "woolfel.examples.model.Account|FALSE nil",
+                run(
+                        """
+                        (defclass woolfel.examples.model.Account)
+                        (bind ?a (new woolfel.examples.model.Account))
+                        (set-member ?a status "open")
+                        (definstance ?a woolfel.examples.model.Account)
+                        (defrule c ?f <- (woolfel.examples.model.Account (status "open"))
+                          => (modify ?f (status nil)))
+                        (fire)
+                        (printout t (stringp (get-member ?a status)) " " (get-member ?a status) crlf)
+                        """));
+    }
 }
