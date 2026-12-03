@@ -255,4 +255,27 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.4: ~?a&~?b on two variables of the same pattern tests both
+
+    @Test
+    public void chainOfTwoSamePatternVariablesTestsBoth() {
+        assertEquals(
+                "r 3|d 3|r 1|d 1|e 1|e 2",
+                run(
+                        """
+                        (deftemplate t (slot a) (slot b) (slot c))
+                        (deftemplate u (slot v))
+                        (defrule r (t (a ?y) (b ?z) (c ?x&~?y&~?z)) => (printout t "r " ?x crlf))
+                        (defrule d (t (a ?a) (b ?b) (c ?c&~?a&~?b)) => (printout t "d " ?c crlf))
+                        (defrule e (u (v ?v)) (t (a ?a) (c ?c&~?a&~?v)) => (printout t "e " ?c crlf))
+                        (assert (t (a 1) (b 2) (c 2)))
+                        (assert (t (a 1) (b 2) (c 1)))
+                        (assert (t (a 1) (b 2) (c 3)))
+                        (fire)
+                        (assert (u (v 3)))
+                        (assert (t (a 0) (b 0) (c 1)))
+                        (fire)
+                        """));
+    }
 }

@@ -23,6 +23,7 @@ import org.morendo.rule.*;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -466,7 +467,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
     /**
      * As {@link #compileConstraint(BoundConstraint, Template, Rule, int)}; local maps the variables
      * the pattern itself declares to their columns, which a variable of a negated pattern (never
-     * bound on the rule) is found in.
+     * bound on the rule) is found in. Answers the first node of {@link #compileBoundConstraint}.
      */
     public BaseAlpha2 compileConstraint(
             BoundConstraint cnstr,
@@ -474,7 +475,21 @@ public class DefaultRuleCompiler implements RuleCompiler {
             Rule rule,
             int position,
             java.util.Map<String, Integer> local) {
-        BaseAlpha2 current = null;
+        List<BaseAlpha2> nodes = compileBoundConstraint(cnstr, templ, rule, position, local);
+        return nodes.isEmpty() ? null : nodes.get(0);
+    }
+
+    /**
+     * Adds the binding a bound constraint declares to the rule, and answers the alpha nodes of its
+     * intra-fact chain, one per variable of the same pattern it is compared with ({@code (c
+     * ?c&~?a&~?b)}), to be linked in order; it used to compile the first only.
+     */
+    public List<BaseAlpha2> compileBoundConstraint(
+            BoundConstraint cnstr,
+            Template templ,
+            Rule rule,
+            int position,
+            java.util.Map<String, Integer> local) {
         if (rule.getBinding(cnstr.getVariableName()) == null) {
             // if the HashMap doesn't already contain the binding, we create
             // a new one
@@ -500,32 +515,27 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 }
             }
         }
-        // need to enhance this to handle multiple
+        List<BaseAlpha2> nodes = new ArrayList<>();
         if (cnstr.hasIntraFactJoin()) {
-            IntraFactNode ifnode = new IntraFactNode(engine.nextNodeId());
-            BoundConstraint first = cnstr.getFirstIFJ();
-            Binding rightbind = (rule.getBinding((String) first.getValue()));
-            Integer column =
-                    rightbind != null
-                            ? Integer.valueOf(rightbind.getLeftIndex())
-                            : local.get((String) first.getValue());
-            if (column == null) {
-                throw new IllegalArgumentException(
-                        "variable ?" + first.getValue() + " is used before it is bound");
+            for (BoundConstraint other : cnstr.getIntraFactJoins()) {
+                Binding rightbind = rule.getBinding((String) other.getValue());
+                Integer column =
+                        rightbind != null
+                                ? Integer.valueOf(rightbind.getLeftIndex())
+                                : local.get((String) other.getValue());
+                if (column == null) {
+                    throw new IllegalArgumentException(
+                            "variable ?" + other.getValue() + " is used before it is bound");
+                }
+                IntraFactNode ifnode = new IntraFactNode(engine.nextNodeId());
+                ifnode.setSlot(slotOf(cnstr, templ));
+                ifnode.setRightSlot(slotAt(templ, column));
+                ifnode.incrementUseCount();
+                ifnode.setOperator(other.getNegated() ? Operator.NOTEQUAL : Operator.EQUAL);
+                nodes.add(ifnode);
             }
-            Slot left = slotOf(cnstr, templ);
-            Slot right = slotAt(templ, column);
-            ifnode.setSlot(left);
-            ifnode.setRightSlot(right);
-            ifnode.incrementUseCount();
-            if (first.getNegated()) {
-                ifnode.setOperator(Operator.NOTEQUAL);
-            } else {
-                ifnode.setOperator(Operator.EQUAL);
-            }
-            current = ifnode;
         }
-        return current;
+        return nodes;
     }
 
     /**

@@ -137,10 +137,27 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
                 } else if (cnstr instanceof OrLiteralConstraint orLiteralConstraint) {
                     current = ruleCompiler.compileConstraint(orLiteralConstraint, templ, util);
                 } else if (cnstr instanceof BoundConstraint bc) {
-                    BaseAlpha2 ifn =
-                            ruleCompiler.compileConstraint(bc, templ, util, position, local);
-                    if (ifn != null) {
-                        current = ifn;
+                    List<BaseAlpha2> chain =
+                            ruleCompiler.compileBoundConstraint(bc, templ, util, position, local);
+                    // every node but the last is linked here; the last one below
+                    for (int cx = 0; cx < chain.size(); cx++) {
+                        current = chain.get(cx);
+                        if (cx == chain.size() - 1) {
+                            break;
+                        }
+                        if (first == null) {
+                            first = current;
+                        } else {
+                            try {
+                                previous.addSuccessorNode(
+                                        current,
+                                        ruleCompiler.getEngine(),
+                                        ruleCompiler.getMemory());
+                            } catch (AssertException e) {
+                                // send an event
+                            }
+                        }
+                        previous = current;
                     }
                 } else if (cnstr instanceof PredicateConstraint pcon) {
                     current =
