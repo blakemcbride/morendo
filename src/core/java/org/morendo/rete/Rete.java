@@ -1505,7 +1505,30 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         } catch (AssertException e) {
             this.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
         }
-        resetObjects();
+        // their shadow facts went with every other fact above: retracting them a second time
+        // (resetObjects) left a stale activation behind a not join
+        try {
+            assertObjects();
+        } catch (AssertException e) {
+            log.debug(e.toString(), e);
+        }
+    }
+
+    /**
+     * Asserts the shadow fact of every object asserted, static ones first. The maps are copied
+     * first, and an object whose fact a rule retracted or replaced meanwhile (a no-agenda rule
+     * fires during the assert) is skipped: iterating the maps themselves threw
+     * ConcurrentModificationException.
+     */
+    private void assertObjects() throws AssertException {
+        for (Map<Object, Object> objects :
+                List.of(this.workingMem.getStaticFacts(), this.workingMem.getDynamicFacts())) {
+            for (Map.Entry<Object, Object> entry : new ArrayList<>(objects.entrySet())) {
+                if (objects.get(entry.getKey()) == entry.getValue()) {
+                    this.workingMem.assertFact((Fact) entry.getValue());
+                }
+            }
+        }
     }
 
     /** Asserts the facts of every deffacts, module by module, and returns how many. */
@@ -1536,29 +1559,16 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         try {
             this.workingMem.getAgenda().startReset();
 
-            Iterator<?> itr = this.workingMem.getStaticFacts().values().iterator();
-            while (itr.hasNext()) {
-                Fact ft = (Fact) itr.next();
-                this.workingMem.retractFact(ft);
+            // copies: a rule may retract an object meanwhile
+            for (Object ft : new ArrayList<>(this.workingMem.getStaticFacts().values())) {
+                this.workingMem.retractFact((Fact) ft);
             }
-            itr = this.workingMem.getDynamicFacts().values().iterator();
-            while (itr.hasNext()) {
-                Fact ft = (Fact) itr.next();
-                this.workingMem.retractFact(ft);
+            for (Object ft : new ArrayList<>(this.workingMem.getDynamicFacts().values())) {
+                this.workingMem.retractFact((Fact) ft);
             }
             // now assert
             this.workingMem.getAgenda().endReset();
-
-            itr = this.workingMem.getStaticFacts().values().iterator();
-            while (itr.hasNext()) {
-                Fact ft = (Fact) itr.next();
-                this.workingMem.assertFact(ft);
-            }
-            itr = this.workingMem.getDynamicFacts().values().iterator();
-            while (itr.hasNext()) {
-                Fact ft = (Fact) itr.next();
-                this.workingMem.assertFact(ft);
-            }
+            assertObjects();
         } catch (RetractException e) {
             log.debug(e.toString(), e);
         } catch (AssertException e) {

@@ -398,4 +398,43 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 3.4: reset with Java objects
+
+    @Test
+    public void resetWithObjectsLeavesNoStaleActivation() {
+        assertEquals(
+                "0",
+                run("""
+                (defclass woolfel.examples.model.Account)
+                (deftemplate d (slot s))
+                (deffacts init (d (s "active")))
+                (defrule no-acct (d (s ?s)) (not (woolfel.examples.model.Account (status ?s)))
+                  => (printout t "no account " ?s crlf))
+                (bind ?a (new woolfel.examples.model.Account))
+                (set-member ?a status "active")
+                (definstance ?a woolfel.examples.model.Account)
+                (reset)
+                (printout t (fire) crlf)
+                """)
+                        .replace("woolfel.examples.model.Account|", ""));
+        assertEquals(
+                "f-3 nil|f-4 (_initialFact)|f-5 (go (on \"yes\") )|for a total of 3",
+                run("""
+                (defclass woolfel.examples.model.Account)
+                (deftemplate go (slot on))
+                (deffacts boot (go (on "yes")))
+                (defrule purge (declare (no-agenda TRUE)) (go (on "yes"))
+                  ?a <- (woolfel.examples.model.Account (status "closed")) => (retract ?a))
+                (bind ?a1 (new woolfel.examples.model.Account))
+                (set-member ?a1 status "closed")
+                (bind ?a2 (new woolfel.examples.model.Account))
+                (definstance ?a1 woolfel.examples.model.Account)
+                (definstance ?a2 woolfel.examples.model.Account)
+                (reset)
+                (facts)
+                """)
+                        .replace("woolfel.examples.model.Account|", "")
+                        .replaceAll("\\(woolfel.*\\(status (\\w+)\\).*?\\)\\s*\\)", "$1"));
+    }
 }
