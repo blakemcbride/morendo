@@ -34,7 +34,9 @@ final class FactLookup {
         Object value;
         if (param instanceof BoundParam bp) {
             if (bp.getFactAddress() != null) {
-                return bp.getFactAddress();
+                // the fact now: a modify keeps the fact address (as in CLIPS 6.4), so
+                // fact-slot-value after a modify reads the new value; null once retracted
+                return engine.currentFact(bp.getFactAddress());
             }
             // a slot variable is its slot's value (it used to be taken for its pattern's fact)
             value =

@@ -371,4 +371,31 @@ public class Bugs02Test {
                         (printout t (get-member ?a age) " " (get-member ?a first) crlf)
                         """));
     }
+
+    // ---- 3.3: duplicate after modify copies the modified fact
+
+    @Test
+    public void duplicateAfterModifyCopiesTheNewValues() {
+        assertEquals(
+                "1|f-2 (t (x 2) (y 0) )|f-3 (t (x 2) (y 9) )|for a total of 3",
+                run("""
+                (deftemplate t (slot x) (slot y))
+                (defrule r ?f <- (t (x 1)) => (modify ?f (x 2)) (duplicate ?f (y 9)))
+                (assert (t (x 1) (y 0)))
+                (printout t (fire 10) crlf)
+                (facts)
+                """)
+                        .replace("f-1 (_initialFact)|", ""));
+        assertEquals(
+                "mod3 4",
+                run(
+                        """
+                        (deftemplate p (slot x) (slot y))
+                        (defrule mod3 ?f <- (p (x 1) (y 2))
+                          => (modify ?f (y 3)) (modify ?f (y 4))
+                             (printout t "mod3 " (fact-slot-value ?f y) crlf))
+                        (assert (p (x 1) (y 2)))
+                        (fire)
+                        """));
+    }
 }

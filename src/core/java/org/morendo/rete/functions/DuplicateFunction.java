@@ -66,6 +66,10 @@ public class DuplicateFunction implements RuleFunction {
                     // at the shell the variable holds the id the assert returned
                     // or, in a deffunction, the fact a rule passed: any form FactLookup knows
                     fact = (Deffact) FactLookup.find(engine, bp);
+                } else {
+                    // a modify earlier in the actions replaced the matched fact: copy the one
+                    // in working memory now (copying the old values re-activated the rule)
+                    fact = engine.currentFact(fact) instanceof Deffact live ? live : null;
                 }
                 if (fact != null && fact.getObjectInstance() == null) {
                     // first retract the fact
