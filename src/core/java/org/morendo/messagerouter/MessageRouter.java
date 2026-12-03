@@ -52,7 +52,9 @@ public final class MessageRouter {
 
     private final CLIPSInterpreter interpreter;
 
-    private int idCounter = 0;
+    /** Numbers the channels; channels may be opened from several threads at once. */
+    private final java.util.concurrent.atomic.AtomicInteger idCounter =
+            new java.util.concurrent.atomic.AtomicInteger();
 
     private final Thread commandThread;
 
@@ -250,9 +252,10 @@ public final class MessageRouter {
     public StreamChannel openChannel(
             String channelName, InputStream inputStream, InterestType interestType) {
         StreamChannel channel =
-                new StreamChannelImpl(channelName + "_" + idCounter++, this, interestType);
-        channel.init(inputStream);
+                new StreamChannelImpl(nextChannelId(channelName), this, interestType);
+        // registered first: the events of its first commands were posted to no one
         registerChannel(channel);
+        channel.init(inputStream);
         return channel;
     }
 
@@ -262,9 +265,9 @@ public final class MessageRouter {
 
     public StreamChannel openChannel(String channelName, Reader reader, InterestType interestType) {
         StreamChannel channel =
-                new StreamChannelImpl(channelName + "_" + idCounter++, this, interestType);
-        channel.init(reader);
+                new StreamChannelImpl(nextChannelId(channelName), this, interestType);
         registerChannel(channel);
+        channel.init(reader);
         return channel;
     }
 
@@ -274,7 +277,7 @@ public final class MessageRouter {
 
     public StringChannel openChannel(String channelName, InterestType interestType) {
         StringChannel channel =
-                new StringChannelImpl(channelName + "_" + idCounter++, this, interestType);
+                new StringChannelImpl(nextChannelId(channelName), this, interestType);
         registerChannel(channel);
         return channel;
     }
@@ -291,10 +294,22 @@ public final class MessageRouter {
     }
 
     public void closeChannel(String channelName) {
-        CommunicationChannel channel = idToChannel.get(channelName);
-        if (channel instanceof StreamChannelImpl) {
-            ((StreamChannelImpl) channel).close();
+        CommunicationChannel channel;
+        synchronized (idToChannel) {
+            channel = idToChannel.get(channelName);
         }
+        // closed and unregistered, as closeChannel(channel) does (it was only stopped)
+        if (channel != null) {
+            closeChannel(channel);
+        }
+    }
+
+    /**
+     * A channel's id: its name and a number no other channel of this router has. The counter was a
+     * plain int: two channels opened at once could get one id and receive each other's events.
+     */
+    private String nextChannelId(String channelName) {
+        return channelName + "_" + idCounter.getAndIncrement();
     }
 
     private void registerChannel(CommunicationChannel channel) {

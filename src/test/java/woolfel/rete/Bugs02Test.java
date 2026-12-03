@@ -2282,4 +2282,32 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 7.5: channels opened at once get distinct ids
+
+    @Test
+    public void channelIdsAreDistinct() throws Exception {
+        Rete engine = new Rete();
+        try {
+            org.morendo.messagerouter.MessageRouter router = engine.getMessageRouter();
+            java.util.Set<String> ids = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.List<Thread> threads = new java.util.ArrayList<>();
+            for (int t = 0; t < 8; t++) {
+                threads.add(
+                        Thread.ofPlatform()
+                                .start(
+                                        () -> {
+                                            for (int i = 0; i < 500; i++) {
+                                                ids.add(router.openChannel("c").getChannelId());
+                                            }
+                                        }));
+            }
+            for (Thread thread : threads) {
+                thread.join();
+            }
+            assertEquals(4000, ids.size());
+        } finally {
+            engine.close();
+        }
+    }
 }
