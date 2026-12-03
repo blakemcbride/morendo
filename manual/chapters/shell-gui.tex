@@ -6,7 +6,9 @@
 \fn{./morendo -shell} starts the interactive shell on the calling
 thread. It reads a line at a time with JLine, so the usual line editing
 keys work, Up and Down walk the history, and the history is kept in
-\file{\textasciitilde/.morendo\_history} between sessions. When the input
+\file{\textasciitilde/.morendo\_history} between sessions. A line is
+taken as typed, with no \fn{!} history expansion, so a string such as
+\fn{"say \textbackslash"hi\textbackslash""} reaches the parser unchanged. When the input
 is a pipe rather than a terminal the shell falls back to a plain reader,
 which is how the transcripts in this manual were produced:
 

@@ -1511,4 +1511,18 @@ public class Bugs01Test {
                         (fire)
                         """));
     }
+
+    // ---- 10.18: the shell's line reader keeps the backslash of an escaped quote
+
+    @Test
+    public void theShellReadsAnEscapedQuote() throws Exception {
+        String line = "(printout t \"a\\\"b\" \"c\\\\d\" \"!!\" crlf)";
+        try (org.jline.terminal.Terminal terminal =
+                new org.jline.terminal.impl.DumbTerminal(
+                        new ByteArrayInputStream((line + "\n").getBytes(StandardCharsets.UTF_8)),
+                        new java.io.ByteArrayOutputStream())) {
+            assertEquals(line, org.morendo.shell.Shell.lineReader(terminal).readLine(""));
+        }
+        assertEquals("a\"bc\\d!!", run(line));
+    }
 }

@@ -67,13 +67,7 @@ public class Shell {
         System.out.println(Constants.PROJECT_MESSAGE);
         System.out.println(Constants.SHELL_MESSAGE);
         try (Terminal terminal = TerminalBuilder.builder().system(true).dumb(true).build()) {
-            LineReader reader =
-                    LineReaderBuilder.builder()
-                            .terminal(terminal)
-                            .variable(
-                                    LineReader.HISTORY_FILE,
-                                    Paths.get(System.getProperty("user.home"), ".morendo_history"))
-                            .build();
+            LineReader reader = lineReader(terminal);
             // (readline t) and (read t) inside a command take the next line typed here
             engine.setInputSupplier(
                     () -> {
@@ -111,6 +105,21 @@ public class Shell {
         } catch (IOException e) {
             System.err.println("cannot open the terminal: " + e.getMessage());
         }
+    }
+
+    /**
+     * The shell's line reader: history kept in ~/.morendo_history, and each line taken as typed.
+     * History expansion (!n, !!) is off: it took the backslash out of "a\"b", so a string with an
+     * escaped quote never ended. CLIPS has no such syntax.
+     */
+    public static LineReader lineReader(Terminal terminal) {
+        return LineReaderBuilder.builder()
+                .terminal(terminal)
+                .variable(
+                        LineReader.HISTORY_FILE,
+                        Paths.get(System.getProperty("user.home"), ".morendo_history"))
+                .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true)
+                .build();
     }
 
     /**
