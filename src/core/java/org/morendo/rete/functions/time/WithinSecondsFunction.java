@@ -50,10 +50,11 @@ public class WithinSecondsFunction extends AbstractTimeFunction implements Funct
             Instant date1 = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));
             Instant date2 = this.toInstant(params[2].getValue(engine, ValueType.OBJECT));
             if (date1 != null && date2 != null) {
-                Instant end = date1.plus(interval, ChronoUnit.SECONDS);
-                if (!date2.isBefore(date1) && !date2.isAfter(end)) {
-                    eval = Boolean.TRUE;
-                }
+                // at most interval units apart, in either order (only a later second time was
+                // taken: (within-minutes 4 (add-minutes 2 ?t) ?t) was FALSE)
+                Instant earlier = date1.isBefore(date2) ? date1 : date2;
+                Instant later = date1.isBefore(date2) ? date2 : date1;
+                eval = !later.isAfter(earlier.plus(interval, ChronoUnit.SECONDS));
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

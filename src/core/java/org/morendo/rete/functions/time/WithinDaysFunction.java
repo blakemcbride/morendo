@@ -49,10 +49,10 @@ public class WithinDaysFunction extends AbstractTimeFunction implements Function
             Instant date1 = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));
             Instant date2 = this.toInstant(params[2].getValue(engine, ValueType.OBJECT));
             if (date1 != null && date2 != null) {
-                Instant end = zoned(date1).plusDays(interval).toInstant();
-                if (!date2.isBefore(date1) && !date2.isAfter(end)) {
-                    eval = Boolean.TRUE;
-                }
+                // at most interval days apart, in either order (see within-minutes)
+                Instant earlier = date1.isBefore(date2) ? date1 : date2;
+                Instant later = date1.isBefore(date2) ? date2 : date1;
+                eval = !later.isAfter(zoned(earlier).plusDays(interval).toInstant());
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

@@ -2038,4 +2038,20 @@ public class Bugs02Test {
                         (printout t ?r1 " " ?r2 " " ?r3 crlf (- ?b ?a) crlf)
                         """));
     }
+
+    // ---- 6.9: within-* holds in either order
+
+    @Test
+    public void withinEitherOrder() {
+        assertEquals(
+                "TRUE TRUE FALSE TRUE",
+                run(
+                        """
+                        (bind ?t (now))
+                        (printout t (within-minutes 4 (add-minutes 2 ?t) ?t) " "
+                          (within-minutes 4 ?t (add-minutes 2 ?t)) " "
+                          (within-hours 1 (add-hours 2 ?t) ?t) " "
+                          (within-days 1 (add-hours 20 ?t) ?t) crlf)
+                        """));
+    }
 }
