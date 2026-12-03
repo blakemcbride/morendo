@@ -116,8 +116,9 @@ A slot name may be any symbol, a word the grammar reserves included:
 element, is matched field by field and must be a multislot
 (Section~\ref{sec:multifield}); \fn{?} alone on a single-field slot
 matches any value. The predicate function name may be a symbol or one of \fn{+ - * / < >
-<= >= = == <> != eq and or not}. \fn{\textasciitilde} before a number or an
-unquoted symbol is part of the symbol, not a negation. An \fn{or}
+<= >= = == <> != eq and or not}. \fn{\textasciitilde} negates the term it
+precedes in a pattern, \fn{(v \textasciitilde 1)}; outside a pattern it
+is not accepted. An \fn{or}
 element is expanded by the parser into one rule per combination of
 alternatives (Section~\ref{sec:or-ce}); \fn{forall} is accepted in
 rules only. Every \fn{(not (and (} begins a group
