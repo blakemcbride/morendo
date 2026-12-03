@@ -159,4 +159,57 @@ public class ServiceRestoreTest {
             service.close();
         }
     }
+
+    // ---- 8.3: initial data finds its class through the model URL
+
+    @Test
+    public void initialDataUsesTheApplicationClassLoader() throws Exception {
+        Path dir = Files.createTempDirectory("morendo-model");
+        Path source = dir.resolve("morendotest/Widget.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(
+                source,
+                """
+                package morendotest;
+                public class Widget {
+                    private String name;
+                    private int size;
+                    public String getName() { return name; }
+                    public void setName(String name) { this.name = name; }
+                    public int getSize() { return size; }
+                    public void setSize(int size) { this.size = size; }
+                }
+                """);
+        assertEquals(
+                0,
+                javax.tools.ToolProvider.getSystemJavaCompiler()
+                        .run(null, null, null, source.toString()));
+        Path data = dir.resolve("widgets.json");
+        Files.writeString(
+                data, "[{\"name\": \"w1\", \"size\": 3}, {\"name\": \"w2\", \"size\": 5}]");
+        Path config = dir.resolve("config.json");
+        Files.writeString(
+                config,
+                """
+                {"applications": [{
+                  "models": [{"classList": ["morendotest.Widget"], "url": "%s"}],
+                  "jsonData": [{"name": "morendotest.Widget", "url": "%s"}],
+                  "rulesets": [{"contents": "(defrule big (morendotest.Widget (size ?s&:(> ?s 4)) (name ?n)) => (printout t \\"big \\" ?n crlf))"}],
+                  "minPool": 1, "maxPool": 1, "initialPool": 1, "name": "widgets"}],
+                 "serviceName": "widgets"}
+                """
+                        .formatted(dir.toUri().toString(), data.toString().replace("\\", "/")));
+        RuleService service = RuleServiceImpl.createInstance(config.toString());
+        try {
+            service.initialize();
+            assertEquals("3 big w2", request(service, null));
+        } finally {
+            service.close();
+            try (java.util.stream.Stream<Path> files = Files.walk(dir)) {
+                for (Path file : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(file);
+                }
+            }
+        }
+    }
 }

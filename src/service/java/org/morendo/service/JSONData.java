@@ -76,11 +76,34 @@ public class JSONData<T> implements InitialData {
         this.data = data;
     }
 
+    /** The application whose class loader finds the data's class; set when it builds its loader. */
+    @JsonIgnore private transient RuleApplication application;
+
+    @JsonIgnore
+    public void setRuleApplication(RuleApplication application) {
+        this.application = application;
+    }
+
+    /**
+     * The class through the application's class loader, which also sees the model URLs
+     * (Class.forName did not, so models reachable only through them could not be loaded).
+     */
+    private Class<?> dataClass(String className) throws ClassNotFoundException {
+        if (this.application != null) {
+            Class<?> type = this.application.findClass(className);
+            if (type == null) {
+                throw new ClassNotFoundException(className);
+            }
+            return type;
+        }
+        return Class.forName(className);
+    }
+
     @Override
     public boolean loadData(Rete engine) {
         if (data == null && this.name != null) {
             try {
-                Class<?> rootclz = Class.forName(this.name);
+                Class<?> rootclz = dataClass(this.name);
                 if (rootclz != null && this.url != null) {
                     data = loadJsonData(this.url, rootclz);
                 }

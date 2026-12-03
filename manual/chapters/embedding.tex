@@ -620,7 +620,9 @@ back-dated change to a policy must use the rules in effect on that date,
 and may want to compare the result with the current version's, without a
 second server. Initial data of the
 \fn{jsonData} kind is deserialized into the class named by its
-\fn{name} field; \fn{clipsData} is loaded from its URL with
+\fn{name} field, found through the application's class loader (so a
+class reachable only through a model's URL works), as is the class of
+\fn{objectData}; \fn{clipsData} is loaded from its URL with
 \fn{load-facts}.
 
 \section{The messaging module}

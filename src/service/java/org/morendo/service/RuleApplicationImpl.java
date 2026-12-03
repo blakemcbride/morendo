@@ -122,6 +122,13 @@ public class RuleApplicationImpl implements RuleApplication {
                 }
             }
         }
+        // the initial data finds its classes through this loader too
+        for (ObjectData objects : orEmpty(this.objectData)) {
+            objects.setRuleApplication(this);
+        }
+        for (JSONData<?> json : orEmpty(this.jsonData)) {
+            json.setRuleApplication(this);
+        }
         if (this.functionGroups != null) {
             for (int idx = 0; idx < functionGroups.size(); idx++) {
                 org.morendo.service.FunctionPackage functionGroup = functionGroups.get(idx);
