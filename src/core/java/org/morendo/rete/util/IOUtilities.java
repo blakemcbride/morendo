@@ -36,15 +36,17 @@ import java.util.List;
 public class IOUtilities {
 
     public static boolean saveFacts(List<?> facts, String output) {
-        try {
-            FileWriter writer = new FileWriter(output);
-            java.util.Iterator<?> itr = facts.iterator();
-            while (itr.hasNext()) {
-                Fact f = (Fact) itr.next();
-                writer.write(f.toFactString());
+        // one fact a line, as save-facts writes them for load-facts (they ran together, each
+        // with its f-N); the writer is closed however the write ends (it leaked on a failure)
+        try (FileWriter writer = new FileWriter(output)) {
+            for (Object item : facts) {
+                Fact f = (Fact) item;
+                writer.write(
+                        (f instanceof org.morendo.rete.Deffact d
+                                        ? d.toSaveString()
+                                        : f.toFactString())
+                                + System.lineSeparator());
             }
-            writer.flush();
-            writer.close();
             return true;
         } catch (IOException e) {
             return false;

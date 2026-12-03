@@ -485,6 +485,17 @@ public class Deftemplate implements Template, Serializable {
                     return sym.toString();
                 }
             }
+            case DATE -> {
+                // ISO-8601 text is a time, as the time functions read it (load-facts gave the
+                // string back); anything else is kept
+                if (value instanceof String || value instanceof Symbol) {
+                    java.time.Instant time =
+                            org.morendo.rete.functions.time.AbstractTimeFunction.parse(
+                                    value.toString().trim());
+                    return time != null ? time : value;
+                }
+                return value;
+            }
             case BOOLEAN_PRIM -> {
                 if (value instanceof Boolean) {
                     return value;

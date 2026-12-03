@@ -62,7 +62,8 @@ asserted, modified or duplicated: an \fn{INTEGER}, \fn{SHORT} or
 \fn{LONG} slot takes a whole number, a \fn{FLOAT} or \fn{DOUBLE} slot
 a number (a whole one becomes a float, \fn{2} is \fn{2.0}), a
 \fn{STRING} slot a string (a symbol gives its text) and a \fn{BOOLEAN}
-slot \fn{TRUE} or \fn{FALSE}; any slot takes \fn{nil}. Another value
+slot \fn{TRUE} or \fn{FALSE}; a \fn{DATE} slot reads a string in
+ISO-8601 form as a time; any slot takes \fn{nil}. Another value
 is an error and the fact is not asserted (a modify leaves the fact as it
 was). \fn{default} takes a number or a
 string and must come after \fn{type}. A slot with no default starts, as in
@@ -132,7 +133,11 @@ Files of facts, one \fn{(template (slot value)...)} form per fact and
 no \fn{assert} around them, are loaded with \fn{(load-facts file)};
 \fn{load-stream} does the same one fact at a time, which matters only for
 very large files. \file{samples/defquery/log\_data.dat} and
-\file{benchmark/manners/16guest.dat} are examples.
+\file{benchmark/manners/16guest.dat} are examples. A template is found in
+any module, as \fn{assert} finds it. \fn{(save-facts file)} writes such
+a file: the facts of templates, one a line, with times quoted, so
+\fn{load-facts} reads them back; the initial fact and the facts of Java
+objects are left out.
 
 There are no ordered facts: every fact has a template.
 

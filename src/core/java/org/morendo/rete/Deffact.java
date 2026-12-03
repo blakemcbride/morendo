@@ -243,6 +243,34 @@ public class Deffact implements Fact {
         return buf.toString();
     }
 
+    /**
+     * The fact as save-facts writes it for load-facts to read back: as {@link #toPPString} prints
+     * it, except that a time is written as a quoted ISO-8601 string (bare, it could not be read).
+     */
+    public String toSaveString() {
+        StringBuilder buf = new StringBuilder("(" + this.deftemplate.getName());
+        for (BaseSlot slot : this.slots) {
+            String value = saveText(slot.value);
+            buf.append(" (").append(slot.getName()).append(value.isEmpty() ? "" : " " + value);
+            buf.append(")");
+        }
+        return buf.append(")").toString();
+    }
+
+    private static String saveText(Object value) {
+        if (value instanceof java.time.Instant || value instanceof java.util.Date) {
+            Object time = value instanceof java.util.Date d ? d.toInstant() : value;
+            return ConversionUtils.quote(time.toString());
+        } else if (value instanceof Object[] list) {
+            StringBuilder buf = new StringBuilder();
+            for (Object element : list) {
+                buf.append(buf.length() > 0 ? " " : "").append(saveText(element));
+            }
+            return buf.toString();
+        }
+        return ConversionUtils.formatSlot(value);
+    }
+
     /** A slot as printed: (name value), and (name) for an empty multislot. */
     private static String slotText(BaseSlot slot) {
         String value = ConversionUtils.formatSlot(slot.value);

@@ -112,7 +112,8 @@ public abstract class AbstractTimeFunction {
         return instant;
     }
 
-    protected static Instant parse(String text) {
+    /** ISO-8601 text as a time (without a zone, local time), or null when it is not one. */
+    public static Instant parse(String text) {
         try {
             return Instant.parse(text);
         } catch (DateTimeParseException e) {

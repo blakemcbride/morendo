@@ -2198,4 +2198,38 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 7.3: save-facts and load-facts
+
+    @Test
+    public void saveAndLoadFacts() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("morendo-facts", ".clp");
+        String path = file.toString().replace("\\", "/");
+        String template = "(deftemplate a (slot x) (slot d (type DATE)) (multislot m) (slot s))\n";
+        try {
+            run(
+                    template
+                            + "(assert (a (x 1) (d \"2026-12-03T16:33:10Z\") (m p \"q r\" 2.5)"
+                            + " (s \"he said \\\"hi\\\"\")))\n"
+                            + "(save-facts \""
+                            + path
+                            + "\")\n");
+            assertEquals(
+                    "(a (x 1) (d \"2026-12-03T16:33:10Z\") (m p \"q r\" 2.5) (s \"he said"
+                            + " \\\"hi\\\"\"))",
+                    java.nio.file.Files.readString(file).strip());
+            assertEquals(
+                    "TRUE|FALSE 3 he said \"hi\"",
+                    run(
+                            template
+                                    + "(defmodule B)\n(printout t (load-facts \""
+                                    + path
+                                    + "\") crlf)\n"
+                                    + "(defrule MAIN::r (a (d ?d) (m $?m) (s ?s)) => (printout t"
+                                    + " (stringp ?d) \" \" (length$ ?m) \" \" ?s crlf))\n"
+                                    + "(focus MAIN)\n(fire)\n"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
+    }
 }

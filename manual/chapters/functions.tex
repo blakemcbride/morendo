@@ -82,7 +82,7 @@ reset & (reset) & Retracts every fact, asserts the initial fact, the deffacts of
 reset-facts & (reset-facts) & Retracts every fact and asserts it again. \\
 reset-objects & (reset-objects) & Retracts every object and asserts it again. \\
 retract & (retract (?<fact> | <id>)+) & Removes facts. Grammar construct. \\
-save-facts & (save-facts <file> [id|template]) & Writes every fact to a file, sorted by id (the default) or by template. \\
+save-facts & (save-facts <file> [id|template]) & Writes the facts of templates to a file that \fn{load-facts} reads back, sorted by id (the default) or by template; not the initial fact nor the facts of Java objects. \\
 set-focus & (set-focus <module>) & Sets the focus module; returns the previous one. \\
 setgen & (setgen <integer>) & Sets the number the next \fn{gensym} uses. \\
 set-strategy & (set-strategy depth|breadth|recency) & Selects the conflict-resolution strategy of every module; returns the previous name. \\

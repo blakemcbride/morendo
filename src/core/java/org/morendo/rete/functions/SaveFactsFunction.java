@@ -72,8 +72,13 @@ public class SaveFactsFunction implements Function {
                     sorted = FactUtils.sortFactsByTemplate(facts);
                 }
                 for (int idx = 0; idx < sorted.length; idx++) {
-                    Deffact ft = (Deffact) sorted[idx];
-                    writer.write(ft.toPPString() + Constants.LINEBREAK);
+                    // the facts of templates: not the initial fact, nor the facts of Java objects,
+                    // which load-facts cannot make again (an NSFact threw ClassCastException)
+                    if (sorted[idx] instanceof Deffact ft
+                            && ft.getObjectInstance() == null
+                            && ft.getDeftemplate() != engine.getInitFact()) {
+                        writer.write(ft.toSaveString() + Constants.LINEBREAK);
+                    }
                 }
                 saved = Boolean.TRUE;
             } catch (IOException e) {

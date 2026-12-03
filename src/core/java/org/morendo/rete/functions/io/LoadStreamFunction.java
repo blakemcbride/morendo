@@ -85,10 +85,12 @@ public class LoadStreamFunction implements Function {
                     Object data = null;
                     while ((data = parser.streamExpr()) != null) {
                         ValueParam[] vp = (ValueParam[]) data;
-                        Deftemplate tmpl =
-                                (Deftemplate)
-                                        engine.getCurrentFocus()
-                                                .getTemplate(vp[0].getStringValue());
+                        // any module's template, as assert finds it (only the focus module's
+                        // were searched: a NullPointerException after a defmodule)
+                        String name = vp[0].getStringValue();
+                        if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
+                            throw new AssertException("no template named " + name);
+                        }
                         Deffact fact = (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
                         engine.assertFact(fact);
                     }
