@@ -16,7 +16,6 @@
  */
 package org.morendo.rete.functions.string;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -44,24 +43,26 @@ public class StringCompareFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        int eq = -1;
-        if (params != null && params.length == 2) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[1] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[1];
-                bp.resolveBinding(engine);
-            }
-            String val = params[0].getStringValue();
-            String val2 = params[1].getStringValue();
-            eq = val.compareTo(val2);
+        if (params == null || params.length < 2 || params.length > 3) {
+            throw new IllegalArgumentException(getName() + ": expected 2 or 3 arguments");
+        }
+        String val =
+                org.morendo.rete.ConversionUtils.printText(
+                        params[0].getValue(engine, ValueType.STRING));
+        String val2 =
+                org.morendo.rete.ConversionUtils.printText(
+                        params[1].getValue(engine, ValueType.STRING));
+        if (params.length == 3) {
+            // the first n characters only (the length argument was ignored: the call answered
+            // -1 whatever the text)
+            int n = Texts.index(params[2].getValue(engine, ValueType.OBJECT));
+            val = Texts.prefix(val, n);
+            val2 = Texts.prefix(val2, n);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv =
-                new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(eq));
-        ret.addReturnValue(rv);
+        ret.addReturnValue(
+                new DefaultReturnValue(
+                        ValueType.INTEGER_OBJECT, Integer.valueOf(val.compareTo(val2))));
         return ret;
     }
 

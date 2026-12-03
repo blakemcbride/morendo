@@ -33,15 +33,15 @@ import java.util.regex.Pattern;
 
 /**
  * {@code (format <router> <format-string> <argument>*)}: formats with the CLIPS directives {@code
- * %d %f %e %g %s %c %n %%} (widths and precisions as in C), writes the text to the router unless it
- * is {@code nil}, and returns it.
+ * %d %x %o %f %e %g %s %c %n %%} (widths and precisions as in C), writes the text to the router
+ * unless it is {@code nil}, and returns it.
  */
 public class FormatFunction implements Function {
 
     public static final String FORMAT = "format";
 
     private static final Pattern DIRECTIVE =
-            Pattern.compile("%([-+ 0#]*)(\\d*)(?:\\.(\\d+))?([dfegscn%])");
+            Pattern.compile("%([-+ 0#]*)(\\d*)(?:\\.(\\d+))?([dfegscnxo%])");
 
     public ValueType getReturnType() {
         return ValueType.STRING;
@@ -74,23 +74,37 @@ public class FormatFunction implements Function {
         int last = 0;
         int next = 0;
         while (m.find()) {
-            java.append(pattern, last, m.start());
+            // a % that starts no directive is text (it made the whole format an error)
+            java.append(pattern.substring(last, m.start()).replace("%", "%%"));
             last = m.end();
             char conversion = m.group(4).charAt(0);
             if (conversion == '%' || conversion == 'n') {
                 java.append('%').append(conversion);
                 continue;
             }
-            Object arg = next < args.length ? args[next++] : null;
+            if (next >= args.length) {
+                // CLIPS reports it (the directive printed nil)
+                throw new IllegalArgumentException(
+                        "format: no argument for the directive " + m.group());
+            }
+            Object arg = args[next++];
             String flags = m.group(1);
             String width = m.group(2);
             String precision = m.group(3) == null ? "" : "." + m.group(3);
             switch (conversion) {
-                case 'd' -> {
+                case 'd', 'x', 'o' -> {
+                    // %x and %o, hexadecimal and octal as in C (they were format errors)
                     coerced.add(arg instanceof Number n ? n.longValue() : parseLong(arg));
-                    java.append('%').append(flags).append(width).append('d');
+                    java.append('%').append(flags).append(width).append(conversion);
                 }
-                case 'f', 'e', 'g' -> {
+                case 'g' -> {
+                    // C's %g, not Java's: the shorter of %f and %e, trailing zeros removed
+                    // ((format nil "%g" 0.5) was 0.500000)
+                    double value = arg instanceof Number n ? n.doubleValue() : parseDouble(arg);
+                    coerced.add(pad(general(value, flags, m.group(3)), flags, width));
+                    java.append("%s");
+                }
+                case 'f', 'e' -> {
                     coerced.add(arg instanceof Number n ? n.doubleValue() : parseDouble(arg));
                     java.append('%')
                             .append(flags)
@@ -108,12 +122,61 @@ public class FormatFunction implements Function {
                 }
             }
         }
-        java.append(pattern, last, pattern.length());
+        java.append(pattern.substring(last).replace("%", "%%"));
         try {
             return String.format(java.toString(), coerced.toArray());
         } catch (IllegalFormatException e) {
             return "format error: " + e.getMessage();
         }
+    }
+
+    /** C's %g: precision significant digits, %e below 1e-4 or from 10^precision, else %f. */
+    static String general(double value, String flags, String precisionText) {
+        if (!Double.isFinite(value)) {
+            return String.valueOf(value);
+        }
+        int precision = precisionText == null ? 6 : Math.max(Integer.parseInt(precisionText), 1);
+        int exponent = 0;
+        if (value != 0) {
+            BigDecimal rounded = new BigDecimal(value).round(new java.math.MathContext(precision));
+            exponent = rounded.precision() - rounded.scale() - 1;
+        }
+        String text =
+                exponent < -4 || exponent >= precision
+                        ? String.format("%." + (precision - 1) + "e", value)
+                        : String.format("%." + (precision - 1 - exponent) + "f", value);
+        if (!flags.contains("#")) {
+            int e = text.indexOf('e');
+            String mantissa = e < 0 ? text : text.substring(0, e);
+            if (mantissa.indexOf('.') >= 0) {
+                mantissa = mantissa.replaceAll("0+$", "").replaceAll("\\.$", "");
+            }
+            text = e < 0 ? mantissa : mantissa + text.substring(e);
+        }
+        if (!text.startsWith("-")) {
+            if (flags.contains("+")) {
+                text = "+" + text;
+            } else if (flags.contains(" ")) {
+                text = " " + text;
+            }
+        }
+        return text;
+    }
+
+    /** A number's text to a width: left with -, zeros after the sign with 0, else spaces. */
+    private static String pad(String text, String flags, String widthText) {
+        int width = widthText.isEmpty() ? 0 : Integer.parseInt(widthText);
+        if (text.length() >= width) {
+            return text;
+        }
+        String fill = " ".repeat(width - text.length());
+        if (flags.contains("-")) {
+            return text + fill;
+        } else if (flags.contains("0") && Character.isDigit(text.charAt(text.length() - 1))) {
+            int sign = text.startsWith("-") || text.startsWith("+") || text.startsWith(" ") ? 1 : 0;
+            return text.substring(0, sign) + fill.replace(' ', '0') + text.substring(sign);
+        }
+        return fill + text;
     }
 
     private static String text(Object value) {
@@ -164,7 +227,7 @@ public class FormatFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(format <router> <format-string> <argument>*)\n formats with %d %f %e %g %s %c"
-                + " %n; writes to the router unless it is nil, and returns the text.";
+        return "(format <router> <format-string> <argument>*)\n formats with %d %x %o %f %e %g %s"
+                + " %c %n; writes to the router unless it is nil, and returns the text.";
     }
 }

@@ -37,10 +37,12 @@ public class TokenizeFunction implements Function {
         Map<String, Integer> wordcount = new HashMap<>();
         if (params != null && params.length == 1) {
             try {
-                String rawText = params[0].getStringValue();
+                String rawText = String.valueOf(params[0].getValue(engine, ValueType.STRING));
                 if (rawText != null && rawText.length() > 0) {
                     for (String t : rawText.trim().split("\\s+")) {
-                        t = t.replaceAll("[/./,/!/?/)/(/:/`/^/]]", "");
+                        // the punctuation token-match strips (the class was malformed and took
+                        // only a character followed by "]")
+                        t = t.replaceAll("[.,!?():`^\\[\\]]", "");
                         Integer c = wordcount.get(t);
                         if (c == null) {
                             c = 0;

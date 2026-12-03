@@ -16,7 +16,6 @@
  */
 package org.morendo.rete.functions.string;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -46,17 +45,17 @@ public class StringIndexFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         int index = -1;
         if (params != null && params.length == 2) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[1] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[1];
-                bp.resolveBinding(engine);
-            }
-            String pt = params[0].getStringValue();
-            String val = params[1].getStringValue();
+            String pt =
+                    org.morendo.rete.ConversionUtils.printText(
+                            params[0].getValue(engine, ValueType.STRING));
+            String val =
+                    org.morendo.rete.ConversionUtils.printText(
+                            params[1].getValue(engine, ValueType.STRING));
             index = val.indexOf(pt);
+            if (index >= 0) {
+                // the position in characters, not UTF-16 units
+                index = val.codePointCount(0, index);
+            }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         if (index == -1) {

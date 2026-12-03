@@ -56,6 +56,12 @@ public class EchoFunction implements Function {
                 ShellBoundParam bp = (ShellBoundParam) params[idx];
                 bp.resolveBinding(engine);
                 buf.append(bp.getStringValue() + Constants.LINEBREAK);
+            } else {
+                // any value, not only a bare shell variable ((echo hello) was an empty line)
+                buf.append(
+                        org.morendo.rete.ConversionUtils.printText(
+                                        params[idx].getValue(engine, ValueType.OBJECT))
+                                + Constants.LINEBREAK);
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

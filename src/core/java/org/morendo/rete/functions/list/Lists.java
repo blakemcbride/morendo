@@ -45,10 +45,15 @@ final class Lists {
     /** A 1-based index argument. */
     static int index(Rete engine, Parameter param) {
         Object value = param.getValue(engine, ValueType.OBJECT);
-        if (value instanceof Number n) {
-            return n.intValue();
+        BigDecimal number =
+                value instanceof BigDecimal bd ? bd : new BigDecimal(String.valueOf(value).trim());
+        // clamped to an int (int conversion wrapped 3000000000 to a negative index)
+        if (number.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+            return Integer.MAX_VALUE;
+        } else if (number.compareTo(BigDecimal.valueOf(Integer.MIN_VALUE)) < 0) {
+            return Integer.MIN_VALUE;
         }
-        return new BigDecimal(String.valueOf(value).trim()).intValue();
+        return number.intValue();
     }
 
     /** The values from the argument onward, list arguments spliced in. */

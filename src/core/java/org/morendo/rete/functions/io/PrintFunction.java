@@ -67,8 +67,8 @@ public class PrintFunction implements Function {
                                     org.morendo.rete.ConversionUtils.formatList(v), output);
                         } else if (v instanceof java.util.List<?> list) {
                             writeList(list, engine, output, false);
-                        } else if (org.morendo.rete.Symbol.is(v, Constants.CRLF)) {
-                            engine.writeMessage(Constants.LINEBREAK, output);
+                        } else if (control(v) != null) {
+                            engine.writeMessage(control(v), output);
                         } else if (v instanceof org.morendo.rete.Fact fact) {
                             // a fact address prints as in CLIPS (it printed Deffact@...)
                             engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
@@ -103,9 +103,9 @@ public class PrintFunction implements Function {
                     }
                     if (val == null) {
                         engine.writeMessage("nil", output);
-                    } else if (org.morendo.rete.Symbol.is(val, Constants.CRLF)) {
-                        // the symbol crlf; the string "crlf" prints as it is
-                        engine.writeMessage(Constants.LINEBREAK, output);
+                    } else if (control(val) != null) {
+                        // the symbol crlf (tab, ...); the string "crlf" prints as it is
+                        engine.writeMessage(control(val), output);
                     } else if (val instanceof String string) {
                         engine.writeMessage(string, output);
                     } else if (val.getClass().isArray()) {
@@ -123,6 +123,23 @@ public class PrintFunction implements Function {
             }
         }
         return rv;
+    }
+
+    /**
+     * The text of the symbols crlf, tab, vtab and ff, as in CLIPS (tab printed "tab"), or null for
+     * any other value.
+     */
+    private static String control(Object value) {
+        if (value instanceof org.morendo.rete.Symbol s) {
+            return switch (s.name()) {
+                case Constants.CRLF -> Constants.LINEBREAK;
+                case "tab" -> "\t";
+                case "vtab" -> "\u000B";
+                case "ff" -> "\f";
+                default -> null;
+            };
+        }
+        return null;
     }
 
     /** A value as printout writes it: TRUE and FALSE in upper case, as CLIPS and (facts) do. */

@@ -1837,4 +1837,29 @@ public class Bugs02Test {
         assertThrows(RuntimeException.class, () -> run("(insert$ (create$ a b) 4 x)"));
         assertThrows(RuntimeException.class, () -> run("(replace$ (create$ a b) 0 1 x)"));
     }
+
+    // ---- 4.11: string and text functions
+
+    @Test
+    public void stringAndTextFunctions() {
+        assertEquals(
+                "0.5|1e+06|1e-05|    3.14|2.5     |ff|10|0 -1|{cat=2}|{cat=1}|hello|a\tb"
+                        + "|1 abc \uD83D\uDE00 2|nil",
+                run(
+                        """
+                        (printout t (format nil "%g|%g|%g|%8.3g|%-8g|%x|%o" 0.5 1000000 0.00001
+                          3.14159 2.5 255 8) crlf)
+                        (printout t (str-compare "abcX" "abcY" 3) " " (str-compare "abcX" "abcY")
+                          crlf)
+                        (printout t (tokenize "cat. cat") crlf (stop-word "the cat" (create$ the))
+                          crlf)
+                        (printout t (echo hello))
+                        (printout t "a" tab "b" crlf)
+                        (printout t (str-length "\uD83D\uDE00") " " (sub-string 1 3000000000 "abc")
+                          " " (sub-string 2 2 "a\uD83D\uDE00b") " " (str-index "b" "\uD83D\uDE00b")
+                          crlf)
+                        (printout t (nth$ 3000000000 (create$ a b)) crlf)
+                        """));
+        assertThrows(RuntimeException.class, () -> run("(format nil \"%s\")"));
+    }
 }

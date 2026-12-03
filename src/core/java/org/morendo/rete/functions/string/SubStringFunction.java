@@ -50,10 +50,18 @@ public class SubStringFunction implements Function {
             if (begin instanceof Number b && end instanceof Number e && txt != null) {
                 // CLIPS: positions count from 1 and both ends are included; ends outside the
                 // text are clamped, and an empty range gives ""
+                // in characters, not UTF-16 units, and positions past an int are clamped (an
+                // end of 3000000000 wrapped to a negative int and gave "")
                 String text = txt.toString();
-                int from = Math.max(b.intValue(), 1) - 1;
-                int to = Math.min(e.intValue(), text.length());
-                sub = from < to ? text.substring(from, to) : "";
+                int length = text.codePointCount(0, text.length());
+                int from = Math.max(Texts.index(b), 1) - 1;
+                int to = Math.min(Texts.index(e), length);
+                sub =
+                        from < to
+                                ? text.substring(
+                                        text.offsetByCodePoints(0, from),
+                                        text.offsetByCodePoints(0, to))
+                                : "";
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

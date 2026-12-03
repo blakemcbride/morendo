@@ -202,10 +202,10 @@ float & (float <number>) & Converts to a floating point number. \\
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-str-compare & (str-compare <s1> <s2>) & Lexicographic comparison: negative, zero or positive. \\
+str-compare & (str-compare <s1> <s2> [<n>]) & Lexicographic comparison, of the first \fn{n} characters when given: negative, zero or positive. \\
 str-contains & (str-contains <s> <pattern>) & True if \fn{s} contains \fn{pattern}. \\
 str-index & (str-index <find> <s>) & Index of \fn{find} within \fn{s}, in CLIPS argument order. \\
-str-length & (str-length <s>) & Length. \\
+str-length & (str-length <s>) & Length in characters. \\
 str-\br{}lower, str-\br{}upper & (str-lower <s>) & Case conversion. Aliases: \fn{lowcase}, \fn{upcase}. \\
 str-replace & (str-replace <s> <pattern> <with>) & Replaces every occurrence. \\
 str-trim & (str-trim <s>) & Removes leading and trailing white space. \\
@@ -219,13 +219,15 @@ format & (format <router> <format> <value>*) & Formats the values with the direc
 \end{longtable}
 
 The directives of \fn{format} are those of C's \fn{printf}; a width and
-a precision may follow the \fn{\%}, as in \fn{\%8.3f} and \fn{\%-10s}:
+a precision may follow the \fn{\%}, as in \fn{\%8.3f} and \fn{\%-10s}.
+A directive with no argument left is an error:
 
 \begin{center}
 \begin{tabular}{ll}
 \toprule
 \fn{\%d} & an integer (a float is truncated) \\
-\fn{\%f}, \fn{\%e}, \fn{\%g} & a number in fixed, exponent or shortest notation \\
+\fn{\%x}, \fn{\%o} & an integer in hexadecimal or octal \\
+\fn{\%f}, \fn{\%e}, \fn{\%g} & a number in fixed, exponent or shortest notation (\fn{\%g} as in C: \fn{0.5}, \fn{1e+06}) \\
 \fn{\%s} & any value as text; a list as its elements separated by spaces \\
 \fn{\%c} & a character: the first of a string, or the character with a numeric code \\
 \fn{\%n} & a line break \\
@@ -286,7 +288,7 @@ token-match & (token-match <set> <string>) & Counts how many words of the text a
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, any other name a file opened with \fn{open}. The symbol \fn{crlf} ends a line; strings are written without their quotes, booleans as \fn{TRUE} and \fn{FALSE}, a list in parentheses with its strings quoted (\fn{(a "b c" 3)}) and a fact as \fn{<Fact-n>}. \\
+printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, any other name a file opened with \fn{open}. The symbol \fn{crlf} ends a line, \fn{tab}, \fn{vtab} and \fn{ff} write a tab, a vertical tab and a form feed; strings are written without their quotes, booleans as \fn{TRUE} and \fn{FALSE}, a list in parentheses with its strings quoted (\fn{(a "b c" 3)}) and a fact as \fn{<Fact-n>}. \\
 open & (open <file> <router> ["r"|"w"|"a"]) & Opens a file under a router name for reading (the default), writing or appending. \\
 close & (close [<router>]) & Closes one file router, or all of them. \\
 readline & (readline [<router>]) & The next line from a file router, or from the terminal for \fn{t}; the symbol \fn{EOF} at the end. \\

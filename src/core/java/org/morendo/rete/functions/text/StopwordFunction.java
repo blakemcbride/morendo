@@ -36,13 +36,15 @@ public class StopwordFunction implements Function {
         Map<String, Integer> wordcount = new HashMap<>();
         if (params != null && params.length == 2) {
             try {
-                String rawText = params[0].getStringValue();
-                BoundParam bp = (BoundParam) params[1];
-                Object resolvedValue = bp.getValue(engine, ValueType.OBJECT);
+                String rawText = String.valueOf(params[0].getValue(engine, ValueType.STRING));
+                // any argument, not only a variable (a list was cast to one, and the result
+                // was empty)
+                Object resolvedValue = params[1].getValue(engine, ValueType.OBJECT);
                 if (resolvedValue instanceof Object[] words) {
                     Set<String> stop = this.read(words);
                     for (String t : rawText.trim().split("\\s+")) {
-                        t = t.replaceAll("[/./,/!/?/)/(/:/`/^/]]", "");
+                        // the punctuation token-match strips (see tokenize)
+                        t = t.replaceAll("[.,!?():`^\\[\\]]", "");
                         if (!stop.contains(t)) {
                             Integer c = wordcount.get(t);
                             if (c == null) {

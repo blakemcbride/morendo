@@ -16,7 +16,6 @@
  */
 package org.morendo.rete.functions.string;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -46,12 +45,11 @@ public class StringLengthFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         int len = 0;
         if (params != null && params.length == 1) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            String txt = params[0].getStringValue();
-            len = txt.length();
+            String txt =
+                    org.morendo.rete.ConversionUtils.printText(
+                            params[0].getValue(engine, ValueType.STRING));
+            // characters, not UTF-16 units ("😀" was 2)
+            len = txt.codePointCount(0, txt.length());
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv =
