@@ -20,7 +20,9 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A not-join whose right input is a stream of tuples rather than facts: the output of a sub-network
@@ -58,11 +60,21 @@ public class TupleNotJoin extends BaseJoin {
                 : new Index(Arrays.copyOf(facts, this.prefixWidth));
     }
 
+    /**
+     * The right memory maps an outer tuple (the prefix) to the set of complete inner tuples that
+     * block it; a set rather than a count, so that a retract of a tuple this node never saw (an
+     * upstream join passing it on) changes nothing. The left memory keeps, for every entering
+     * tuple, the number of its blockers.
+     */
+    private static Set<Index> blockers(Map<Index, Set<Index>> rightmem, Index key) {
+        Set<Index> set = rightmem.get(key);
+        return set == null ? Set.of() : set;
+    }
+
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
-        Map<Index, int[]> rightmem = mem.getBetaRightMemory(this);
-        int[] blockers = rightmem.get(linx);
-        int[] count = new int[] {blockers == null ? 0 : blockers[0]};
+        Map<Index, Set<Index>> rightmem = mem.getBetaRightMemory(this);
+        int[] count = new int[] {blockers(rightmem, linx).size()};
         leftmem.put(linx, count);
         if (count[0] == 0) {
             propagateAssert(linx, engine, mem);
@@ -72,60 +84,75 @@ public class TupleNotJoin extends BaseJoin {
     public void retractLeft(Index linx, Rete engine, WorkingMemory mem) throws RetractException {
         Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
         int[] count = leftmem.remove(linx);
+        // a count below zero marks a tuple that lost its last blocker while one of its own facts
+        // was being retracted: it was never passed on, so there is nothing to take back
         if (count != null && count[0] == 0) {
             propagateRetract(linx, engine, mem);
         }
     }
 
-    /** A tuple of the sub-network arrived: the left tuple it extends is blocked. */
+    /** Whether one of the tuple's facts is being retracted (its own retract is on its way). */
+    private static boolean dying(Index tuple, Rete engine) {
+        for (Fact fact : tuple.getFacts()) {
+            if (fact != null && engine.getRootNode().isRetracting(fact)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void assertRightTuple(Index rinx, Rete engine, WorkingMemory mem)
             throws AssertException {
         Index key = prefix(rinx);
-        Map<Index, int[]> rightmem = mem.getBetaRightMemory(this);
-        int[] blockers = rightmem.get(key);
-        if (blockers == null) {
-            blockers = new int[1];
-            rightmem.put(key, blockers);
+        Map<Index, Set<Index>> rightmem = mem.getBetaRightMemory(this);
+        Set<Index> set = rightmem.computeIfAbsent(key, k -> new LinkedHashSet<>());
+        if (!set.add(rinx)) {
+            return;
         }
-        blockers[0]++;
         Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
         int[] count = leftmem.get(key);
-        if (count != null && ++count[0] == 1) {
-            try {
-                propagateRetract(key, engine, mem);
-            } catch (RetractException e) {
-                throw new AssertException(this.label + " - " + e.getMessage());
+        if (count != null) {
+            count[0] = set.size();
+            if (count[0] == 1) {
+                try {
+                    propagateRetract(key, engine, mem);
+                } catch (RetractException e) {
+                    throw new AssertException(this.label + " - " + e.getMessage());
+                }
             }
         }
     }
 
-    /** A tuple of the sub-network went away: the left tuple passes again when none is left. */
     public void retractRightTuple(Index rinx, Rete engine, WorkingMemory mem)
             throws RetractException {
         Index key = prefix(rinx);
-        Map<Index, int[]> rightmem = mem.getBetaRightMemory(this);
-        int[] blockers = rightmem.get(key);
-        if (blockers == null) {
+        Map<Index, Set<Index>> rightmem = mem.getBetaRightMemory(this);
+        Set<Index> set = rightmem.get(key);
+        if (set == null || !set.remove(rinx)) {
             return;
         }
-        if (--blockers[0] <= 0) {
+        if (set.isEmpty()) {
             rightmem.remove(key);
         }
         Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
         int[] count = leftmem.get(key);
-        if (count != null && --count[0] == 0) {
-            try {
-                propagateAssert(key, engine, mem);
-            } catch (AssertException e) {
-                throw new RetractException(this.label + " - " + e.getMessage());
+        if (count != null) {
+            count[0] = set.size();
+            if (count[0] == 0 && dying(key, engine)) {
+                // the blocker went because a fact of the tuple itself is being retracted: the
+                // tuple goes too, so it is not unblocked (passing it on and taking it back made a
+                // rule that had fired fire again)
+                count[0] = -1;
+            } else if (count[0] == 0) {
+                try {
+                    propagateAssert(key, engine, mem);
+                } catch (AssertException e) {
+                    throw new RetractException(this.label + " - " + e.getMessage());
+                }
             }
         }
     }
 
-    /**
-     * The right input is tuples, delivered through {@link RightInputAdapter}; facts never arrive
-     * here.
-     */
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {}
 
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {}

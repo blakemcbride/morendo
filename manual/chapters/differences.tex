@@ -22,15 +22,25 @@ or behaves differently. It is written against \Morendo\ \version.
   new module current.
 \item The \fn{logical} conditional element is not supported.
   \fn{forall} is supported in rules, over plain patterns, and not in
-  queries; \fn{(not (and ...))} is likewise a rule element only.
-\item Wildcards \fn{?} and \fn{\$?} without a name are not accepted, nor
-  is a standalone predicate constraint \fn{:(expr)}. A slot takes one
-  predicate; combine tests with \fn{and} inside it.
+  queries; \fn{(not (and ...))}, \fn{exists}, \fn{only} and
+  \fn{multiple} are likewise rule elements only (a \fn{defquery} using
+  one is refused with a message).
+\item A standalone predicate constraint \fn{:(expr)} is not accepted.
+  A slot, or one field of a multislot, takes one predicate; combine tests
+  with \fn{and} inside it.
 \item A rule with an \fn{or} element is expanded into \fn{name\&1},
   \fn{name\&2}, \dots; \fn{(rules)}, \fn{ppdefrule}, \fn{undefrule} and
   \fn{refresh} use the written name, the agenda and the watch traces show
   the members.
-\item Default salience is 100, not 0.
+\item Default salience is 100, not 0. Among the activations of one
+  change, which CLIPS leaves unspecified, \fn{depth} fires the
+  earlier-defined rule first, then the match with the more recent facts
+  (Section~\ref{sec:agenda}).
+\item Multifield patterns, \fn{(items \$?a b \$?c)}, work as in CLIPS
+  in rules (Section~\ref{sec:multifield}); a \fn{defquery} takes a
+  multislot only whole, as \fn{\$?var}. The several matches of one fact
+  are activations of the same change, so their order relative to other
+  rules' can differ from CLIPS's.
 \item Comments are \fn{;;}; a single semicolon is a syntax error. Strings
   know only the escapes \fn{\textbackslash\textbackslash} and an escaped
   quote, and may be single-quoted. Symbols may contain \fn{.} and
@@ -48,7 +58,8 @@ or behaves differently. It is written against \Morendo\ \version.
   like \fn{progn\$}.
 \item Symbols and strings are one type: \fn{symbolp} and \fn{stringp}
   are both true for any text, and \fn{sym-cat} returns the same kind of
-  value as \fn{str-cat}. Numbers compare numerically, so \fn{(eq 1
+  value as \fn{str-cat}; \fn{implode\$} cannot tell a string from a
+  symbol and quotes neither. Numbers compare numerically, so \fn{(eq 1
   1.0)} and \fn{(= 1 1.0)} are both true.
 \item An unknown function at the top level evaluates to \fn{false} with
   no error; nested inside another call it is an error.
@@ -62,8 +73,8 @@ or behaves differently. It is written against \Morendo\ \version.
 \item \fn{(refresh rule)} returns the number of activations it added;
   \fn{(agenda)} prints \fn{salience rule: f-1,f-2} per activation and
   a total line; \fn{(set-focus name)} returns the previous focus.
-\item Agenda order among activations of equal salience is decided by
-  the fact ids of the match, not by the wall clock, so a run is
+\item Agenda order among activations of equal salience is decided by a
+  count of the engine's changes, not by the wall clock, so a run is
   repeatable.
 \end{itemize}
 
@@ -84,9 +95,6 @@ functions (Appendix~\ref{app:functions}).
 \label{sec:known-problems}
 
 \begin{itemize}
-\item Predicate constraints inside a \fn{temporal} pattern are used as
-  join keys rather than evaluated; relate the facts in a \fn{test}
-  element after the temporal one (Chapter~\ref{ch:temporal}).
 \item \fn{generate-macro} writes sources that must be compiled before
   \fn{use-macro} can load them, and loaded macros do not yet replace
   reflection when facts are read (Chapter~\ref{ch:java-objects}).

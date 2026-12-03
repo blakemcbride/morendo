@@ -316,6 +316,7 @@ public class Deftemplate implements Template, Serializable {
         boolean hasbinding = false;
         for (int idz = 0; idz < data.length; idz++) {
             Slot s = (Slot) data[idz];
+            requireSlot(s.getName());
             for (int idx = 0; idx < values.length; idx++) {
                 if (values[idx].getName().equals(s.getName())) {
                     if (s instanceof MultiSlot multiSlot && !(s.value instanceof BoundParam)) {
@@ -344,6 +345,10 @@ public class Deftemplate implements Template, Serializable {
                             values[idx].value = s.value;
                             bslots.add((Slot) s.clone());
                             hasbinding = true;
+                        } else if (values[idx] instanceof MultiSlot
+                                && !(s.value instanceof Object[])) {
+                            // (m a): one value is a list of one
+                            values[idx].value = new Object[] {s.value};
                         } else {
                             values[idx].value = s.value;
                         }
@@ -372,18 +377,21 @@ public class Deftemplate implements Template, Serializable {
         int valid = 0;
         for (int idz = 0; idz < data.length; idz++) {
             Slot s = (Slot) data[idz];
+            if (!isTemporalAttribute(s)) {
+                requireSlot(s.getName());
+            }
             // check to see if the slot is a temporal fact attribute
             if (isTemporalAttribute(s)) {
                 if (s.getName().equals(TemporalFact.EFFECTIVE)) {
-                    effective = ((BigDecimal) s.getValue()).longValue();
+                    effective = temporalMillis(s.getValue());
                 } else if (s.getName().equals(TemporalFact.EXPIRATION)) {
-                    expire = ((BigDecimal) s.getValue()).longValue();
+                    expire = temporalMillis(s.getValue());
                 } else if (s.getName().equals(TemporalFact.SERVICE_TYPE)) {
-                    service = (String) s.getValue();
+                    service = String.valueOf(s.getValue());
                 } else if (s.getName().equals(TemporalFact.SOURCE)) {
-                    source = (String) s.getValue();
+                    source = String.valueOf(s.getValue());
                 } else if (s.getName().equals(TemporalFact.VALIDITY)) {
-                    valid = ((BigDecimal) s.getValue()).intValue();
+                    valid = (int) temporalMillis(s.getValue());
                 }
             } else {
                 for (int idx = 0; idx < values.length; idx++) {
@@ -411,6 +419,33 @@ public class Deftemplate implements Template, Serializable {
         newfact.setValidity(valid);
         newfact.equalityIndex();
         return newfact;
+    }
+
+    /** A temporal attribute's value: epoch milliseconds as a number, or a time. */
+    private static long temporalMillis(Object value) {
+        if (value instanceof Number n) {
+            return n.longValue();
+        } else if (value instanceof java.time.Instant t) {
+            return t.toEpochMilli();
+        } else if (value instanceof java.util.Date d) {
+            return d.getTime();
+        }
+        try {
+            return new BigDecimal(String.valueOf(value).trim()).longValue();
+        } catch (NumberFormatException e) {
+            return java.time.Instant.parse(String.valueOf(value).trim()).toEpochMilli();
+        }
+    }
+
+    /** A slot the template does not have is an error (it used to be dropped silently). */
+    private void requireSlot(String name) {
+        for (BaseSlot slot : this.slots) {
+            if (slot.getName().equals(name)) {
+                return;
+            }
+        }
+        throw new IllegalArgumentException(
+                "template " + this.templateName + " has no slot named " + name);
     }
 
     public static boolean isTemporalAttribute(Slot s) {

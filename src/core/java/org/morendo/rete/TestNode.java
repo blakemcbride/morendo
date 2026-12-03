@@ -68,7 +68,7 @@ public class TestNode extends BaseJoin {
         if (!leftmem.containsKey(linx)) {
             this.setParameters(linx.getFacts());
             ReturnVector rv = this.func.executeFunction(engine, this.params);
-            if (rv.firstReturnValue().getBooleanValue()) {
+            if (org.morendo.rete.functions.Truth.isTrue(rv)) {
                 BetaMemory bmem = new BetaMemoryImpl(linx, engine);
                 leftmem.put(bmem.getIndex(), bmem);
                 propagateAssert(linx, engine, mem);

@@ -27,6 +27,7 @@ import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * @author Nikolaus Koemm
@@ -47,23 +48,15 @@ public class Round implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        BigDecimal bdval = new BigDecimal(0);
-        // BigDecimal bd = new BigDecimal(0); Unused
-        if (params.length == 1) {
-            if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                bdval = n.getBigDecimalValue();
-            } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
-            }
-            int bdh = bdval.intValue();
-            bdval = BigDecimal.valueOf(bdh);
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one number");
         }
+        BigDecimal value = Numbers.of(engine, params[0], getName());
+        // the closest integer; exactly between two, toward negative infinity (as CLIPS does,
+        // ceil(x - 0.5)); it used to truncate
+        BigDecimal result = value.subtract(new BigDecimal("0.5")).setScale(0, RoundingMode.CEILING);
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, result));
         return ret;
     }
 

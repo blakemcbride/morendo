@@ -9,7 +9,7 @@ Jamocha/Sumatra engine; the package root was `org.jamocha` until 2.0.0 and is no
 ordered facts. Comments in `.clp` files are `;;` (a single `;` is a token in this grammar). Added on top of plain RETE: MOLAP cubes, graph queries, temporal facts/rules,
 `only`/`multiple` conditional elements, no-agenda (event-driven) rules, fuzzy bindings, and a
 rule cost function. Design notes for these live in `doc/*.pdf|odt` and `classdiagrams/`. The
-version is 3.0.0 (`Constants.VERSION`; the original code was 2.0.0-SNAPSHOT, the modernization 2.0.0). Documents at the root: `README.md` (the GitHub page:
+version is 3.1.0 (`Constants.VERSION`; the original code was 2.0.0-SNAPSHOT, the modernization 2.0.0). Documents at the root: `README.md` (the GitHub page:
 origins, what changed from Peter Lin's original, where things are), `README2.md` (the original
 README, kept as is), `BUILDING.md`, `USAGE.md` and this file. The plans that drove the 2.0.0
 modernization and the 3.0.0 language work were working files and are not in the repository.
@@ -130,7 +130,8 @@ is an unused variant of the grammar.
 `manual/chapters/`, U.S. Letter). `make` in that directory builds `manual/morendo.pdf` with
 `pdflatex` (three passes); `make clean` removes the auxiliary files. Every shell transcript in it is
 real output: `python3 manual/replay.py` replays them all against the build and prints the
-differences (only timestamps and profiling times should differ), and `--rewrite <chapter.tex>`
+differences (timestamps, profiling times and the banner are masked and the `(readline t)` block
+is skipped, so it should report 0 differing), and `--rewrite <chapter.tex>`
 re-records a chapter's outputs. The tutorial is one continuous session, so its fact ids carry over
 between sections; Appendix C lists the remaining limitations.
 
@@ -202,9 +203,12 @@ shell returns when the input ends or the engine is closed. `service/` wraps the 
 for embedding (`RuleService` -> `RuleApplication` -> `EngineContext`, JSON config in
 `samples/configuration`, plus a `servlet/` variant). Each application has an `EnginePool`
 (`LinkedBlockingDeque`): `getEngine` checks out an idle engine, grows the pool up to `maxPool`,
-else waits `checkoutTimeout` ms; `EngineContext.close()` retracts the facts the request added
-(those above the fact-id mark taken at check-out) unless `keepFacts()` was called, then checks
-the engine in.
+else waits `checkoutTimeout` ms; `EngineContext.close()`, unless `keepFacts()` was called, restores the engine
+(`EngineContextImpl.restore`): it retracts the facts the request added (those above the fact-id
+mark taken at check-out), reloads the initial data if the request retracted or modified any of
+it (else refreshes the rules that fired), resets the defglobals, then checks the engine in. Each
+engine gets its own copies of the initial-data beans (`EngineObjects`), and an application has one
+class loader shared by its engines.
 
 ### Rule compilation (rule -> RETE nodes)
 
@@ -218,7 +222,9 @@ the engine in.
    the compiler because the parser expands it into several rules. Constraints (`LiteralConstraint`,
    `AndLiteralConstraint`, `OrLiteralConstraint`, `BoundConstraint`, `PredicateConstraint`) map to the
    `compileConstraint` overloads producing `AlphaNode`, `AlphaNodeAnd/Or`, `AlphaNodePredConstr`,
-   `NumericAlphaNode`, `NoMem*` nodes. Equal alpha nodes are shared between rules (not between queries).
+   `NumericAlphaNode`, `NoMem*` nodes. Equal alpha nodes are shared between rules (not between queries);
+   a node's `hashString` is its identity for sharing, so it must name every column it reads
+   (`AlphaNodePredConstr` writes `?x@col` for each variable).
    `CompilerProvider` keeps one set of condition compilers per `Rete` instance (a `WeakHashMap`
    keyed by engine); it used to be a JVM-wide singleton, which broke any second engine in a JVM.
 3. `compileJoins` links `BaseJoin` nodes; then a `TerminalNode` is attached and actions compiled;
@@ -244,10 +250,17 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   nodes, compilers, rules, functions and the GUI are not.
 - `Evaluate` compares slot values with pattern-matching switches: strings and booleans by text,
   numbers exactly as longs when both are integral and as doubles otherwise, temporal values by
-  epoch millisecond, anything else by `equals`.
-- Agenda order is deterministic: an activation's aggregate time is the sum of its fact ids
-  (not the wall clock), node memories are `LinkedHashMap`s so replay order is stable, and the
-  golden tests depend on both. A `LIANode` replays its parent's alpha memory into a new successor,
+  epoch millisecond, lists (arrays) field by field, anything else by `equals`.
+- Agenda order is deterministic and CLIPS's: `Rete.tick()` numbers every change (each fact
+  through `RootNode.assertObject`/`retractObject`, each `addRule`, each `refresh`); `Agenda`
+  stamps an activation with the current change and an arrival number, and a fact's
+  `getRecency()` is the change that last asserted it (so a `modify` makes it recent though it
+  keeps its id). Depth fires the newest change first, then (within a change) the
+  earlier-defined rule (`Rule.getOrdinal()`), the more recent facts pattern by pattern, the
+  earlier arrival; breadth is the exact reverse. Node memories are `LinkedHashMap`s so replay
+  order is stable, and the golden tests depend on both. The Manners files define
+  `are_we_done` before `continue`, as the classic CLIPS version does; the old fact-id-sum
+  order hid that. A `LIANode` replays its parent's alpha memory into a new successor,
   which is how a rule defined after its facts still matches them.
 - `DefaultRuleCompiler.attachJoinNode` postpones every alpha-side input of a join (recorded in
   `pendingInputs`) until the terminal node is attached (`attachPendingInputs`), so the facts a
@@ -288,7 +301,25 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   the binding `Scope`, which is how a predicate reads a query parameter.
 - Grammar: `nil` is an argument, symbols may contain `*` after the first character (`gensym*`),
   `defglobal` has its own production accepting `?*x* = 1` pairs, and `!=`/`<>` and `not` are
-  function names in predicates.
+  function names in predicates. `?` and `$?` are the wildcard tokens `WILD`/`MWILD`.
+- Multifield patterns: `templatePatterns` reads a slot as a sequence of elements; one element is
+  kept as the constraint(s) it parsed to, anything else (none, two or more, a wildcard) becomes a
+  `MultifieldConstraint` (elements single or multi, each with its constraints).
+  `ObjectConditionCompiler.expandMultifields` runs once per pattern: on a `MultiSlot` it gives each
+  sequence a base column after the template's slots, sets every element constraint's `column` to
+  `base + i` and adds those constraints to the pattern right after their sequence (they are not
+  printed); single-field constraints on a multislot, `(items a)`, `(items ?x)`, become a sequence
+  of one field as in CLIPS, `(items $?x)` still binds the whole slot. The sequence compiles to a
+  `MultifieldNode`, which splits the list every way the pattern allows (earlier sequences shortest
+  first) and passes each split on as a `MultifieldFact` (the fact plus the fields at the virtual
+  columns; identity equality; its `MultifieldMemory` maps a fact to its splits for the retract).
+  After it the element constraints are ordinary literal, bound and predicate constraints on those
+  columns (`Constraint.columnOf`, `DefaultRuleCompiler.slotOf/slotAt`), so alpha nodes, local
+  variables, bindings and joins all work unchanged. A fact address unwraps with `Fact.base()`
+  (`BoundParam.getFact/getValue`, `Defrule.getBindingValue`, `RootNode.isRetracting`). Queries
+  take a multislot only whole (`rejectMultifields`). An unset multislot is the empty list, and a
+  list variable in an asserted or modified multislot is spliced in (`Deffact.cloneFact`,
+  `updateSlots`/`spliceValues`).
 - `(or ...)`: the parser expands a rule with an or group into one rule per combination
   (`OrExpansion`, rebuilding the text from the tokens kept by `OrCondition`, then re-parsing).
   Members are `name&n` with `Defrule.getOrGroup()` set and the written text in

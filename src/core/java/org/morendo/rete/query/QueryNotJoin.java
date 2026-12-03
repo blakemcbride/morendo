@@ -119,7 +119,8 @@ public class QueryNotJoin extends QueryBaseNot {
      * @throws AssertException
      */
     public void executeJoin(Rete engine, WorkingMemory mem) throws AssertException {
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
+        // the memory assertLeft fills (it read the rule-side left memory, which is empty)
+        Map<?, ?> leftmem = mem.getQueryBetaMemory(this);
         Iterator<?> iterator = leftmem.values().iterator();
         while (iterator.hasNext()) {
             BetaMemory bmem = (BetaMemory) iterator.next();
@@ -143,8 +144,8 @@ public class QueryNotJoin extends QueryBaseNot {
         // we iterate over the binds and evaluate the facts
         for (int idx = 0; idx < this.binds.length; idx++) {
             Binding bnd = binds[idx];
-            if (bnd instanceof Binding) {
-                eval = ((Binding2) bnd).evaluate(leftlist, right, engine);
+            if (bnd instanceof Binding2 b2) {
+                eval = b2.evaluate(leftlist, right, engine);
             } else {
                 eval = bnd.evaluate(leftlist, right);
             }

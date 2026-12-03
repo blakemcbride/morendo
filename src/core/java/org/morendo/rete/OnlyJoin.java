@@ -16,178 +16,26 @@
  */
 package org.morendo.rete;
 
-import org.morendo.rete.exception.AssertException;
-import org.morendo.rete.exception.RetractException;
-import org.morendo.rete.util.NodeUtils;
-
-import java.util.Iterator;
-import java.util.Map;
-
 /**
  * @author Peter Lin
  *     <p>OnlyJoin is a specialized version of exists join that is satified if only 1 match is
  *     found.
  */
-public class OnlyJoin extends BaseJoin {
+public class OnlyJoin extends QuantifierJoin {
 
     /** */
     public OnlyJoin(int id) {
         super(id);
     }
 
-    /** clear will clear the lists */
-    public void clear(WorkingMemory mem) {
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        Map<?, ?> leftmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = leftmem.keySet().iterator();
-        // first we iterate over the list for each fact
-        // and clear it.
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) leftmem.get(itr.next());
-            bmem.clear();
-        }
-        leftmem.clear();
-        rightmem.clear();
+    @Override
+    protected boolean passes(int matches) {
+        return matches == 1;
     }
 
-    /**
-     * assertLeft takes an array of facts. Since the next join may be joining against one or more
-     * objects, we need to pass all previously matched facts.
-     *
-     * @param factInstance
-     * @param engine
-     */
-    public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
-        BetaMemory bmem = new BetaMemoryImpl(linx, engine);
-        leftmem.put(bmem.getIndex(), bmem);
-        EqHashIndex inx = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
-        HashedAlphaMemoryImpl rightmem = mem.getBetaRightMemory(this);
-        if (rightmem.count(inx) == 1) {
-            Iterator<?> iterator = rightmem.iterator(inx);
-            Fact f = (Fact) iterator.next();
-            bmem.addMatch(f);
-            this.propagateAssert(linx.add(f), engine, mem);
-        }
-    }
-
-    /**
-     * Assert from the right side is always going to be from an Alpha node.
-     *
-     * @param factInstance
-     * @param engine
-     */
-    public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
-        HashedAlphaMemoryImpl rightmem = mem.getBetaRightMemory(this);
-        EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(this.binds, rfact));
-        int after = rightmem.addPartialMatch(inx, rfact, engine);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        if (after == 1) {
-            // we propagate assert
-            Iterator<?> itr = leftmem.values().iterator();
-            while (itr.hasNext()) {
-                BetaMemory bmem = (BetaMemory) itr.next();
-                if (this.evaluate(bmem.getLeftFacts(), rfact)) {
-                    bmem.addMatch(rfact);
-                    this.propagateAssert(bmem.getIndex().add(rfact), engine, mem);
-                }
-            }
-        } else if (after == 2) {
-            // we propagate retract
-            Iterator<?> itr = leftmem.values().iterator();
-            while (itr.hasNext()) {
-                BetaMemory bmem = (BetaMemory) itr.next();
-                if (this.evaluate(bmem.getLeftFacts(), rfact)) {
-                    try {
-                        // we need to get the one right fact that matched
-                        Iterator<?> matchedItr = bmem.iterateRightFacts();
-                        Fact matchedFact = (Fact) matchedItr.next();
-                        bmem.removeMatch(matchedFact);
-                        this.propagateRetract(bmem.getIndex().add(matchedFact), engine, mem);
-                    } catch (RetractException e) {
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Retracting from the left is different than retractRight for couple of reasons.
-     *
-     * <ul>
-     *   <li>NotJoin will only propogate the facts from the left
-     *   <li>NotJoin never needs to merge the left and right
-     * </ul>
-     *
-     * @param factInstance
-     * @param engine
-     */
-    public void retractLeft(Index inx, Rete engine, WorkingMemory mem) throws RetractException {
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        BetaMemory bmem = (BetaMemory) leftmem.remove(inx);
-        if (bmem.matchCount() == 1) {
-            Iterator<?> rightItr = bmem.iterateRightFacts();
-            Fact matchedFact = (Fact) rightItr.next();
-            propagateRetract(inx.add(matchedFact), engine, mem);
-        }
-    }
-
-    /**
-     * @param factInstance
-     * @param engine
-     */
-    public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
-        HashedAlphaMemoryImpl rightmem = mem.getBetaRightMemory(this);
-        EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(this.binds, rfact));
-        // remove the fact from the right
-        int after = rightmem.removePartialMatch(inx, rfact);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        // first we check to see if the fact is the single match for any partial matches on the left
-        Iterator<?> leftItr = leftmem.values().iterator();
-        while (leftItr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) leftItr.next();
-            if (bmem.matched(rfact)) {
-                this.propagateRetract(bmem.getIndex().add(rfact), engine, mem);
-            }
-        }
-        if (after == 1) {
-            // there's only 1 match, so we have to propagate it down the network
-            Iterator<?> rightItr = rightmem.iterator(inx);
-            Fact f = (Fact) rightItr.next();
-            Iterator<?> valueItr = leftmem.values().iterator();
-            while (valueItr.hasNext()) {
-                BetaMemory bmem = (BetaMemory) valueItr.next();
-                if (this.evaluate(bmem.getLeftFacts(), f)) {
-                    try {
-                        bmem.addMatch(f);
-                        this.propagateAssert(bmem.getIndex().add(f), engine, mem);
-                    } catch (AssertException e) {
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Method will use the right binding to perform the evaluation of the join. Since we are
-     * building joins similar to how CLIPS and other rule engines handle it, it means 95% of the
-     * time the right fact list only has 1 fact.
-     *
-     * @param leftlist
-     * @param right
-     * @return
-     */
-    public boolean evaluate(Fact[] leftlist, Fact right) {
-        boolean eval = true;
-        // we iterate over the binds and evaluate the facts
-        for (int idx = 0; idx < this.binds.length; idx++) {
-            Binding bnd = binds[idx];
-            eval = bnd.evaluate(leftlist, right);
-            if (!eval) {
-                break;
-            }
-        }
-        return eval;
+    @Override
+    protected boolean carriesFact() {
+        return true;
     }
 
     /**

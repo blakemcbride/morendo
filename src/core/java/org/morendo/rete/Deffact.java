@@ -126,6 +126,28 @@ public class Deffact implements Fact {
         }
     }
 
+    /** A multislot's values with each variable and call replaced by its value, lists spliced in. */
+    static Object[] spliceValues(Rete engine, Object[] values) {
+        java.util.List<Object> out = new java.util.ArrayList<>();
+        for (Object v : values) {
+            Object val = v;
+            if (v instanceof BoundParam bp) {
+                val = engine.getBinding(bp.getVariableName());
+            } else if (v instanceof FunctionParam2 fp2) {
+                fp2.setEngine(engine);
+                val = fp2.evaluate();
+            }
+            if (val instanceof Object[] list) {
+                out.addAll(java.util.Arrays.asList(list));
+            } else if (val instanceof java.util.Collection<?> c) {
+                out.addAll(c);
+            } else {
+                out.add(val);
+            }
+        }
+        return out.toArray();
+    }
+
     /** The value a nested call produced, shaped for the slot it goes into. */
     static Object callValue(BaseSlot target, Object value) {
         if (target instanceof MultiSlot) {
@@ -190,15 +212,16 @@ public class Deffact implements Fact {
             buf.append(" ");
         }
         for (int idx = 0; idx < this.slots.length; idx++) {
-            buf.append(
-                    "("
-                            + this.slots[idx].getName()
-                            + " "
-                            + ConversionUtils.formatSlot(this.slots[idx].value)
-                            + ") ");
+            buf.append(slotText(this.slots[idx]));
         }
         buf.append(")");
         return buf.toString();
+    }
+
+    /** A slot as printed: (name value), and (name) for an empty multislot. */
+    private static String slotText(BaseSlot slot) {
+        String value = ConversionUtils.formatSlot(slot.value);
+        return "(" + slot.getName() + (value.isEmpty() ? "" : " " + value) + ") ";
     }
 
     public String toPPString() {
@@ -212,12 +235,7 @@ public class Deffact implements Fact {
                 BoundParam bp = (BoundParam) this.slots[idx].value;
                 buf.append("(" + this.slots[idx].getName() + " ?" + bp.getVariableName() + ") ");
             } else {
-                buf.append(
-                        "("
-                                + this.slots[idx].getName()
-                                + " "
-                                + ConversionUtils.formatSlot(this.slots[idx].value)
-                                + ") ");
+                buf.append(slotText(this.slots[idx]));
             }
         }
         buf.append(")");
@@ -290,9 +308,14 @@ public class Deffact implements Fact {
     public void updateSlots(Rete engine, BaseSlot[] updates) {
         for (int idx = 0; idx < updates.length; idx++) {
             BaseSlot uslot = updates[idx];
+            BaseSlot target = this.slots[uslot.getId()];
             if (uslot.value instanceof BoundParam bp) {
                 Object val = engine.getBinding(bp.getVariableName());
-                this.slots[uslot.getId()].value = val;
+                target.value = target instanceof MultiSlot ? callValue(target, val) : val;
+            } else if (uslot.value instanceof Object[] values && target instanceof MultiSlot) {
+                // (modify ?f (items ?x $?rest)): the variables' values, lists spliced in (the
+                // variables used to be stored as they were)
+                target.value = spliceValues(engine, values);
             } else if (uslot.value instanceof FunctionParam2 fp2) {
                 fp2.setEngine(engine);
                 this.slots[uslot.getId()].value =
@@ -311,6 +334,17 @@ public class Deffact implements Fact {
     }
 
     /** the implementation returns nano time */
+    /** The change that last asserted the fact; not serialized state worth keeping. */
+    private transient long recency = 0;
+
+    public long getRecency() {
+        return this.recency;
+    }
+
+    public void setRecency(long recency) {
+        this.recency = recency;
+    }
+
     public long timeStamp() {
         return this.timeStamp;
     }
@@ -329,7 +363,9 @@ public class Deffact implements Fact {
         boolean eq = true;
         BaseSlot[] cslots = ((Deffact) fact).slots;
         for (int idx = 0; idx < this.slots.length; idx++) {
-            if (!this.slots[idx].value.equals(cslots[idx].value)) {
+            // lists compare by their elements (arrays used to compare by identity, so two
+            // facts with equal multislots were never duplicates)
+            if (!java.util.Objects.deepEquals(this.slots[idx].value, cslots[idx].value)) {
                 eq = false;
                 break;
             }
@@ -343,6 +379,26 @@ public class Deffact implements Fact {
      *
      * @return
      */
+    /**
+     * A copy of this fact with the same id and the same slot values (a list value is copied), for
+     * modify: the copy takes the new values and replaces this fact in working memory, so this fact
+     * keeps the values a firing rule matched.
+     */
+    public Deffact copyForModify() {
+        Deffact copy = new Deffact(deftemplate, this.objInstance, copySlots(), this.id);
+        return copy;
+    }
+
+    /** The slots of this fact, copied with their current values. */
+    protected BaseSlot[] copySlots() {
+        BaseSlot[] copy = deftemplate.cloneAllSlots();
+        for (int idx = 0; idx < copy.length; idx++) {
+            Object val = this.slots[idx].value;
+            copy[idx].value = val instanceof Object[] list ? list.clone() : val;
+        }
+        return copy;
+    }
+
     public Deffact cloneFact() {
         Deffact newfact =
                 new Deffact(deftemplate, this.objInstance, deftemplate.cloneAllSlots(), -1);
@@ -371,18 +427,18 @@ public class Deffact implements Fact {
             } else if (this.slots[idx] instanceof MultiSlot) {
                 // it's multislot so we have to replace the bound values
                 // correctly
-                MultiSlot ms = (MultiSlot) this.slots[idx];
-                Object[] sval = ms.getValue();
-                Object[] mval = new Object[ms.getValue().length];
-                for (int mdx = 0; mdx < mval.length; mdx++) {
-                    Object v = sval[mdx];
-                    if (v instanceof BoundParam boundParam) {
-                        mval[mdx] = (boundParam).getValue();
+                // the value of a variable that holds a list takes its fields' places, (items x
+                // $?rest) (it used to be stored as one field holding the list)
+                java.util.List<Object> mval = new java.util.ArrayList<>();
+                for (Object v : ((MultiSlot) this.slots[idx]).getValue()) {
+                    Object val = v instanceof BoundParam boundParam ? boundParam.getValue() : v;
+                    if (v instanceof BoundParam && val instanceof Object[] list) {
+                        mval.addAll(java.util.Arrays.asList(list));
                     } else {
-                        mval[mdx] = v;
+                        mval.add(val);
                     }
                 }
-                slts[idx].value = mval;
+                slts[idx].value = mval.toArray();
             } else {
                 slts[idx].value = this.slots[idx].value;
             }

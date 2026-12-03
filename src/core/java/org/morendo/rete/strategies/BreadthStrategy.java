@@ -57,33 +57,22 @@ public class BreadthStrategy implements Strategy {
     }
 
     /**
-     * The method first compares the salience. If the salience is equal, we then compare the
-     * aggregate time.
-     *
-     * @param left
-     * @param right
-     * @return
+     * Positive when the left activation fires first. Higher salience first; then, as in CLIPS, the
+     * oldest activation: the exact reverse of the depth strategy's order within a salience.
      */
     public int compare(Activation left, Activation right) {
-        if (left.getRule().getSalience() == right.getRule().getSalience()) {
-            // Since Sumatra does not propogate based on natural order, we
-            // don't use the Activation timestamp. Instead, we use the
-            // aggregate time.
-            if (left.getAggregateTime() == right.getAggregateTime()) {
-                return 0;
-            } else {
-                if (left.getAggregateTime() > right.getAggregateTime()) {
-                    return -1;
-                } else {
-                    return 1;
-                }
-            }
-        } else {
-            if (left.getRule().getSalience() > right.getRule().getSalience()) {
-                return 1;
-            } else {
-                return -1;
-            }
+        if (right == null) {
+            return 1;
         }
+        int bySalience =
+                Integer.compare(left.getRule().getSalience(), right.getRule().getSalience());
+        if (bySalience != 0) {
+            return bySalience;
+        }
+        int byChange = Long.compare(right.getChange(), left.getChange());
+        if (byChange != 0) {
+            return byChange;
+        }
+        return DepthStrategy.withinChange(right, left);
     }
 }

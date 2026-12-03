@@ -51,8 +51,13 @@ public class AssertFunction implements RuleFunction {
         String asrt = "";
         if (params.length > 0) {
             Deffact fact = null;
-            if (params[0].getValue() instanceof Deffact) {
-                fact = (Deffact) params[0].getValue();
+            if (params[0].getValue() instanceof Deffact compiled) {
+                // the rule's compiled fact is a pattern: every firing asserts a new copy of it
+                // (it used to assert the pattern itself, so its id and values were shared)
+                fact = compiled;
+                if (!fact.hasBinding()) {
+                    fact = fact.cloneFact();
+                }
             } else {
                 Deftemplate tmpl = (Deftemplate) engine.findTemplate(params[0].getStringValue());
                 if (tmpl != null)

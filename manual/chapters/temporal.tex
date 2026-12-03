@@ -21,10 +21,12 @@ A time is a \fn{java.time.Instant}. \fn{(now)} returns one, and a slot
 declared \fn{(type DATE)} is meant to hold one; the time functions also
 accept a \fn{java.util.Date} or \fn{Calendar} coming from a Java bean and
 a plain number of epoch milliseconds, so log data with numeric
-timestamps works without conversion. Times print in ISO-8601 form.
+timestamps works without conversion. A string in ISO-8601 form is read
+as a time too; without a zone it is local time. Times print in ISO-8601
+form.
 
 \begin{lstlisting}[style=shell]
-Morendo> (bind ?t1 (now))
+Morendo> (bind ?t1 "2026-06-15T09:00:00")
 true
 Morendo> (bind ?t2 (add-hours 2 ?t1))
 true
@@ -152,11 +154,10 @@ The window is measured from the time a fact was asserted, not from a
 slot value. The join is keyed by the variables the temporal pattern
 shares with the earlier patterns (\fn{?k} above); with no shared
 variable every combination within the window qualifies, including a
-fact with itself. Predicate constraints inside a temporal pattern take
-part in that key rather than being evaluated, so put conditions that
-relate the two facts, such as \fn{(neq ?y ?x)}, in a \fn{test} element
-after the temporal one. There is no sample using the element in the
-repository.
+fact with itself. Not-equal and predicate constraints that relate the
+temporal pattern to earlier ones, such as \fn{(b ?y\&:(neq ?y ?x))}, are
+evaluated for each combination. There is no sample using the element in
+the repository.
 
 With \fn{interval-time} the join does not pass combinations on as they
 form. It collects them and releases them in a batch once the interval,

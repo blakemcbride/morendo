@@ -10,8 +10,9 @@ Run from the repository root after ./bld build:
 A transcript is a listing with style=shell whose lines start with "Morendo> ". The commands of
 every earlier listing in the same section are run first as setup, and templates, functions and
 globals defined in earlier sections are carried along; the tutorial and analysis chapters are one
-continuous session each. Blocks that read the terminal, print the time or show the banner are
-skipped. Expect differences only in timestamps and profiling times.
+continuous session each. What varies from run to run is not compared: ISO-8601 timestamps and
+profiling times are masked, the "$ ./morendo" line and the banner are dropped, and a block that
+reads the terminal ((readline t), (read t)) is skipped. Any difference reported is a real one.
 """
 import re, subprocess, sys, difflib, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -75,13 +76,18 @@ def run(commands):
     p = subprocess.run(['./morendo', '-shell'], input=script, capture_output=True, text=True, cwd=ROOT, timeout=180)
     return p.stdout + p.stderr
 
+TIMESTAMP = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)')
+ELAPSED = re.compile(r'\bET=\d+ ms')
+BANNER = ('$ ', 'Copyright Jamocha', 'Morendo Version')
+INTERACTIVE = re.compile(r'\((readline|read)\s+t\s*\)')
+
 def normalize(text):
     text = text.replace('Morendo> ', '').replace('... ', '')
     out = []
     for l in text.split('\n'):
         l = l.rstrip()
-        if l.strip():
-            out.append(l)
+        if l.strip() and not l.startswith(BANNER):
+            out.append(ELAPSED.sub('ET=<ms>', TIMESTAMP.sub('<time>', l)))
     return out
 
 CUMULATIVE = {'tutorial.tex', 'analysis.tex'}
@@ -137,7 +143,7 @@ def rewrite(f, tex, items):
     open(os.path.join(ROOT, 'manual/chapters', f), 'w').write('\n'.join(lines))
 
 def main(files):
-    total = 0; bad = 0
+    total = 0; bad = 0; skipped = 0
     for f in files:
         tex = open(os.path.join(ROOT, 'manual/chapters', f)).read()
         items = parse(tex)
@@ -158,12 +164,16 @@ def main(files):
                 setup.append(it[1])
             elif it[0] == 'shell':
                 cmds, expected, lineno = it[1], it[2], it[3]
+                if any(INTERACTIVE.search(c) for c in cmds):
+                    # waits for typed input: not replayable
+                    skipped += 1
+                    setup.extend(c for c in cmds if not INTERACTIVE.search(c))
+                    continue
                 total += 1
                 out = run(carried + setup + ['(printout t "%s" crlf)' % MARK] + cmds)
                 actual = out.split(MARK, 1)[1] if MARK in out else out
                 a = normalize(actual)
                 # drop the banner lines and the final prompt noise
-                a = [l for l in a if not l.startswith('Copyright Jamocha') and not l.startswith('Morendo Version')]
                 e = normalize('\n'.join(expected))
                 if a != e:
                     bad += 1
@@ -171,7 +181,7 @@ def main(files):
                     for d in difflib.unified_diff(e, a, 'expected', 'actual', lineterm='', n=1):
                         print(d)
                 setup.extend(cmds)
-    print('blocks: %d, differing: %d' % (total, bad))
+    print('blocks: %d, differing: %d, skipped (terminal input): %d' % (total, bad, skipped))
 
 REWRITE = '--rewrite' in sys.argv
 args = [a for a in sys.argv[1:] if a != '--rewrite']

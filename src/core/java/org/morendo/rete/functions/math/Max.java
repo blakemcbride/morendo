@@ -52,12 +52,9 @@ public class Max implements Function {
         if (params != null) {
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    bd = n.getBigDecimalValue();
+                    bd = Numbers.of(engine, params[idx], getName());
                 } else {
-                    bd =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                    bd = Numbers.of(engine, params[idx], getName());
                 }
                 if (idx == 0) bdval = bdval.add(bd);
                 else bdval = bdval.max(bd);

@@ -157,6 +157,9 @@ public interface WorkingMemory {
      */
     void removeAlphaMemory(Object key);
 
+    /** Drops every memory (alpha, left and right) kept for a node taken out of the network. */
+    void removeNodeMemories(Object node);
+
     /**
      * The key for the lookup should be the node. Each BetaNode has a left and right memory, so it's
      * necessary to have a lookup method for each memory.

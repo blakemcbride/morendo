@@ -100,7 +100,7 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
             while ((command = parser.basicExpr()) != null) {
                 router.enqueueCommand(command, getChannelId());
             }
-        } catch (ParseException e) {
+        } catch (ParseException | TokenMgrError e) {
             router.postMessageEvent(
                     new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
         }

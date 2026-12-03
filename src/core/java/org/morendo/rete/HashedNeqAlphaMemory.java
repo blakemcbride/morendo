@@ -100,9 +100,15 @@ public class HashedNeqAlphaMemory extends HashedAlphaMemoryImpl {
         Map<Object, Object> match = this.memory.get(index);
         if (match != null) {
             Map<?, ?> submatch = (Map<?, ?>) match.get(index.getSubIndex());
-            submatch.remove(fact);
+            if (submatch == null || submatch.remove(fact) == null) {
+                return submatch == null ? -1 : submatch.size();
+            }
             if (submatch.size() == 0) {
                 match.remove(index.getSubIndex());
+                // an empty outer bucket goes too: one map per distinct key used to stay forever
+                if (match.isEmpty()) {
+                    this.memory.remove(index);
+                }
             }
             this.counter--;
             return submatch.size();

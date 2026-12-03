@@ -86,6 +86,15 @@ public interface Fact extends Serializable {
     long timeStamp();
 
     /**
+     * The change (Rete.changeClock()) that last asserted or modified the fact: a modified fact is
+     * as recent as a new one, though it keeps its id. The depth strategy orders one change's
+     * activations by it.
+     */
+    long getRecency();
+
+    void setRecency(long recency);
+
+    /**
      * return the equality index
      *
      * @return
@@ -115,4 +124,12 @@ public interface Fact extends Serializable {
     boolean slotEquals(Fact fact);
 
     int slotHash();
+
+    /**
+     * The fact itself: a partial match of a multislot pattern carries its fields in a {@link
+     * MultifieldFact}, and a fact address bound in it is the fact this returns.
+     */
+    default Fact base() {
+        return this;
+    }
 }

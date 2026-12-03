@@ -91,9 +91,17 @@ public class TemporalConditionCompiler extends ObjectConditionCompiler {
                 } else if (cnstr instanceof BoundConstraint boundConstraint) {
                     ruleCompiler.compileConstraint(boundConstraint, templ, rule, position);
                 } else if (cnstr instanceof PredicateConstraint predicateConstraint) {
-                    current =
+                    BaseAlpha node =
                             ruleCompiler.compileConstraint(
                                     predicateConstraint, templ, rule, position);
+                    if (node == null) {
+                        // a predicate join makes no alpha node: nothing to chain
+                        continue;
+                    }
+                    current = node;
+                }
+                if (current == null) {
+                    continue;
                 }
                 // we add the node to the previous
                 if (first == null) {
@@ -177,7 +185,7 @@ public class TemporalConditionCompiler extends ObjectConditionCompiler {
             joinNode =
                     new TemporalIntervalNode(
                             ruleCompiler.getEngine().nextNodeId(), ruleCompiler.getEngine());
-            ((TemporalIntervalNode) joinNode).setInterval(tc.getIntervalTime() * 1000);
+            ((TemporalIntervalNode) joinNode).setInterval(tc.getIntervalTime() * 1000L);
             // lookup the function
             Function f = ruleCompiler.getEngine().findFunction(tc.getFunction());
             if (f != null) {
@@ -190,10 +198,10 @@ public class TemporalConditionCompiler extends ObjectConditionCompiler {
         }
 
         joinNode.setBindings(binds);
-        joinNode.setRightElapsedTime(tc.getRelativeTime() * 1000);
+        joinNode.setRightElapsedTime(tc.getRelativeTime() * 1000L);
         if (previousCond != null && previousCond instanceof TemporalCondition) {
             joinNode.setLeftElapsedTime(
-                    ((TemporalCondition) previousCond).getRelativeTime() * 1000);
+                    ((TemporalCondition) previousCond).getRelativeTime() * 1000L);
         }
         return joinNode;
     }
@@ -214,7 +222,12 @@ public class TemporalConditionCompiler extends ObjectConditionCompiler {
             ruleCompiler.attachJoinNode(lianode, njoin);
             // add the join to the rule object
             rule.addJoinNode(njoin);
-            ruleCompiler.attachJoinNode(oc.getLastNode(), njoin);
+            // the template's node when the pattern tests nothing
+            BaseNode right =
+                    oc.getNodes().size() > 0
+                            ? oc.getLastNode()
+                            : ruleCompiler.findObjectTypeNode(oc.getTemplateName());
+            ruleCompiler.attachJoinNode(right, njoin);
         } else if (oc.getNodes().size() == 0) {
             // this means the rule has a binding, but no conditions
             ObjectTypeNode otn = ruleCompiler.findObjectTypeNode(oc.getTemplateName());

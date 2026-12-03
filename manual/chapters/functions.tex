@@ -152,14 +152,14 @@ of arguments and test each adjacent pair.
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-+ - * / & (+ <number>+) & Sum, difference, product, quotient of the arguments (left to right). \\
++ - * / & (+ <number>+) & Sum, difference, product, quotient of the arguments (left to right); \fn{/} always gives a floating point value (\fn{(/ 6 3)} is \fn{2.0}), \fn{div} an integer. \\
 {**} & (** <number> <number>+) & Power. \\
 > >= < <= & (> <number> <number>+) & Ordering comparisons. \\
 eq neq & (eq <value>+) & Equality and inequality; \fn{=} and \fn{==} are \fn{eq}, \fn{<>} and \fn{!=} are \fn{neq}. \\
 div & (div <number> <number>+) & Integer division, truncating toward zero. \\
 abs & (abs <number>) & Absolute value. \\
 ceil, floor & (ceil <number>) & Rounding up and down. \\
-round, rint & (round <number>) & Round to the nearest integer; \fn{rint} returns the nearest integral double. \\
+round, rint & (round <number>) & Round to the nearest integer, a tie toward negative infinity as in CLIPS (\fn{(round 2.5)} is 2); \fn{rint} returns the nearest integral double, a tie to the even one. \\
 mod & (mod <number> <number>) & Remainder. \\
 max, min & (max <number>+) & Largest and smallest argument. \\
 sqrt, exp, log, log10 & (sqrt <number>) & Square root, $e^x$, natural and base-10 logarithm. \\
@@ -248,7 +248,7 @@ length\$ & (length\$ <list>) & Number of elements. \\
 first\$, rest\$ & (first\$ <list>) & First element; all but the first. \\
 nth\$ & (nth\$ <index> <list>) & Element at an index. \\
 top, bottom & (top <n> <list>) & First or last \fn{n} elements. \\
-member\$ & (member\$ <value> <list>) & Membership test. \\
+member\$ & (member\$ <value> <list>) & The position (from 1) of the value in the list, or \fn{false}. \\
 insert\$ & (insert\$ <list> <index> <value-or-list>) & Inserts at an index. \\
 delete\$ & (delete\$ <list> <begin> <end>) & Deletes an index range. \\
 subseq\$ & (subseq\$ <list> <begin> <end>) & The elements from \fn{begin} to \fn{end} inclusive. \\
@@ -414,7 +414,7 @@ gc & (gc) & Asks the JVM to collect garbage. \\
 \midrule
 \endhead
 defclass & (defclass <classname> [<template>] [<parent>]) & Declares a Java class as a template (Chapter~\ref{ch:java-objects}). Grammar construct. \\
-definstance & (definstance <object> <template>) & Asserts a Java object as a fact. \\
+definstance & (definstance <object> <template>) & Asserts a Java object as a dynamic shadow fact: a bean that fires property change events updates its fact. \\
 new & (new <classname> <arg>*) & Creates a Java object. \\
 call, member & (call <object> <method> <arg>*) & Invokes a method by reflection. \\
 get-\br{}member, set-\br{}member & (get-member <object> <property>) & Reads or writes a bean property. \\

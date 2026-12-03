@@ -65,6 +65,11 @@ public interface Cube {
 
     void removeData(Fact[] data);
 
+    /** Every row of the cube: the starting set of a query that has no equality filter. */
+    default java.util.Collection<Index> allData() {
+        return java.util.List.of();
+    }
+
     CubeBinding getBinding(String variableName);
 
     CubeBinding getBindingBySlot(String slotName);

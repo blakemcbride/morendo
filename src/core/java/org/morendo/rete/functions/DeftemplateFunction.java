@@ -16,6 +16,8 @@
  */
 package org.morendo.rete.functions;
 
+import org.morendo.rete.BaseSlot;
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deftemplate;
@@ -24,6 +26,7 @@ import org.morendo.rete.Module;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.Template;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
@@ -43,6 +46,25 @@ public class DeftemplateFunction implements Function {
         return ValueType.BOOLEAN_OBJECT;
     }
 
+    /** Whether two definitions have the same slots, in order, with the same types and defaults. */
+    private static boolean sameSlots(Template a, Template b) {
+        BaseSlot[] x = a.getAllSlots();
+        BaseSlot[] y = b.getAllSlots();
+        if (x.length != y.length) {
+            return false;
+        }
+        for (int i = 0; i < x.length; i++) {
+            if (x[i].getClass() != y[i].getClass()
+                    || !x[i].getName().equals(y[i].getName())
+                    || x[i].getValueType() != y[i].getValueType()
+                    || !java.util.Objects.deepEquals(
+                            x[i].getDefaultValue(), y[i].getDefaultValue())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean add = Boolean.TRUE;
         if (params.length == 1 && params[0].getValue() instanceof Deftemplate) {
@@ -51,7 +73,25 @@ public class DeftemplateFunction implements Function {
             if (mod == null) {
                 mod = engine.getCurrentFocus();
             }
-            mod.addTemplate(tpl, engine, engine.getWorkingMemory());
+            Template old =
+                    mod.containsTemplate(tpl.getName()) ? mod.getTemplate(tpl.getName()) : null;
+            if (old == null) {
+                mod.addTemplate(tpl, engine, engine.getWorkingMemory());
+            } else if (!sameSlots(old, tpl)) {
+                // a new definition replaces the old one, as in CLIPS, unless facts or rules use it
+                if (engine.templateInUse(old)) {
+                    engine.writeMessage(
+                            "Cannot redefine deftemplate "
+                                    + tpl.getName()
+                                    + " while it is in use."
+                                    + Constants.LINEBREAK,
+                            Constants.DEFAULT_OUTPUT);
+                    add = Boolean.FALSE;
+                } else {
+                    mod.removeTemplate(old, engine, engine.getWorkingMemory());
+                    mod.addTemplate(tpl, engine, engine.getWorkingMemory());
+                }
+            }
         } else {
             add = Boolean.FALSE;
         }

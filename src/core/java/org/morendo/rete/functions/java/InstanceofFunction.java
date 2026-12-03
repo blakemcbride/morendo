@@ -41,17 +41,14 @@ public class InstanceofFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean eval = Boolean.FALSE;
         if (params.length == 2) {
-            Object param1 = null;
-            if (params[0] instanceof BoundParam && params[1] instanceof BoundParam) {
-                param1 = ((BoundParam) params[0]).getObjectRef();
-                try {
-                    Class<?> clazz =
-                            classnameResolver.resolveClass(
-                                    ((BoundParam) params[1]).getStringValue());
-                    eval = clazz.isInstance(param1);
-                } catch (ClassNotFoundException e) {
-                    engine.writeMessage(e.getMessage());
-                }
+            // any argument kinds: literals, variables, calls (both used to have to be variables)
+            Object param1 = params[0].getValue(engine, ValueType.OBJECT);
+            Object name = params[1].getValue(engine, ValueType.OBJECT);
+            try {
+                Class<?> clazz = classnameResolver.resolveClass(String.valueOf(name));
+                eval = clazz.isInstance(param1);
+            } catch (ClassNotFoundException e) {
+                throw new IllegalArgumentException("instanceof: no class named " + name, e);
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

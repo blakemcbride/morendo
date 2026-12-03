@@ -27,6 +27,7 @@ import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * @author Nikolaus Koemm
@@ -47,22 +48,15 @@ public class Rint implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        BigDecimal bdval = new BigDecimal(0);
-        if (params.length == 1) {
-            if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                bdval = n.getBigDecimalValue();
-            } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
-            }
-            double bdh = bdval.doubleValue();
-            bdval = BigDecimal.valueOf(bdh);
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one number");
         }
+        BigDecimal value = Numbers.of(engine, params[0], getName());
+        // the closest integer, ties to the even one (Math.rint); it used to return its argument
+        // a float, as documented: (rint 2.7) is 3.0
+        BigDecimal result = value.setScale(0, RoundingMode.HALF_EVEN).setScale(1);
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, result));
         return ret;
     }
 

@@ -93,8 +93,7 @@ public class Defdimension implements CubeDimension {
     public void indexData(Index index, Rete engine) {
         if (profile) {
             engine.getProfileStats().startCubeIndex();
-            Object key =
-                    index.getFacts()[this.binding.leftrow].getSlotValue(this.binding.leftIndex);
+            Object key = keyOf(index);
             @SuppressWarnings("unchecked")
             Map<Object, Object> value = (Map<Object, Object>) this.tokenIndex.get(key);
             if (value == null) {
@@ -104,8 +103,7 @@ public class Defdimension implements CubeDimension {
             value.put(index, index);
             engine.getProfileStats().endCubeIndex();
         } else {
-            Object key =
-                    index.getFacts()[this.binding.leftrow].getSlotValue(this.binding.leftIndex);
+            Object key = keyOf(index);
             @SuppressWarnings("unchecked")
             Map<Object, Object> value = (Map<Object, Object>) this.tokenIndex.get(key);
             if (value == null) {
@@ -113,6 +111,29 @@ public class Defdimension implements CubeDimension {
                 this.tokenIndex.put(key, value);
             }
             value.put(index, index);
+        }
+    }
+
+    /**
+     * The index key of a row: the dimension's value normalized as the engine compares values
+     * ({@link Evaluate#key}), so 1, 1.0 and "1" style differences and DATE values look up the same
+     * entry (lookups used toString() against raw keys and missed numbers and dates).
+     */
+    private Object keyOf(Index index) {
+        return Evaluate.key(
+                index.getFacts()[this.binding.leftrow].getSlotValue(this.binding.leftIndex));
+    }
+
+    @Override
+    public void removeData(Index index) {
+        Object key = keyOf(index);
+        @SuppressWarnings("unchecked")
+        Map<Object, Object> value = (Map<Object, Object>) this.tokenIndex.get(key);
+        if (value != null) {
+            value.remove(index);
+            if (value.isEmpty()) {
+                this.tokenIndex.remove(key);
+            }
         }
     }
 
@@ -126,14 +147,16 @@ public class Defdimension implements CubeDimension {
 
     @SuppressWarnings("unchecked")
     public Map<Object, Object> getData(Object value, boolean negated) {
+        Object wanted = Evaluate.key(value);
         if (!negated) {
-            return (Map<Object, Object>) tokenIndex.get(value);
+            return (Map<Object, Object>) tokenIndex.get(wanted);
         } else {
             Map<Object, Object> results = new HashMap<>();
             Iterator<Object> keyIterator = this.tokenIndex.keySet().iterator();
             while (keyIterator.hasNext()) {
-                String key = (String) keyIterator.next();
-                if (!key.equals(value)) {
+                // any key type (the String cast threw for numbers and dates)
+                Object key = keyIterator.next();
+                if (!key.equals(wanted)) {
                     Map<Object, Object> values = (Map<Object, Object>) this.tokenIndex.get(key);
                     results.putAll(values);
                 }
@@ -144,7 +167,8 @@ public class Defdimension implements CubeDimension {
 
     /** method will only return data if the value is an instance of Number of a subclass. */
     public Map<Object, Object> getData(Object value, Operator operator) {
-        if (value instanceof Number n) {
+        Object normalized = Evaluate.key(value);
+        if (normalized instanceof Number n) {
             switch (operator) {
                 case GREATER:
                     return queryGreater(n);

@@ -104,7 +104,7 @@ public class MatchesFunction extends BaseMatchFunction implements Function {
         } else if (betaNode instanceof HashedNotEqNJoin || betaNode instanceof HashedNotEqBNode) {
             HashedNeqAlphaMemory haneqMem = (HashedNeqAlphaMemory) rmem;
             buf.append(" / right memory count:" + haneqMem.size());
-        } else if (betaNode instanceof ExistJoin || betaNode instanceof NotJoin) {
+        } else if (betaNode instanceof QuantifierJoin || betaNode instanceof NotJoin) {
             Map<?, ?> rmMem = (Map<?, ?>) rmem;
             buf.append(" / right memory count:" + rmMem.size());
         }

@@ -50,9 +50,7 @@ public class Add implements Function {
         BigDecimal bdval = new BigDecimal(0);
         if (params != null) {
             for (int idx = 0; idx < params.length; idx++) {
-                BigDecimal bd =
-                        new BigDecimal(
-                                params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                BigDecimal bd = Numbers.of(engine, params[idx], getName());
                 bdval = bdval.add(bd);
             }
         }

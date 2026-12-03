@@ -48,21 +48,16 @@ public class Multiply implements Function {
         BigDecimal bdval = new BigDecimal(0);
         if (params != null) {
             if (params[0] instanceof ValueParam) {
-                bdval = params[0].getBigDecimalValue();
+                bdval = Numbers.of(engine, params[0], getName());
             } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                bdval = Numbers.of(engine, params[0], getName());
             }
             for (int idx = 1; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    BigDecimal bd = n.getBigDecimalValue();
+                    BigDecimal bd = Numbers.of(engine, params[idx], getName());
                     bdval = bdval.multiply(bd);
                 } else {
-                    BigDecimal bd =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                    BigDecimal bd = Numbers.of(engine, params[idx], getName());
                     bdval = bdval.multiply(bd);
                 }
             }

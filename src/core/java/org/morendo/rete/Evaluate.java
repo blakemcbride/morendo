@@ -27,8 +27,9 @@ import java.util.Date;
  * <p>Rules of comparison: NIL equals null and nothing else; strings and booleans compare by their
  * text (a boolean against a string compares "true"/"false"); numbers compare as longs when both are
  * integral and as doubles otherwise, and compare equal to a string holding their text; instants,
- * dates and calendars compare by epoch millisecond, also against numbers; anything else falls back
- * to equals(). Ordering is defined for numbers and temporal values only.
+ * dates and calendars compare by epoch millisecond, also against numbers; lists compare field by
+ * field; anything else falls back to equals(). Ordering is defined for numbers and temporal values
+ * only.
  */
 public class Evaluate {
 
@@ -45,44 +46,75 @@ public class Evaluate {
         };
     }
 
-    public static boolean evaluateEqual(Object left, Object right) {
-        if (Constants.NIL_SYMBOL.equals(right)) {
-            right = null;
-        }
-        if (Constants.NIL_SYMBOL.equals(left)) {
-            return right == null;
-        }
-        return switch (left) {
-            case null -> right == null;
-            case String s -> evaluateStringEqual(s, right);
-            case Boolean b -> evaluateBooleanEqual(b, right);
-            case Number n ->
-                    right instanceof String s
-                            ? n.toString().equals(s)
-                            : compare(Operator.EQUAL, n, right);
-            case Object o when isTemporal(o) -> evaluateDateEqual(temporalMillis(o), right);
-            default -> right != null && left.equals(right);
+    /** The key of nil (and of no value): equal to itself only. */
+    private static final Object NIL_KEY =
+            new Object() {
+                @Override
+                public String toString() {
+                    return "nil";
+                }
+            };
+
+    /**
+     * The value two slot values are compared by, and hashed by in join and type-node indexes, so
+     * that a hashed lookup finds exactly what {@link #evaluateEqual} accepts. Numbers with an
+     * integral value are Longs, other numbers Doubles (1, 1.0 and an Integer from a bean are one
+     * key); TRUE and FALSE, as booleans or as text in any case, are the text TRUE and FALSE; dates
+     * are their epoch millisecond; nil and null are one key; anything else is itself.
+     */
+    public static Object key(Object value) {
+        return switch (value) {
+            case null -> NIL_KEY;
+            case String s when s.equals(Constants.NIL_SYMBOL) -> NIL_KEY;
+            case String s when s.equalsIgnoreCase("true") -> "TRUE";
+            case String s when s.equalsIgnoreCase("false") -> "FALSE";
+            case String s -> s;
+            case Boolean b -> b ? "TRUE" : "FALSE";
+            case Number n -> numberKey(n);
+            case Object o when isTemporal(o) -> temporalMillis(o);
+            case Object o when o.getClass().isArray() -> listKey(o);
+            default -> value;
         };
     }
 
+    /** A list compares field by field: its key is the list of the fields' keys. */
+    private static Object listKey(Object array) {
+        int length = java.lang.reflect.Array.getLength(array);
+        java.util.List<Object> keys = new java.util.ArrayList<>(length);
+        for (int idx = 0; idx < length; idx++) {
+            keys.add(key(java.lang.reflect.Array.get(array, idx)));
+        }
+        return keys;
+    }
+
+    private static Object numberKey(Number n) {
+        if (isIntegral(n)) {
+            if (n instanceof BigInteger big && big.bitLength() >= 64) {
+                return big.doubleValue();
+            }
+            return n.longValue();
+        }
+        if (n instanceof java.math.BigDecimal bd) {
+            java.math.BigDecimal stripped = bd.stripTrailingZeros();
+            if (stripped.scale() <= 0 && stripped.precision() - stripped.scale() < 19) {
+                return stripped.longValueExact();
+            }
+            return bd.doubleValue();
+        }
+        double d = n.doubleValue();
+        if (d == Math.rint(d) && Math.abs(d) < 9.0e18) {
+            return (long) d;
+        }
+        return d;
+    }
+
+    /** Whether two values are equal; symmetric, and consistent with {@link #key}. */
+    public static boolean evaluateEqual(Object left, Object right) {
+        return key(left).equals(key(right));
+    }
+
     public static boolean evaluateNotEqual(Object left, Object right) {
-        if (Constants.NIL_SYMBOL.equals(right)) {
-            right = null;
-        }
-        if (Constants.NIL_SYMBOL.equals(left)) {
-            return right != null;
-        }
-        return switch (left) {
-            case null -> right != null;
-            case String s -> !s.equals(right);
-            case Boolean b -> evaluateBooleanNotEqual(b, right);
-            case Number n ->
-                    right instanceof String s
-                            ? !n.toString().equals(s)
-                            : compare(Operator.NOTEQUAL, n, right);
-            case Object o when isTemporal(o) -> evaluateDateNotEqual(temporalMillis(o), right);
-            default -> right != null && !left.equals(right);
-        };
+        return !evaluateEqual(left, right);
     }
 
     public static boolean evaluateLess(Object left, Object right) {
@@ -106,29 +138,17 @@ public class Evaluate {
     }
 
     public static boolean evaluateStringEqual(String left, Object right) {
-        return right instanceof Boolean ? left.equals(right.toString()) : left.equals(right);
+        return evaluateEqual(left, right);
     }
 
     public static boolean evaluateBooleanEqual(Boolean left, Object right) {
-        return switch (right) {
-            case Boolean b -> left.equals(b);
-            case String s -> left.toString().equals(s);
-            case null, default -> false;
-        };
+        return evaluateEqual(left, right);
     }
 
     public static boolean evaluateBooleanNotEqual(Boolean left, Object right) {
-        return switch (right) {
-            case Boolean b -> !left.equals(b);
-            case String s -> !left.equals(Boolean.valueOf(s));
-            case null, default -> false;
-        };
+        return evaluateNotEqual(left, right);
     }
 
-    /**
-     * Ordering comparisons: numbers against numbers, temporal values against temporal values or
-     * numbers.
-     */
     private static boolean order(Operator operator, Object left, Object right) {
         return switch (left) {
             case Number n -> compare(operator, n, right);

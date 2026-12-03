@@ -111,28 +111,44 @@ public final class BasicClient implements MessageClient {
         } catch (JMSException e) {
             log.warn("error creating session, publisher and subscriber" + e);
         }
+        // no busy wait for the client thread: its run() is empty, so it could end before the
+        // loop saw it alive and the loop never ended
         this.start();
-        while (!this.CLIENTTHREAD.isAlive()) {
-            // to make sure the thread is alive
+    }
+
+    /**
+     * Closes every resource, each on its own, so one failure does not leak the rest. The subscriber
+     * is not durable, so there is nothing to unsubscribe (unsubscribe threw, and the connection was
+     * never closed).
+     */
+    public void close() {
+        closeQuietly(this.PUBLISHER == null ? null : this.PUBLISHER::close);
+        closeQuietly(this.SUBSCRIBER == null ? null : this.SUBSCRIBER::close);
+        closeQuietly(this.SESSION == null ? null : this.SESSION::close);
+        closeQuietly(this.CONN == null ? null : this.CONN::stop);
+        closeQuietly(this.CONN == null ? null : this.CONN::close);
+        closeQuietly(this.CTX == null ? null : this.CTX::close);
+        this.SUBSCRIBER = null;
+        this.PUBLISHER = null;
+        this.CONN = null;
+        this.TOPIC = null;
+        this.ENGINE = null;
+        if (this.CLIENTTHREAD != null) {
+            this.CLIENTTHREAD.interrupt();
+            this.CLIENTTHREAD = null;
         }
     }
 
-    public void close() {
+    private interface Closer {
+        void close() throws Exception;
+    }
+
+    private void closeQuietly(Closer closer) {
+        if (closer == null) {
+            return;
+        }
         try {
-            this.PUBLISHER.close();
-            this.SUBSCRIBER.close();
-            this.SESSION.unsubscribe(TOPIC.getTopicName());
-            this.SESSION.close();
-            this.CONN.stop();
-            this.CONN.close();
-            this.CTX.close();
-            this.SUBSCRIBER = null;
-            this.PUBLISHER = null;
-            this.CONN = null;
-            this.TOPIC = null;
-            this.ENGINE = null;
-            this.CLIENTTHREAD.interrupt();
-            this.CLIENTTHREAD = null;
+            closer.close();
         } catch (Exception e) {
             log.warn(e.toString(), e);
         }
@@ -266,6 +282,8 @@ public final class BasicClient implements MessageClient {
     }
 
     public void onMessage(Message msg) {
+        // nothing escapes: an exception thrown from onMessage makes the provider deliver the
+        // message again, forever
         try {
             if (msg != null && msg.getJMSType() != null) {
                 ContentHandler handler = this.getHandler(msg);
@@ -280,7 +298,9 @@ public final class BasicClient implements MessageClient {
                 }
             }
         } catch (JMSException e) {
-            System.err.println("Communication error: " + e.getMessage());
+            log.warn("Communication error: " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            log.error("message not processed: " + e, e);
         }
     }
 

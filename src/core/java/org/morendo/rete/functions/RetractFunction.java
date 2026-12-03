@@ -56,13 +56,21 @@ public class RetractFunction implements Function {
                     BoundParam bp = (BoundParam) params[idx];
                     Deffact fact = (Deffact) bp.getFact();
                     try {
-                        if (fact == null)
-                            fact =
-                                    (Deffact)
-                                            engine.getFactById(
-                                                    Long.parseLong(
-                                                            engine.getBinding(bp.getVariableName())
-                                                                    .toString()));
+                        if (fact == null) {
+                            // an id, or a fact passed as a value (a deffunction's parameter)
+                            fact = (Deffact) FactLookup.find(engine, bp);
+                        } else {
+                            // a modify earlier in the actions may have replaced the matched
+                            // fact; null when it was retracted already
+                            fact = (Deffact) engine.currentFact(fact);
+                        }
+                        if (fact == null) {
+                            // no such fact (any more)
+                            rv.addReturnValue(
+                                    new DefaultReturnValue(
+                                            ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
+                            continue;
+                        }
                         if (fact.getObjectInstance() != null)
                             engine.retractObject(fact.getObjectInstance());
                         else engine.retractFact(fact);

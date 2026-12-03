@@ -74,17 +74,28 @@ public class ModifyFunction implements RuleFunction {
                 fact = (Deffact) bp.getFact();
             }
             try {
-                if (fact == null)
-                    fact =
-                            (Deffact)
-                                    engine.getFactById(
-                                            Long.parseLong(
-                                                    engine.getBinding(bp.getVariableName())
-                                                            .toString()));
+                if (fact == null) {
+                    // an id, or a fact passed as a value (a deffunction's parameter)
+                    fact = (Deffact) FactLookup.find(engine, bp);
+                }
+                if (fact == null) {
+                    throw new RetractException("modify: no such fact");
+                }
                 if (fact.getObjectInstance() == null) {
-                    // first retract the fact
-                    engine.retractFact(fact);
-                    // now modify the fact
+                    // an earlier modify in the same actions replaced the fact the rule matched:
+                    // work on the one in working memory now
+                    if (engine.currentFact(fact) instanceof Deffact liveFact) {
+                        fact = liveFact;
+                    } else {
+                        // the fact was retracted: there is nothing to modify
+                        throw new RetractException(
+                                "modify: f-" + fact.getFactId() + " does not exist");
+                    }
+                    // the new values go into a copy with the same id, so the retracted fact
+                    // keeps the values the firing rule matched and its variables still read.
+                    // They are computed before the retract: a slot expression that fails
+                    // leaves the fact in place
+                    Deffact updated = fact.copyForModify();
                     SlotParam[] sp = new SlotParam[params.length - 1];
                     for (int idx = 0; idx < sp.length; idx++) {
                         Parameter p = params[idx + 1];
@@ -92,22 +103,29 @@ public class ModifyFunction implements RuleFunction {
                             sp[idx] = slotParam;
                         }
                     }
-                    fact.updateSlots(engine, convertToSlots(sp, fact.getDeftemplate()));
-                    if (fact.hasBinding()) {
-                        fact.resolveValues(engine, this.triggerFacts);
-                        fact = fact.cloneFact();
+                    updated.updateSlots(engine, convertToSlots(sp, updated.getDeftemplate()));
+                    if (updated.hasBinding()) {
+                        updated.resolveValues(engine, this.triggerFacts);
+                        updated = updated.cloneFact();
                     }
+                    engine.retractFact(fact);
                     // now assert the fact using the same fact-id
-                    engine.assertFact(fact);
+                    engine.assertFact(updated);
                     exec = Boolean.TRUE;
                 } else {
                     Object instance = fact.getObjectInstance();
                     // first we remove the engine as a listener
                     Defclass dc = engine.findDeclassByTemplate(fact.getDeftemplate().getName());
                     try {
-                        dc.getRemoveListenerMethod().invoke(instance, new Object[] {engine});
+                        // a bean that is not listened to has no listener methods
+                        boolean bean = dc.isJavaBean() && dc.getRemoveListenerMethod() != null;
+                        if (bean) {
+                            dc.getRemoveListenerMethod().invoke(instance, new Object[] {engine});
+                        }
                         this.updateObject(engine, fact, dc, instance, params);
-                        dc.getAddListenerMethod().invoke(instance, new Object[] {engine});
+                        if (bean) {
+                            dc.getAddListenerMethod().invoke(instance, new Object[] {engine});
+                        }
                         engine.modifyObject(instance);
                         exec = Boolean.TRUE;
                     } catch (IllegalArgumentException

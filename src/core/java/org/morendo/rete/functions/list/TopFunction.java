@@ -9,9 +9,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class TopFunction implements Function {
 
     /** */
@@ -22,35 +19,26 @@ public class TopFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector rv = new DefaultReturnVector();
-        Object rl = null;
-        if (params != null && params.length == 2) {
-            int count = params[0].getBigIntegerValue().intValue();
-            rl = params[1].getValue(engine, ValueType.OBJECT);
-            if (rl instanceof List) {
-                @SuppressWarnings("unchecked")
-                List<Object> list = (List<Object>) rl;
-                if (list.size() > count) {
-                    List<Object> newlist = new ArrayList<>();
-                    for (int idx = 0; idx < count; idx++) {
-                        newlist.add(list.get(idx));
-                    }
-                    rl = newlist;
-                }
-            } else if (rl.getClass().isArray()) {
-                Object[] list = (Object[]) rl;
-                if (list.length > count) {
-                    Object[] newlist = new Object[count];
-                    for (int idx = 0; idx < count; idx++) {
-                        newlist[idx] = list[idx];
-                    }
-                    rl = newlist;
-                }
-            }
+        if (params == null || params.length != 2) {
+            throw new IllegalArgumentException(getName() + ": expected 2 arguments");
         }
-        DefaultReturnValue val = new DefaultReturnValue(ValueType.LIST, rl);
-        rv.addReturnValue(val);
-        return rv;
+        // the count is read through the engine; a list of query tuples or an array
+        int count = Lists.index(engine, params[0]);
+        if (count < 0) {
+            throw new IllegalArgumentException(getName() + ": the count must not be negative");
+        }
+        Object rl = params[1].getValue(engine, ValueType.OBJECT);
+        if (rl instanceof java.util.List<?> list) {
+            rl = new java.util.ArrayList<Object>(list.subList(0, Math.min(count, list.size())));
+        } else if (rl instanceof Object[] array) {
+            java.util.List<Object> list = java.util.Arrays.asList(array);
+            rl = list.subList(0, Math.min(count, list.size())).toArray();
+        }
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(
+                new DefaultReturnValue(
+                        rl instanceof Object[] ? ValueType.ARRAY : ValueType.LIST, rl));
+        return ret;
     }
 
     public String getName() {

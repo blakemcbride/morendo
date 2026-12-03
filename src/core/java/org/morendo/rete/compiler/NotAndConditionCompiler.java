@@ -181,7 +181,7 @@ public class NotAndConditionCompiler implements ConditionCompiler {
                 && !((ObjectCondition) element).getNegated();
     }
 
-    private static Set<String> bindingNames(Rule rule) {
+    static Set<String> bindingNames(Rule rule) {
         Set<String> names = new HashSet<>();
         for (Iterator<?> itr = rule.getBindingIterator(); itr.hasNext(); ) {
             names.add(((Binding) itr.next()).getVarName());
@@ -197,7 +197,7 @@ public class NotAndConditionCompiler implements ConditionCompiler {
 
     /** Creates the group's nodes and wires everything but the left source. */
     private void build(NotAndCondition group, Rule rule) throws AssertException {
-        Map<String, Binding> displaced = showLocalBindings(group, rule);
+        Map<String, Binding> displaced = showLocalBindings(group.getLocalBindings(), rule);
         try {
             int row = group.getOuterWidth();
             List<BaseJoin> entries = new ArrayList<>();
@@ -250,9 +250,9 @@ public class NotAndConditionCompiler implements ConditionCompiler {
      * Puts the group's local bindings on the rule for building its joins, and returns the bindings
      * of the same names they displace (null where there was none).
      */
-    private static Map<String, Binding> showLocalBindings(NotAndCondition group, Rule rule) {
+    static Map<String, Binding> showLocalBindings(Map<String, Binding> locals, Rule rule) {
         Map<String, Binding> displaced = new LinkedHashMap<>();
-        for (Map.Entry<String, Binding> local : group.getLocalBindings().entrySet()) {
+        for (Map.Entry<String, Binding> local : locals.entrySet()) {
             displaced.put(local.getKey(), rule.removeBinding(local.getKey()));
             rule.addBinding(local.getKey(), local.getValue());
         }
@@ -260,7 +260,7 @@ public class NotAndConditionCompiler implements ConditionCompiler {
     }
 
     /** Takes the local bindings off the rule again and restores the ones they displaced. */
-    private static void hideLocalBindings(Rule rule, Map<String, Binding> displaced) {
+    static void hideLocalBindings(Rule rule, Map<String, Binding> displaced) {
         for (Map.Entry<String, Binding> entry : displaced.entrySet()) {
             rule.removeBinding(entry.getKey());
             if (entry.getValue() != null) {

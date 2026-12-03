@@ -19,7 +19,9 @@ package org.morendo.rete.functions;
 import org.morendo.messagerouter.CLIPSInterpreter;
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.Constants;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -67,9 +69,8 @@ public class EvalFunction implements Function {
             while ((expr = parser.basicExpr()) != null) {
                 result = interpreter.executeCommand(expr);
             }
-        } catch (ParseException e) {
-            // we should report the error
-            e.printStackTrace();
+        } catch (ParseException | TokenMgrError e) {
+            engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
         }
         return result;
     }

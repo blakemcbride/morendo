@@ -39,7 +39,7 @@ public class AddHoursFunction extends AbstractTimeFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Instant date = null;
         if (params != null && params.length == 2) {
-            int minutes = params[0].getIntValue();
+            long minutes = amount(engine, params[0], getName());
             date = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));
             if (date != null) {
                 date = date.plus(minutes, ChronoUnit.HOURS);

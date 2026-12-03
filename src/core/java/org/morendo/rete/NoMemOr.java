@@ -121,11 +121,10 @@ public class NoMemOr extends BaseAlpha2 {
      * @return
      */
     public boolean evaluate(Fact factInstance) {
-        boolean not =
-                this.slot.getNotEqualList().contains(factInstance.getSlotValue(this.slot.getId()));
-        boolean eq =
-                this.slot.getEqualList().contains(factInstance.getSlotValue(this.slot.getId()));
-        if (!not && eq) {
+        // the same test as AlphaNodeOr, with which it shares its identity string
+        boolean not = this.slot.EvaluateNotList(factInstance.getSlotValue(this.slot.getId()));
+        boolean eq = this.slot.equalListContains(factInstance.getSlotValue(this.slot.getId()));
+        if (eq || not) {
             return true;
         } else {
             return false;

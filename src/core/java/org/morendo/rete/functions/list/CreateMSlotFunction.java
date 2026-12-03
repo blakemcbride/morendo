@@ -29,30 +29,30 @@ public class CreateMSlotFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector ret = new DefaultReturnVector();
         List<Object> list = new ArrayList<>();
-        if (params != null && params.length > 0) {
-            for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    list.add(params[idx].getValue());
+        boolean allText = true;
+        if (params != null) {
+            for (Parameter param : params) {
+                // each argument is evaluated once; a list argument is spliced in (CLIPS lists
+                // do not nest)
+                Object val =
+                        param instanceof ValueParam
+                                ? param.getValue()
+                                : param.getValue(engine, ValueType.OBJECT);
+                if (val instanceof Object[] items) {
+                    for (Object item : items) {
+                        list.add(item);
+                        allText &= item instanceof String;
+                    }
                 } else {
-                    Object val = params[idx].getValue(engine, ValueType.OBJECT);
                     list.add(val);
+                    allText &= val instanceof String;
                 }
             }
-            if (params[0].getValue() instanceof String) {
-                String[] mval = new String[params.length];
-                mval = list.toArray(mval);
-                DefaultReturnValue rv = new DefaultReturnValue(ValueType.ARRAY, mval);
-                ret.addReturnValue(rv);
-            } else {
-                Object[] value = list.toArray();
-                DefaultReturnValue rv = new DefaultReturnValue(ValueType.ARRAY, value);
-                ret.addReturnValue(rv);
-            }
-        } else {
-            Object[] value = list.toArray();
-            DefaultReturnValue rv = new DefaultReturnValue(ValueType.ARRAY, value);
-            ret.addReturnValue(rv);
         }
+        // a list of texts stays a String[], which the text functions expect; any other mix is
+        // an Object[]
+        Object[] value = allText && !list.isEmpty() ? list.toArray(new String[0]) : list.toArray();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, value));
         return ret;
     }
 

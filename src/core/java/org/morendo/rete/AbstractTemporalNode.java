@@ -31,13 +31,13 @@ public abstract class AbstractTemporalNode extends BaseJoin {
      * The relative elapsed time for the left side of the join. The default value is 0 to indicate
      * it has no time window
      */
-    protected int leftElapsedTime = 0;
+    protected long leftElapsedTime = 0;
 
     /**
      * the relative elapsed time for the right side of the join The default value is 0 to indicate
      * it has no time window
      */
-    protected int rightElapsedTime = 0;
+    protected long rightElapsedTime = 0;
 
     public AbstractTemporalNode(int id) {
         super(id);
@@ -110,6 +110,44 @@ public abstract class AbstractTemporalNode extends BaseJoin {
         }
     }
 
+    /**
+     * The bindings the memories hash on: the plain equalities. Not-equal and predicate bindings
+     * cannot be hashed; {@link #matches} tests them.
+     */
+    protected Binding[] hashBinds() {
+        return java.util.Arrays.stream(this.binds)
+                .filter(
+                        b ->
+                                !b.negated()
+                                        && !b.isPredJoin()
+                                        && !(b instanceof Binding2 b2 && b2.getFunction() != null))
+                .toArray(Binding[]::new);
+    }
+
+    /** Whether the right fact matches the tuple on every binding, predicates included. */
+    protected boolean matches(Fact[] left, Fact right, Rete engine) {
+        for (Binding bnd : this.binds) {
+            boolean ok =
+                    bnd instanceof Binding2 b2
+                            ? b2.evaluate(left, right, engine)
+                            : bnd.evaluate(left, right);
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the tuple's last fact is still inside its time window. */
+    protected static boolean fresh(Fact[] left, long time) {
+        return left[left.length - 1].timeStamp() > time;
+    }
+
+    /** {@link #evaluate(Fact[], Fact, long)} with predicate bindings evaluated as well. */
+    public boolean evaluate(Fact[] leftlist, Fact right, long time, Rete engine) {
+        return fresh(leftlist, time) && matches(leftlist, right, engine);
+    }
+
     protected long getRightTime() {
         long time;
         long ts = System.currentTimeMillis();
@@ -139,19 +177,19 @@ public abstract class AbstractTemporalNode extends BaseJoin {
     /** returns the node named + node id and the bindings in a string format */
     public abstract String toPPString();
 
-    public int getLeftElapsedTime() {
+    public long getLeftElapsedTime() {
         return leftElapsedTime;
     }
 
-    public void setLeftElapsedTime(int leftElapsedTime) {
+    public void setLeftElapsedTime(long leftElapsedTime) {
         this.leftElapsedTime = leftElapsedTime;
     }
 
-    public int getRightElapsedTime() {
+    public long getRightElapsedTime() {
         return rightElapsedTime;
     }
 
-    public void setRightElapsedTime(int rightElapsedTime) {
+    public void setRightElapsedTime(long rightElapsedTime) {
         this.rightElapsedTime = rightElapsedTime;
     }
 }

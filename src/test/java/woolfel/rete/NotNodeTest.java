@@ -288,7 +288,8 @@ public class NotNodeTest {
         Iterator mitr = lbmem.values().iterator();
         while (mitr.hasNext()) {
             BetaMemory btm = (BetaMemory) mitr.next();
-            assertEquals(9, btm.matchCount());
+            // every fact matches, itself included (CLIPS allows a fact in two patterns)
+            assertEquals(10, btm.matchCount());
             System.out.println("match count=" + btm.matchCount() + " - " + btm.toPPString());
         }
     }
@@ -442,7 +443,8 @@ public class NotNodeTest {
         Iterator mitr = lbmem.values().iterator();
         while (mitr.hasNext()) {
             BetaMemory btm = (BetaMemory) mitr.next();
-            assertEquals(0, btm.matchCount());
+            // each fact matches itself on the right (CLIPS allows a fact in two patterns)
+            assertEquals(1, btm.matchCount());
             System.out.println("match count=" + btm.matchCount() + " - " + btm.toPPString());
         }
     }
@@ -533,12 +535,14 @@ public class NotNodeTest {
         Iterator mitr = lbmem.values().iterator();
         while (mitr.hasNext()) {
             BetaMemory btm = (BetaMemory) mitr.next();
-            assertEquals(0, btm.matchCount());
+            // each fact matches itself on the right (CLIPS allows a fact in two patterns)
+            assertEquals(1, btm.matchCount());
             System.out.println("match count=" + btm.matchCount() + " - " + btm.toPPString());
         }
 
+        // every tuple is blocked by its own fact, so nothing reaches the successor
         Map lbmem2 = (Map) engine.getWorkingMemory().getBetaLeftMemory(bn2);
-        assertEquals(count, lbmem2.size());
+        assertEquals(0, lbmem2.size());
         System.out.println(bn2.toPPString());
         // Iterator mitr2 = lbmem2.values().iterator();
         // TODO need to update the test to check the match count
@@ -737,7 +741,8 @@ public class NotNodeTest {
         // facts in successor. this makes sure that assertRight correctly
         // results in a retract.
         lbmem2 = (Map) engine.getWorkingMemory().getBetaLeftMemory(bn2);
-        assertEquals(1, lbmem2.size());
+        // a fact also matches itself on the right (CLIPS), so every tuple is blocked
+        assertEquals(0, lbmem2.size());
 
         // now assert the other facts to the NotJoin.assertRight
         try {

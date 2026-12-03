@@ -84,7 +84,11 @@ public final class LogPanel extends AbstractJamochaPanel
                         while (running) {
                             logChannel.fillEventList(msgEvents);
                             if (!msgEvents.isEmpty()) {
-                                dataModel.addEvents(msgEvents);
+                                // the table model changes on the EDT only
+                                final List<MessageEvent> batch =
+                                        new java.util.ArrayList<>(msgEvents);
+                                javax.swing.SwingUtilities.invokeLater(
+                                        () -> dataModel.addEvents(batch));
                                 msgEvents.clear();
                             } else {
                                 try {

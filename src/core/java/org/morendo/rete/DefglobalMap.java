@@ -42,8 +42,23 @@ public class DefglobalMap {
      * @param name
      * @param value
      */
+    /** The values the defglobal constructs gave, which (reset) restores. */
+    private final Map<String, Object> initialValues = new java.util.LinkedHashMap<>();
+
+    /** A defglobal construct: the variable and the value reset goes back to. */
+    public void defineDefglobal(String name, Object value) {
+        this.initialValues.put(name, value);
+        this.variables.put(name, value);
+    }
+
+    /** A new value, from bind. */
     public void declareDefglobal(String name, Object value) {
         this.variables.put(name, value);
+    }
+
+    /** Puts every defglobal back to the value its construct gave (CLIPS reset). */
+    public void resetValues() {
+        this.variables.putAll(this.initialValues);
     }
 
     /**
@@ -58,6 +73,7 @@ public class DefglobalMap {
     }
 
     public void removeDefglobal(String name) {
+        this.initialValues.remove(name);
         this.variables.remove(name);
     }
 

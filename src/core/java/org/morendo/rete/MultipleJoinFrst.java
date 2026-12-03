@@ -19,7 +19,6 @@ package org.morendo.rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
-import java.util.Iterator;
 import java.util.Map;
 
 /**
@@ -37,19 +36,8 @@ public class MultipleJoinFrst extends BaseJoin {
 
     /** clear will clear the lists */
     public void clear(WorkingMemory mem) {
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        Map<?, ?> leftmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = leftmem.keySet().iterator();
-        // first we iterate over the list for each fact
-        // and clear it.
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) leftmem.get(itr.next());
-            bmem.clear();
-        }
-        // now that we've cleared the list for each fact, we
-        // can clear the Map.
-        leftmem.clear();
-        rightmem.clear();
+        mem.<Map<?, ?>>getBetaLeftMemory(this).clear();
+        mem.<Map<?, ?>>getBetaRightMemory(this).clear();
     }
 
     /**
@@ -76,13 +64,8 @@ public class MultipleJoinFrst extends BaseJoin {
             rightmem.put(inx, rfact);
             // now that we've added the facts to the list, we
             // proceed with evaluating the fact
-            if (count == 1 && rightmem.size() > 1) {
-                this.propagateAssert(inx, engine, mem);
-            } else if (rightmem.size() == 1) {
-                try {
-                    this.propagateRetract(inx, engine, mem);
-                } catch (RetractException e) {
-                }
+            if (count == 1 && rightmem.size() == 2) {
+                this.propagateTuple(inx, engine, mem);
             }
         }
     }
@@ -109,7 +92,7 @@ public class MultipleJoinFrst extends BaseJoin {
             int count = rightmem.size();
             rightmem.remove(inx);
             if (count == 2 && rightmem.size() == 1) {
-                propagateRetract(inx, engine, mem);
+                retractTuple(engine, mem);
             }
         }
     }

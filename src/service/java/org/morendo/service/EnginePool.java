@@ -36,6 +36,13 @@ public final class EnginePool {
     private final Object growth = new Object();
     private int created = 0;
 
+    /** The engines this pool made and has not closed; an engine from elsewhere is not taken. */
+    private final java.util.Set<Rete> members =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    private static final org.apache.logging.log4j.Logger log =
+            org.apache.logging.log4j.LogManager.getLogger(EnginePool.class);
+
     public EnginePool(RuleApplication application) {
         this.application = application;
     }
@@ -55,16 +62,34 @@ public final class EnginePool {
     }
 
     private Rete create() {
+        // reserve the slot under the lock, build the engine outside it, so other threads'
+        // check-outs and timeouts are not held up by a slow initialization
         synchronized (this.growth) {
             if (this.created >= this.application.getMaxPool()) {
                 return null;
             }
-            Rete engine = new Rete();
-            this.application.initializeEngine(engine);
             this.created++;
             this.application.setCurrentPoolCount(this.created);
-            return engine;
         }
+        Rete engine = new Rete();
+        boolean ok;
+        try {
+            ok = this.application.initializeEngine(engine);
+        } catch (RuntimeException e) {
+            log.error(e.toString(), e);
+            ok = false;
+        }
+        synchronized (this.growth) {
+            if (!ok) {
+                // a half-built engine is not handed out (the result used to be ignored)
+                this.created--;
+                this.application.setCurrentPoolCount(this.created);
+                engine.close();
+                return null;
+            }
+            this.members.add(engine);
+        }
+        return engine;
     }
 
     /**
@@ -87,6 +112,13 @@ public final class EnginePool {
 
     /** Returns an engine to the pool. */
     public void checkIn(Rete engine) {
+        synchronized (this.growth) {
+            if (!this.members.contains(engine)) {
+                // made by a pool that has since been replaced (a reinitialize): close it
+                engine.close();
+                return;
+            }
+        }
         this.idle.addLast(engine);
     }
 
@@ -137,9 +169,11 @@ public final class EnginePool {
         for (Rete engine : engines) {
             engine.close();
         }
+        // engines still checked out keep counting, so maxPool holds (it was reset to 0)
         synchronized (this.growth) {
-            this.created = 0;
-            this.application.setCurrentPoolCount(0);
+            this.members.removeAll(engines);
+            this.created = this.members.size();
+            this.application.setCurrentPoolCount(this.created);
         }
     }
 }

@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.bit;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -18,22 +17,12 @@ public class BitNotFunction implements Function {
     public BitNotFunction() {}
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector returnVector = new DefaultReturnVector();
-        int value = 0;
-        if (params != null && params.length >= 1) {
-            if (params[0] instanceof ValueParam) {
-                value = ((ValueParam) params[0]).getIntValue();
-            } else if (params[0] instanceof BoundParam) {
-                Object v = ((BoundParam) params[0]).getValue(engine, ValueType.OBJECT);
-                if (v instanceof Number number) {
-                    value = (number).intValue();
-                }
-            }
-            value = ~value;
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one integer");
         }
-        DefaultReturnValue returnValue =
-                new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(value));
-        returnVector.addReturnValue(returnValue);
+        long value = ~Bits.of(engine, params[0], getName());
+        DefaultReturnVector returnVector = new DefaultReturnVector();
+        returnVector.addReturnValue(new DefaultReturnValue(ValueType.LONG_OBJECT, value));
         return returnVector;
     }
 
@@ -46,7 +35,7 @@ public class BitNotFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.INTEGER_OBJECT;
+        return ValueType.LONG_OBJECT;
     }
 
     public String toPPString(Parameter[] params, int indents) {

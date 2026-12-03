@@ -140,6 +140,19 @@ public final class FunctionParam2 extends AbstractParam {
         }
     }
 
+    /**
+     * A call read as a single value (a string, a number, ...) is its first result: the call runs
+     * once and its result vector is not turned into text.
+     */
+    @Override
+    protected Object scalarValue() {
+        Object result = getValue();
+        if (result instanceof ReturnVector rv) {
+            return rv.size() == 0 ? null : rv.firstReturnValue().getValue();
+        }
+        return result;
+    }
+
     protected void setFact() {
         for (int idx = 0; idx < this.params.length; idx++) {
             if (this.params[idx] instanceof BoundParam bp) {

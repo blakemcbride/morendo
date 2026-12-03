@@ -16,7 +16,6 @@
  */
 package org.morendo.rete.functions.string;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -45,27 +44,21 @@ public class StringReplaceFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         String retstr = null;
         if (params != null && params.length == 3) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[1] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[1];
-                bp.resolveBinding(engine);
-            }
-            if (params[2] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[2];
-                bp.resolveBinding(engine);
-            }
-            String txt = params[0].getStringValue();
-            String regx = params[1].getStringValue();
-            String repl = params[2].getStringValue();
-            retstr = txt.replaceFirst(regx, repl);
+            String txt = text(engine, params[0]);
+            String find = text(engine, params[1]);
+            String repl = text(engine, params[2]);
+            // every occurrence, the pattern taken literally (it was the first match of a regex)
+            retstr = find.isEmpty() ? txt : txt.replace(find, repl);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, retstr);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    private static String text(Rete engine, Parameter param) {
+        Object value = param.getValue(engine, ValueType.OBJECT);
+        return value == null ? "" : value.toString();
     }
 
     public String getName() {

@@ -26,8 +26,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
-import java.math.BigDecimal;
-
 /**
  * @author Christian Ebert
  * @author Peter Lin
@@ -55,14 +53,9 @@ public class Cos implements Function {
                     ValueParam n = (ValueParam) params[0];
                     dval = n.getDoubleValue();
                 } else {
-                    dval =
-                            new BigDecimal(
-                                            params[0]
-                                                    .getValue(engine, ValueType.BIG_DECIMAL)
-                                                    .toString())
-                                    .doubleValue();
+                    dval = Numbers.of(engine, params[0], getName()).doubleValue();
                 }
-                dval = java.lang.Math.cos(dval);
+                dval = Numbers.finite(java.lang.Math.cos(dval), getName()).doubleValue();
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

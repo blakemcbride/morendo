@@ -30,10 +30,14 @@ public class MultiSlot extends Slot {
     /** */
     public MultiSlot() {
         super();
+        // a multislot holds no value until one is given: the empty list, as in CLIPS (it was the
+        // list of one string "nil")
+        this.value = new Object[0];
     }
 
     public MultiSlot(String name) {
         this.name = name;
+        this.value = new Object[0];
     }
 
     public MultiSlot(String name, Object[] value) {
@@ -46,11 +50,11 @@ public class MultiSlot extends Slot {
     }
 
     public Object[] getValue() {
-        if (this.value != Constants.NIL_SYMBOL) {
-            return (Object[]) this.value;
-        } else {
-            return new Object[] {this.value};
+        if (this.value instanceof Object[] list) {
+            return list;
         }
+        // nil, or a single value stored without its list (it used to throw ClassCastException)
+        return new Object[] {this.value};
     }
 
     /**
@@ -84,12 +88,15 @@ public class MultiSlot extends Slot {
      */
     public int valueHash() {
         int hash = 0;
-        if (!this.value.equals(Constants.NIL_SYMBOL)) {
+        if (!Constants.NIL_SYMBOL.equals(this.value)) {
             if (this.value instanceof Object[]) {
                 Object[] val = (Object[]) this.value;
                 for (int idx = 0; idx < val.length; idx++) {
-                    hash += val[idx].hashCode();
+                    // a null element (a bean's String[]) hashes as 0 instead of throwing
+                    hash += java.util.Objects.hashCode(val[idx]);
                 }
+            } else if (this.value != null) {
+                hash = this.value.hashCode();
             }
         }
         return hash;

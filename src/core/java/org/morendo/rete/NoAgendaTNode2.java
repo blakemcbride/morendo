@@ -45,9 +45,10 @@ public class NoAgendaTNode2 extends NoAgendaTNode {
             return;
         }
         long time = System.currentTimeMillis();
-        if (this.theRule.getExpirationDate() > 0
-                && time > this.theRule.getEffectiveDate()
-                && time < this.theRule.getExpirationDate()) {
+        // no expiration date (0) means no end
+        if (time > this.theRule.getEffectiveDate()
+                && (this.theRule.getExpirationDate() <= 0
+                        || time < this.theRule.getExpirationDate())) {
             LinkedActivation act = new LinkedActivation(this.theRule, inx);
             act.setTerminalNode(this);
             // fire the activation immediately

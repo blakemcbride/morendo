@@ -86,6 +86,9 @@ public class RootNode {
      */
     public synchronized void assertObject(Fact fact, Rete engine, WorkingMemory mem)
             throws AssertException {
+        // a new change: the activations this fact makes are the most recent, and the fact (new
+        // or modified) is the most recent fact
+        fact.setRecency(engine.tick());
         // we assume Rete has already checked to see if the object
         // has been added to the working memory, so we just assert.
         // we need to lookup the defclass and deftemplate to assert
@@ -124,13 +127,28 @@ public class RootNode {
      */
     public synchronized void retractObject(Fact fact, Rete engine, WorkingMemory mem)
             throws RetractException {
-        ObjectTypeNode otn = this.inputNodes.get(fact.getDeftemplate());
-        if (otn != null) {
-            otn.retractFact(fact, engine, mem);
+        engine.tick();
+        this.retracting.add(fact);
+        try {
+            ObjectTypeNode otn = this.inputNodes.get(fact.getDeftemplate());
+            if (otn != null) {
+                otn.retractFact(fact, engine, mem);
+            }
+            if (fact.getDeftemplate().getParent() != null) {
+                retractObjectParent(fact, fact.getDeftemplate().getParent(), engine, mem);
+            }
+        } finally {
+            this.retracting.remove(fact);
         }
-        if (fact.getDeftemplate().getParent() != null) {
-            retractObjectParent(fact, fact.getDeftemplate().getParent(), engine, mem);
-        }
+    }
+
+    /** The facts whose retraction is propagating through the network. */
+    private final java.util.Set<Fact> retracting =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** Whether the fact is being retracted right now (its retracts are still on their way). */
+    public boolean isRetracting(Fact fact) {
+        return this.retracting.contains(fact.base());
     }
 
     /**

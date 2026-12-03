@@ -56,4 +56,9 @@ public class DeffunctionGroup implements FunctionGroup {
     public void addFunction(Function f) {
         this.funcs.add(f);
     }
+
+    /** Takes out a deffunction that a new definition replaced. */
+    public void removeFunction(Function f) {
+        this.funcs.remove(f);
+    }
 }

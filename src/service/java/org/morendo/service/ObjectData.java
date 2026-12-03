@@ -6,17 +6,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.morendo.rete.Rete;
-import org.morendo.rete.exception.AssertException;
-import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.util.IOUtilities;
 
-import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.List;
 
 public class ObjectData implements InitialData {
@@ -50,6 +44,8 @@ public class ObjectData implements InitialData {
         return name;
     }
 
+    @JsonIgnore private final transient EngineObjects engines = new EngineObjects();
+
     @JsonIgnore
     public boolean loadData(Rete engine) {
         if (data == null) {
@@ -57,13 +53,8 @@ public class ObjectData implements InitialData {
             this.loadFromURL();
         }
         if (data != null) {
-            try {
-                engine.assertObjects(data);
-                return true;
-            } catch (AssertException e) {
-                log.info(e.toString(), e);
-                return false;
-            }
+            // each engine its own copies of the objects
+            return this.engines.assertCopies(engine, data, log);
         }
         return false;
     }
@@ -71,20 +62,7 @@ public class ObjectData implements InitialData {
     @JsonIgnore
     public boolean reloadData(Rete engine) {
         if (data != null) {
-            for (int idx = 0; idx < data.size(); idx++) {
-                try {
-                    engine.retractObject(data.get(idx));
-                } catch (RetractException e) {
-                    return false;
-                }
-            }
-            try {
-                engine.assertObjects(data);
-                return true;
-            } catch (AssertException e) {
-                log.info(e.toString(), e);
-                return false;
-            }
+            return this.engines.reassert(engine, data, log);
         }
         return false;
     }
@@ -104,7 +82,18 @@ public class ObjectData implements InitialData {
     @JsonIgnore
     private void loadFromURL() {
         if (this.url != null) {
-            this.data = ObjectData.loadObjectData(this.url);
+            // the name is the class of the objects: read untyped, they were maps, which match no
+            // template, so nothing was asserted
+            Class<?> type = null;
+            if (this.name != null) {
+                try {
+                    type = Class.forName(this.name);
+                } catch (ClassNotFoundException e) {
+                    log.error("object data " + this.url + ": no class " + this.name);
+                    return;
+                }
+            }
+            this.data = ObjectData.loadObjectData(this.url, type);
         }
     }
 
@@ -118,28 +107,20 @@ public class ObjectData implements InitialData {
     // @SuppressWarnings("unchecked")
     @JsonIgnore
     public static List<Object> loadObjectData(String url) {
-        Reader reader;
-        try {
-            if (url.startsWith("http://")) {
-                try {
-                    URL urlObject = IOUtilities.toURL(url);
-                    InputStream input = urlObject.openStream();
-                    @SuppressWarnings("unchecked")
-                    List<Object> data = mapper.readValue(input, List.class);
-                    return data;
-                } catch (MalformedURLException e) {
-                    Logger log = LogManager.getLogger(ObjectData.class);
-                    log.fatal(e.toString(), e);
-                } catch (IOException e) {
-                    Logger log = LogManager.getLogger(ObjectData.class);
-                    log.fatal(e.toString(), e);
-                }
-            } else {
-                reader = new FileReader(url);
-                @SuppressWarnings("unchecked")
-                List<Object> data = mapper.readValue(reader, List.class);
-                return data;
-            }
+        return loadObjectData(url, null);
+    }
+
+    /** Reads a JSON list of objects of the given class (untyped when it is null). */
+    @JsonIgnore
+    public static List<Object> loadObjectData(String url, Class<?> type) {
+        com.fasterxml.jackson.databind.JavaType listType =
+                type == null
+                        ? mapper.getTypeFactory().constructCollectionType(List.class, Object.class)
+                        : mapper.getTypeFactory().constructCollectionType(List.class, type);
+        // closed however the read ends
+        try (InputStream input = IOUtilities.open(url)) {
+            List<Object> data = mapper.readValue(input, listType);
+            return data;
         } catch (Exception e) {
             Logger log = LogManager.getLogger(ObjectData.class);
             log.fatal(e.toString(), e);
@@ -155,11 +136,8 @@ public class ObjectData implements InitialData {
      */
     @JsonIgnore
     public static void saveObjectData(String filename, List<?> data) {
-        FileWriter writer;
-        try {
-            writer = new FileWriter(filename);
+        try (FileWriter writer = new FileWriter(filename)) {
             mapper.writeValue(writer, data);
-            writer.close();
         } catch (IOException e) {
             Logger log = LogManager.getLogger(ObjectData.class);
             log.fatal(e.toString(), e);

@@ -432,6 +432,22 @@ public class Tasks {
         }
     }
 
+    /** One google-java-format run over the files; the exit status. */
+    private static int runFormatterPass(
+            java.util.List<String> base,
+            java.util.List<String> flags,
+            java.util.List<String> files,
+            boolean showOutput)
+            throws IOException, InterruptedException {
+        java.util.List<String> cmd = new java.util.ArrayList<>(base);
+        cmd.addAll(flags);
+        cmd.addAll(files);
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        if (showOutput) pb.inheritIO();
+        else pb.redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectErrorStream(true);
+        return pb.start().waitFor();
+    }
+
     /**
      * google-java-format in AOSP style (4-space indentation) over every hand-written Java source:
      * the modules, the tests and this build file. With check=true nothing is written and the task
@@ -459,10 +475,7 @@ public class Tasks {
                                     "-jar",
                                     TOOLS + "/" + FORMATTER,
                                     "--aosp"));
-            cmd.addAll(
-                    check
-                            ? Arrays.asList("--dry-run", "--set-exit-if-changed")
-                            : Arrays.asList("--replace"));
+            java.util.List<String> files = new java.util.ArrayList<>();
             java.util.List<java.nio.file.Path> sources = moduleSources();
             try (java.util.stream.Stream<java.nio.file.Path> walk =
                     Files.walk(Paths.get(TEST_SRC))) {
@@ -470,15 +483,24 @@ public class Tasks {
             }
             sources.add(Paths.get("builder/Tasks.java"));
             for (java.nio.file.Path f : sources)
-                if (!isGeneratedParserFile(f)) cmd.add(f.toString());
-            Process proc = new ProcessBuilder(cmd).inheritIO().start();
-            int status = proc.waitFor();
-            if (status != 0)
-                throw new RuntimeException(
-                        check
-                                ? "some sources are not formatted; run ./bld format"
-                                : "google-java-format failed");
-            println(check ? "all sources are formatted" : "sources formatted");
+                if (!isGeneratedParserFile(f)) files.add(f.toString());
+            java.util.List<String> dryRun = Arrays.asList("--dry-run", "--set-exit-if-changed");
+            if (check) {
+                if (runFormatterPass(cmd, dryRun, files, true) != 0)
+                    throw new RuntimeException("some sources are not formatted; run ./bld format");
+                println("all sources are formatted");
+                return;
+            }
+            // until nothing changes: removing an unused import leaves blank lines that only the
+            // next pass collapses, so one pass could leave sources format-check rejects
+            for (int pass = 1; ; pass++) {
+                if (runFormatterPass(cmd, Arrays.asList("--replace"), files, true) != 0)
+                    throw new RuntimeException("google-java-format failed");
+                if (runFormatterPass(cmd, dryRun, files, false) == 0) break;
+                if (pass == 5)
+                    throw new RuntimeException("google-java-format did not settle after 5 passes");
+            }
+            println("sources formatted");
         } catch (IOException | InterruptedException e) {
             throw new RuntimeException("format: " + e.getMessage());
         }

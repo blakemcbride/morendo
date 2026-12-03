@@ -49,20 +49,8 @@ public class IfFunction implements Function {
         Object result = null;
         if (params != null) {
             if (params.length >= 3) {
-                boolean conditionValue = false;
-                if (params[0] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[0];
-                    conditionValue = n.getBooleanValue();
-                } else if (params[0] instanceof BoundParam) {
-                    BoundParam bp = (BoundParam) params[0];
-                    conditionValue = (Boolean) engine.getBinding(bp.getVariableName());
-                } else if (params[0] instanceof FunctionParam2) {
-                    FunctionParam2 n = (FunctionParam2) params[0];
-                    n.setEngine(engine);
-                    n.lookUpFunction();
-                    ReturnVector rval = (ReturnVector) n.getValue();
-                    conditionValue = rval.firstReturnValue().getBooleanValue();
-                }
+                // CLIPS truth: anything but FALSE is true
+                boolean conditionValue = Truth.isTrue(engine, params[0]);
                 if (params[1] instanceof ValueParam && "then".equals(params[1].getStringValue())) {
                     boolean elseExpressions = false;
                     for (int i = 2; i < params.length; ++i) {

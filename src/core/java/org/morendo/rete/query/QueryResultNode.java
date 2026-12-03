@@ -49,8 +49,9 @@ public class QueryResultNode extends BaseNode {
         results.add(facts.getFacts());
     }
 
+    /** A copy: the next run clears this node's list, which used to change earlier results. */
     public List<?> getResults() {
-        return this.results;
+        return new java.util.ArrayList<>(this.results);
     }
 
     /** Forgets the results of the previous run. */

@@ -16,7 +16,6 @@
  */
 package org.morendo.rete.functions.string;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -45,24 +44,16 @@ public class SubStringFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         String sub = null;
         if (params != null && params.length == 3) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[1] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[1];
-                bp.resolveBinding(engine);
-            }
-            if (params[2] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[2];
-                bp.resolveBinding(engine);
-            }
-            int begin = params[0].getIntValue() - 1;
-            int end = params[1].getIntValue() - 1;
-            String txt = params[2].getStringValue();
-            int length = txt.length();
-            if ((length != 0) && (begin < end) && (end <= length)) {
-                sub = txt.substring(begin, end);
+            Object begin = params[0].getValue(engine, ValueType.BIG_DECIMAL);
+            Object end = params[1].getValue(engine, ValueType.BIG_DECIMAL);
+            Object txt = params[2].getValue(engine, ValueType.STRING);
+            if (begin instanceof Number b && end instanceof Number e && txt != null) {
+                // CLIPS: positions count from 1 and both ends are included; ends outside the
+                // text are clamped, and an empty range gives ""
+                String text = txt.toString();
+                int from = Math.max(b.intValue(), 1) - 1;
+                int to = Math.min(e.intValue(), text.length());
+                sub = from < to ? text.substring(from, to) : "";
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

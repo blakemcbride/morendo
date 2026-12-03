@@ -42,6 +42,17 @@ public abstract class AbstractJamochaPanel extends JPanel {
     }
 
     /**
+     * Runs a command on the engine's router thread and waits for it, so the panels never change the
+     * engine from the EDT while the router uses it.
+     */
+    protected void runCommand(String command) {
+        org.morendo.messagerouter.StringChannel channel = gui.getStringChannel();
+        channel.executeCommand(command, true);
+        // the channel keeps the events of a blocked command; nothing reads them here
+        channel.fillEventList(new java.util.ArrayList<>());
+    }
+
+    /**
      * This function is called whenever this Panel gains the focus in the tabbedPane. A non abstract
      * implementation of this class should override it and do whatever has to be done when gaining
      * focus. The Shell for example sets the focus to the textarea and not to itself.

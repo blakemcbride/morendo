@@ -32,6 +32,15 @@ public interface Activation {
      */
     long getAggregateTime();
 
+    /** The number of the change (assertion, retraction, rule definition) that made it. */
+    long getChange();
+
+    /** Its arrival order on the agenda. */
+    long getSequence();
+
+    /** The recency tags of its facts, in pattern order. */
+    long[] getRecency();
+
     /**
      * Get the Facts that triggered the rule
      *

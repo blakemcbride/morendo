@@ -118,6 +118,17 @@ public class CubeFact implements Fact {
         }
     }
 
+    /** The change that last asserted the fact; not serialized state worth keeping. */
+    private transient long recency = 0;
+
+    public long getRecency() {
+        return this.recency;
+    }
+
+    public void setRecency(long recency) {
+        this.recency = recency;
+    }
+
     public long timeStamp() {
         return this.timeStamp;
     }

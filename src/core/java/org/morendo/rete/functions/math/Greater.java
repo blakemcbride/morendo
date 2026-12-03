@@ -57,19 +57,17 @@ public class Greater implements Function {
         BigDecimal right = null;
         if (params != null) {
             if (params[0] instanceof ValueParam) {
-                left = params[0].getBigDecimalValue();
+                left = Numbers.of(engine, params[0], getName());
             } else {
-                left = new BigDecimal(params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                left = Numbers.of(engine, params[0], getName());
             }
             for (int idx = 1; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
-                    right = params[idx].getBigDecimalValue();
+                    right = Numbers.of(engine, params[idx], getName());
                 } else {
-                    right =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                    right = Numbers.of(engine, params[idx], getName());
                 }
-                eval = (left.doubleValue() > right.doubleValue());
+                eval = left.compareTo(right) > 0;
                 if (!eval) {
                     break;
                 } else {

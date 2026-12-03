@@ -182,8 +182,8 @@ hi ed
 the facts are asserted, and \fn{(agenda)} shows the queue in firing
 order. All of \fn{greet}'s activations (salience 100) come before
 \fn{low}'s (salience 50). Within one salience level the default strategy
-is depth-first: the most recently added activation fires first, which is
-why \fn{flo} precedes \fn{ed}. \fn{(fire 1)} fires only the first
+is depth-first: the most recent activation fires first, which is why
+\fn{flo} precedes \fn{ed}. \fn{(fire 1)} fires only the first
 activation; \fn{(fire)} then runs the rest. \fn{set-strategy} selects
 breadth or recency ordering, and \fn{(refresh rule)} puts a rule back on
 the agenda for matches it has already fired on (Section~\ref{sec:agenda}).
@@ -208,8 +208,8 @@ true
 Morendo> (defrule var (person (name ?n)) => (printout t "variable matched " ?n crlf))
 true
 Morendo> (fire)
-literal matched
 variable matched cy
+literal matched
 2
 \end{lstlisting}
 

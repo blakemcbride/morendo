@@ -160,7 +160,7 @@ public class CubeQueryBNode extends BaseJoin {
                         this.propagateAssert(linx.add(rsFact), engine, mem);
                     }
                 }
-                break;
+                // every group is queried (a break here stopped after the first one)
             }
         }
     }
@@ -179,8 +179,10 @@ public class CubeQueryBNode extends BaseJoin {
         EqHashIndex eqIndex = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
         // Get the entries matching the EqHashIndex from the Map
         Map<?, ?> entries = (Map<?, ?>) leftmem.get(eqIndex);
-        // remove the Index from the entries
-        entries.remove(linx);
+        if (entries == null || entries.remove(linx) == null) {
+            // a tuple this node never saw
+            return;
+        }
         // Get the CubeHashMemory for the right side
         CubeHashMemoryImpl rightmem = mem.getBetaRightMemory(this);
         // get Iterator for the cached ResultsetFact
@@ -208,12 +210,19 @@ public class CubeQueryBNode extends BaseJoin {
             Fact right = (Fact) cachedResults[idx];
             EqHashIndex eqIndex = new EqHashIndex(NodeUtils.getRightValues(this.binds, right));
             Map<?, ?> partialMatches = (Map<?, ?>) leftmem.get(eqIndex);
+            if (partialMatches == null) {
+                continue;
+            }
             Iterator<?> pmItr = partialMatches.values().iterator();
             while (pmItr.hasNext()) {
                 Index match = (Index) pmItr.next();
                 this.propagateRetract(match.add(right), engine, mem);
             }
         }
+        // the cached results go with the cube fact: a later assert queries the cube afresh
+        // (they used to stay, stale, and a re-assert added a second result per group)
+        rightmem.clear();
+        this.cubeFact = null;
     }
 
     @SuppressWarnings("unchecked")
@@ -229,12 +238,17 @@ public class CubeQueryBNode extends BaseJoin {
         if (this.binds.length > 0) {
             Binding b = this.binds[0];
             CubeDimension dimension = c.getDimensions()[b.getRightIndex()];
-            String parameter = linx.getFacts()[b.leftrow].getSlotValue(b.leftIndex).toString();
+            // the raw value: the dimension normalizes it as it does its keys
+            Object parameter = linx.getFacts()[b.leftrow].getSlotValue(b.leftIndex);
             resultFact.setSlotValue(b.rightIndex, parameter);
             firstResult = (Map<Object, Object>) dimension.getData(parameter, b.negated());
             if (firstResult != null && firstResult.size() > 0) {
                 result.addAll((Collection<?>) firstResult.keySet());
             }
+        } else {
+            // no equality filter: the numeric filters below select from every row (the result
+            // used to start, and stay, empty)
+            result.addAll(c.allData());
         }
 
         // we find the intersection of the all the results
@@ -242,12 +256,15 @@ public class CubeQueryBNode extends BaseJoin {
             for (int idx = 1; idx < this.binds.length; idx++) {
                 Binding b = this.binds[idx];
                 CubeDimension dimension = c.getDimensions()[b.getRightIndex()];
-                String parameter = linx.getFacts()[b.leftrow].getSlotValue(b.leftIndex).toString();
+                Object parameter = linx.getFacts()[b.leftrow].getSlotValue(b.leftIndex);
                 resultFact.setSlotValue(b.rightIndex, parameter);
                 Map<?, ?> data = null;
                 data = (Map<?, ?>) dimension.getData(parameter, b.negated());
+                // a filter nothing satisfies empties the result (it used to be skipped)
                 if (data != null) {
                     result.retainAll(data.keySet());
+                } else {
+                    result.clear();
                 }
             }
         }
@@ -268,6 +285,8 @@ public class CubeQueryBNode extends BaseJoin {
                 data = (Map<?, ?>) dimension.getData(parameter, b.getOperator());
                 if (data != null) {
                     result.retainAll(data.keySet());
+                } else {
+                    result.clear();
                 }
             }
         }

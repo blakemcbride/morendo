@@ -1,6 +1,5 @@
 package org.morendo.rete.functions;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
@@ -24,41 +23,22 @@ public class IsNotNilFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // TRUE when every argument has a value other than nil; a variable is read through the
+        // engine, so a shell variable counts (it used to give FALSE)
         Boolean eq = Boolean.TRUE;
-        Boolean err = Boolean.FALSE;
-        Object val = null;
-        int index = 0;
-        BoundParam bp = null;
-        DefaultReturnValue rv;
-
-        if (params != null && params.length > 0) {
-            for (index = 0; index < params.length; index++) {
-                bp = (BoundParam) params[index];
-                val = bp.getValue();
-                if (val == null) {
-                    eq = Boolean.FALSE;
-                    val = engine.getBinding(bp.getVariableName());
-                }
-                if (val == null) {
-                    err = Boolean.TRUE;
-                    break;
-                }
-                if (val.equals(Constants.NIL_SYMBOL)) {
+        if (params == null || params.length == 0) {
+            eq = Boolean.FALSE;
+        } else {
+            for (Parameter param : params) {
+                Object val = param.getValue(engine, ValueType.OBJECT);
+                if (val == null || Constants.NIL_SYMBOL.equals(val)) {
                     eq = Boolean.FALSE;
                     break;
                 }
             }
-        } else err = Boolean.TRUE;
-
-        DefaultReturnVector ret = new DefaultReturnVector();
-        rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eq);
-        ret.addReturnValue(rv);
-        if (err) {
-            rv =
-                    new DefaultReturnValue(
-                            ValueType.STRING, "Parameter error: " + bp.getVariableName());
-            ret.addReturnValue(rv);
         }
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eq));
         return ret;
     }
 

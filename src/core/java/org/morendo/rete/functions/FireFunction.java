@@ -45,16 +45,25 @@ public class FireFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         int count = 0;
         if (params != null && params.length == 1) {
-            int fc = params[0].getIntValue();
+            // the limit read through the engine: a variable or a call works too
+            Object value = params[0].getValue(engine, ValueType.OBJECT);
+            int fc;
+            try {
+                fc =
+                        value instanceof Number n
+                                ? n.intValue()
+                                : new java.math.BigDecimal(String.valueOf(value).trim()).intValue();
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("fire: expected a number, got " + value);
+            }
             try {
                 count = engine.fire(fc);
             } catch (ExecuteException e) {
-                e.printStackTrace();
+                throw new IllegalStateException(e.getMessage(), e);
             }
         } else {
             count = engine.fire();
         }
-        // engine.writeMessage(String.valueOf(count) + Constants.LINEBREAK,"t");
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv =
                 new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(count));

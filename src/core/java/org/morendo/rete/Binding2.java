@@ -87,11 +87,8 @@ public class Binding2 extends Binding {
             facts[left.length] = right;
             Parameter[] funcParams = this.getParameters(facts, engine);
             ReturnVector rv = this.function.executeFunction(engine, funcParams);
-            return rv.firstReturnValue().getBooleanValue();
+            return org.morendo.rete.functions.Truth.isTrue(rv);
         } else if (left.length > leftrow) {
-            if (left[leftrow] == right) {
-                return false;
-            }
             return Evaluate.evaluate(
                     operator,
                     left[leftrow].getSlotValue(leftIndex),
@@ -111,7 +108,16 @@ public class Binding2 extends Binding {
                     newparams[i] = vp;
                     vp.objBinding = bp.objBinding;
                     vp.valueType = bp.valueType;
-                    vp.value = facts[bp.rowId].getSlotValue(bp.column);
+                    if (bp.rowId < 0 || bp.rowId >= facts.length) {
+                        // a global or a query parameter: its current value
+                        vp.value = engine.getBinding(bp.getVariableName());
+                    } else if (bp.column < 0) {
+                        // a fact binding, ?f
+                        Fact f = facts[bp.rowId];
+                        vp.value = f.getObjectInstance() != null ? f.getObjectInstance() : f;
+                    } else {
+                        vp.value = facts[bp.rowId].getSlotValue(bp.column);
+                    }
                 } else if (params[i] instanceof FunctionParam2) {
                     FunctionParam2 fp = new FunctionParam2();
                     newparams[i] = fp;

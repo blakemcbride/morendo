@@ -27,6 +27,9 @@ public class RunQueryFunction implements Function {
             Parameter[] queryParams = new Parameter[params.length - 1];
             System.arraycopy(params, 1, queryParams, 0, queryParams.length);
             Query query = engine.getDefquery(name);
+            if (query == null) {
+                throw new IllegalArgumentException("run-query: no query named " + name);
+            }
             results = query.executeQuery(engine, engine.getWorkingMemory(), queryParams);
         }
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, results);

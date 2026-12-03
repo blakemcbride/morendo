@@ -402,9 +402,13 @@ public class EvaluateTest {
         assertTrue(Evaluate.evaluateEqual(t, t2));
         assertTrue(Evaluate.evaluateEqual(f, f2));
 
+        // TRUE and FALSE are equal to their text in any case, and the test is symmetric
         String t3 = "TRUE";
         String f3 = "FALSE";
-        assertFalse(Evaluate.evaluateEqual(t, t3));
-        assertFalse(Evaluate.evaluateEqual(f2, f3));
+        assertTrue(Evaluate.evaluateEqual(t, t3));
+        assertTrue(Evaluate.evaluateEqual(f2, f3));
+        assertTrue(Evaluate.evaluateEqual(t3, t));
+        assertFalse(Evaluate.evaluateNotEqual(t, t2));
+        assertTrue(Evaluate.evaluateNotEqual(t, f3));
     }
 }

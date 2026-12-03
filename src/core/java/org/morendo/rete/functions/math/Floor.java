@@ -27,6 +27,7 @@ import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * @author Nikolaus Koemm
@@ -47,27 +48,14 @@ public class Floor implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        BigDecimal bdval = new BigDecimal(0);
-        BigDecimal bd = new BigDecimal(0);
-        if (params != null) {
-            for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    bdval = n.getBigDecimalValue();
-                } else {
-                    bdval =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
-                }
-                bd = BigDecimal.valueOf(bdval.intValue());
-                bd = bdval.subtract(bd);
-                if (bd.doubleValue() > 0) bdval = BigDecimal.valueOf(bdval.intValue());
-                else if (bd.doubleValue() < 0) bdval = BigDecimal.valueOf(bdval.intValue() - 1);
-            }
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one number");
         }
+        BigDecimal value = Numbers.of(engine, params[0], getName());
+        // exact, with no int overflow
+        BigDecimal result = value.setScale(0, RoundingMode.FLOOR);
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, result));
         return ret;
     }
 

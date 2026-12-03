@@ -1,6 +1,6 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -9,8 +9,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.math.BigDecimal;
 
 /**
  * Nth function will return the value at the given index
@@ -27,47 +25,18 @@ public class NthFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        Object val = null;
-        if (params != null && params.length == 2) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[1] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[1];
-                bp.resolveBinding(engine);
-            }
-            int index = 0;
-            Object list = null;
-            if (params[0] instanceof ValueParam) {
-                index = ((ValueParam) params[0]).getIntValue();
-            } else {
-                BigDecimal bval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
-                index = bval.intValue();
-            }
-            if (params[1] instanceof ValueParam) {
-                list = ((ValueParam) params[1]).getValue();
-            } else {
-                list = params[1].getValue(engine, ValueType.OBJECT);
-                if (list == null) // Oh, Let's try an array instead...
-                    // Could also do this... list = (Object)params[1].getValue();
-                    list = params[1].getValue(engine, ValueType.ARRAY);
-            }
-            index--; // Compensate for zero-based in Java vs 1 based in CLIPS
-            if (list.getClass().isArray()) {
-                Object[] lval = (Object[]) list;
-                if (index >= lval.length) {
-                    val = Boolean.FALSE;
-                } else {
-                    val = lval[index];
-                }
-            }
+        if (params == null || params.length != 2) {
+            throw new IllegalArgumentException(getName() + ": expected 2 arguments");
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, val);
-        ret.addReturnValue(rv);
+        // 1-based; past the end is nil, as in CLIPS (it was FALSE, and 0 threw)
+        int index = Lists.index(engine, params[0]);
+        if (index < 1) {
+            throw new IllegalArgumentException("nth$: the index must be 1 or more, got " + index);
+        }
+        Object[] list = Lists.list(engine, params[1]);
+        Object val = index <= list.length ? list[index - 1] : Constants.NIL_SYMBOL;
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, val));
         return ret;
     }
 

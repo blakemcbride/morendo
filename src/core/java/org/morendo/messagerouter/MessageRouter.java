@@ -85,6 +85,14 @@ public final class MessageRouter {
                 } catch (Exception e) {
                     postMessageEvent(
                             new MessageEvent(MessageEvent.Type.ERROR, e, currentChannelId));
+                } catch (Error e) {
+                    // a lexical error, a stack overflow from deep recursion, ...: report it and
+                    // keep the command thread alive, or every later command would wait forever
+                    postMessageEvent(
+                            new MessageEvent(
+                                    MessageEvent.Type.ERROR,
+                                    new RuntimeException(e.toString(), e),
+                                    currentChannelId));
                 } finally {
                     currentChannelId = null;
                 }
@@ -95,6 +103,11 @@ public final class MessageRouter {
     }
 
     /** Stops the command thread. Called when the engine is closed. */
+    /** Whether the command thread still runs: after shutdown no command is executed. */
+    public boolean isRunning() {
+        return this.commandThread.isAlive() && !this.commandThread.isInterrupted();
+    }
+
     public void shutdown() {
         commandThread.interrupt();
     }

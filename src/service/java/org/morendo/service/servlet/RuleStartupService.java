@@ -37,7 +37,6 @@ import org.morendo.service.ServiceConfiguration;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -94,10 +93,8 @@ public class RuleStartupService implements ServletContextListener, RuleService {
             pool.closeAll();
         }
         this.pools.clear();
-        Iterator<String> itr = this.applicationMap.keySet().iterator();
-        while (itr.hasNext()) {
-            String key = itr.next();
-            RuleApplication app = this.applicationMap.remove(key);
+        // over the values, then clear (removing inside a keySet iteration threw CME)
+        for (RuleApplication app : this.applicationMap.values()) {
             app.close();
         }
         this.applicationMap.clear();

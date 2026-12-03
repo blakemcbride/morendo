@@ -55,7 +55,7 @@ public class FactsFunction implements Function {
         if (params != null && params.length > 0) {
             filter = true;
             for (int idx = 0; idx < params.length; idx++) {
-                objects.put(params[idx].getValue(), null);
+                objects.put(String.valueOf(params[idx].getValue(engine, ValueType.OBJECT)), null);
             }
         }
         List<?> facts = engine.getAllFacts();
@@ -63,10 +63,11 @@ public class FactsFunction implements Function {
         for (int idx = 0; idx < sorted.length; idx++) {
             Fact ft = (Fact) sorted[idx];
             if (filter) {
+                // the total counts the facts listed (it counted every fact)
                 if (objects.containsKey(ft.getDeftemplate().getName())) {
                     engine.writeMessage(ft.toFactString() + Constants.LINEBREAK);
+                    count++;
                 }
-                count++;
             } else {
                 engine.writeMessage(ft.toFactString() + Constants.LINEBREAK);
                 count++;

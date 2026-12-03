@@ -88,6 +88,14 @@ public class TestConditionCompiler implements ConditionCompiler {
                 BoundParam bpm = (BoundParam) oldpm[ipm];
                 // now we need to resolve and setup the BoundParam
                 Binding b = rule.getBinding(bpm.getVariableName());
+                if (b == null) {
+                    // a global, ?*lim*, or a variable no pattern binds: read from the engine
+                    // when the test runs (it used to throw NPE here)
+                    BoundParam global = new BoundParam();
+                    global.setVariableName(bpm.getVariableName());
+                    pms[ipm] = global;
+                    continue;
+                }
                 BoundParam newpm =
                         new BoundParam(
                                 b.getLeftRow(),

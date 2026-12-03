@@ -90,7 +90,10 @@ public class TemporalHashedAlphaMem {
     /** remove a partial match from the memory */
     public int removePartialMatch(HashIndex index, Fact fact) {
         Map<?, ?> list = (Map<?, ?>) this.memory.get(index);
-        list.remove(fact);
+        if (list == null || list.remove(fact) == null) {
+            // already purged as stale
+            return list == null ? 0 : list.size();
+        }
         if (list.size() == 0) {
             this.memory.remove(index);
         }

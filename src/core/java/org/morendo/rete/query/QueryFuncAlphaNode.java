@@ -27,7 +27,6 @@ import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Operator;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
-import org.morendo.rete.ReturnValue;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.Slot;
 import org.morendo.rete.ValueParam;
@@ -111,8 +110,7 @@ public class QueryFuncAlphaNode extends QueryBaseAlphaCondition {
             }
         }
         ReturnVector rv = this.function.executeFunction(engine, this.params);
-        ReturnValue rval = rv.firstReturnValue();
-        return rval.getBooleanValue();
+        return org.morendo.rete.functions.Truth.isTrue(rv);
     }
 
     public String hashString() {

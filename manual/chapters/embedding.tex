@@ -534,10 +534,16 @@ Each application has an \fn{EnginePool}, safe to use from any number of
 threads. \fn{getEngine} hands out an idle engine, creates one while the
 pool is below \fn{maxPool}, and otherwise waits up to the application's
 \fn{checkoutTimeout} (milliseconds, 5000 by default) for one to come
-back, returning null when none does. \fn{close()} retracts the facts and
-objects the request added, so the initial data loaded from the
-configuration stays and the next request starts from it; call
-\fn{keepFacts()} on the context first to leave them in place.
+back, returning null when none does. \fn{close()} puts the engine back
+as the application made it, so the next request starts from the same
+state: the facts and objects the request added are retracted; if the
+request retracted or modified any of the initial data, all of it is
+loaded again, otherwise the rules that fired are refreshed so they can
+fire again; and the defglobals get their defined values back. Call
+\fn{keepFacts()} on the context first to leave everything in place.
+Each pooled engine has its own copies of the initial-data objects, and
+the application's classes come from one class loader shared by its
+engines.
 \fn{service.getEnginePool(name, version)} exposes the pool, and the
 administration object's \fn{reload} operations act on the engines that
 are idle at the time.

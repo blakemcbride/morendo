@@ -12,7 +12,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -88,10 +87,10 @@ public class RuleServiceImpl implements RuleService {
             pool.closeAll();
         }
         this.pools.clear();
-        Iterator<String> itr = this.applicationMap.keySet().iterator();
-        while (itr.hasNext()) {
-            String key = itr.next();
-            RuleApplicationImpl app = (RuleApplicationImpl) this.applicationMap.remove(key);
+        // over the values, then clear (removing inside a keySet iteration threw CME with two
+        // applications); close() keeps an application's configuration, so initialize() can
+        // build its engines again
+        for (RuleApplication app : this.applicationMap.values()) {
             app.close();
         }
         this.applicationMap.clear();
@@ -170,9 +169,7 @@ public class RuleServiceImpl implements RuleService {
     }
 
     public static RuleService createInstance(String filepath) {
-        FileReader reader;
-        try {
-            reader = new FileReader(filepath);
+        try (FileReader reader = new FileReader(filepath)) {
             ServiceConfiguration config = mapper.readValue(reader, ServiceConfiguration.class);
             RuleServiceImpl ruleService = new RuleServiceImpl();
             for (RuleApplicationBean bean : config.getApplications()) {
@@ -191,13 +188,13 @@ public class RuleServiceImpl implements RuleService {
     }
 
     public static void saveConfiguration(String filename, ServiceConfiguration configuration) {
-        File output = new File(filename.substring(0, filename.lastIndexOf('/')));
-        output.mkdirs();
-        FileWriter writer;
-        try {
-            writer = new FileWriter(filename);
+        // a bare file name has no directory to make (substring(0, -1) threw)
+        File parent = new File(filename).getAbsoluteFile().getParentFile();
+        if (parent != null) {
+            parent.mkdirs();
+        }
+        try (FileWriter writer = new FileWriter(filename)) {
             mapper.writeValue(writer, configuration);
-            writer.close();
         } catch (IOException e) {
             Logger log = LogManager.getLogger(RuleApplicationImpl.class);
             log.fatal(e.toString(), e);

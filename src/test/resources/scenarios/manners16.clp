@@ -80,12 +80,6 @@
    (modify ?context (name "check_done") )
    ;; (printout t "path is done " crlf)
 )
-(defrule continue "continue matching"
-   ?context <- (context (name "check_done") )
-=>
-   (modify ?context (name "assign_seats") )
-   ;; (printout t "assign seats again" crlf) 
-)
 (defrule are_we_done "are we done?"
    ?context <- (context (name "check_done") )
    (last_seat (seat ?lseat) )
@@ -93,6 +87,12 @@
 =>
    (printout t "Yes, we are done:  Print Results!!" crlf)
    (modify ?context (name "all_done") )
+)
+(defrule continue "continue matching"
+   ?context <- (context (name "check_done") )
+=>
+   (modify ?context (name "assign_seats") )
+   ;; (printout t "assign seats again" crlf) 
 )
 (defrule all_done "all done with test"
   ?context <- (context (name "all_done") )

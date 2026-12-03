@@ -62,17 +62,45 @@ public sealed class ValueParam extends AbstractParam permits DefaultReturnValue 
         return this.value;
     }
 
-    /** Value parameter don't need to resolve the value, so it just returns it. */
+    /**
+     * Value parameter don't need to resolve the value, so it just returns it. A text that reads as
+     * a number is converted only when a number is asked for: "007" stays the text "007" anywhere
+     * else.
+     */
     public Object getValue(Rete engine, ValueType valueType) {
-        if (this.valueType == ValueType.STRING) {
+        if (this.valueType == ValueType.STRING
+                && this.value instanceof String text
+                && isNumeric(valueType)) {
             try {
-                return new BigDecimal((String) this.value);
+                return new BigDecimal(text);
             } catch (NumberFormatException Ex) {
                 return this.value;
             }
         } else {
             return this.value;
         }
+    }
+
+    private static boolean isNumeric(ValueType type) {
+        return switch (type) {
+            case INT_PRIM,
+                    SHORT_PRIM,
+                    LONG_PRIM,
+                    FLOAT_PRIM,
+                    DOUBLE_PRIM,
+                    BYTE_PRIM,
+                    INTEGER_OBJECT,
+                    SHORT_OBJECT,
+                    LONG_OBJECT,
+                    FLOAT_OBJECT,
+                    DOUBLE_OBJECT,
+                    BYTE_OBJECT,
+                    BIG_INTEGER,
+                    BIG_DECIMAL,
+                    NUMERIC_INCLUSIVE ->
+                    true;
+            default -> false;
+        };
     }
 
     /** implementation sets the value to null and the type to Object */

@@ -1,7 +1,6 @@
 /** */
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -10,9 +9,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author Dave Woodman - 9th May 2021
@@ -28,38 +24,16 @@ public class RestFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        Object val = new Object[0];
-        List<Object> rlist = new ArrayList<>();
-        if (params != null && params.length == 1) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            Object list = null;
-            if (params[0] instanceof ValueParam) {
-                list = ((ValueParam) params[1]).getValue();
-            } else {
-                list = params[0].getValue(engine, ValueType.OBJECT);
-                if (list == null) // Oh, Let's try an array instead...
-                    // Could also do this... list = (Object)params[0].getValue();
-                    list = params[0].getValue(engine, ValueType.ARRAY);
-            }
-            if (list.getClass().isArray()) {
-                Object[] lval = (Object[]) list;
-
-                if (lval.length > 1) {
-                    for (int indx = 1; indx < lval.length; indx++) {
-                        rlist.add(lval[indx]);
-                    }
-                }
-            }
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one argument");
         }
-        val = rlist.toArray();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.ARRAY, val);
-
-        ret.addReturnValue(rv);
-
+        Object[] list = Lists.list(engine, params[0]);
+        Object[] rest =
+                list.length > 1
+                        ? java.util.Arrays.copyOfRange(list, 1, list.length)
+                        : new Object[0];
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, rest));
         return ret;
     }
 

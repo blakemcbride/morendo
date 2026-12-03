@@ -61,8 +61,9 @@ public class SaveFactsFunction implements Function {
                     && "template".equals(params[1].getStringValue())) {
                 sortid = false;
             }
-            try {
-                FileWriter writer = new FileWriter(params[0].getStringValue());
+            // closed even when a write fails (the writer leaked on IOException)
+            try (FileWriter writer =
+                    new FileWriter(String.valueOf(params[0].getValue(engine, ValueType.OBJECT)))) {
                 List<?> facts = engine.getAllFacts();
                 Object[] sorted = null;
                 if (sortid) {
@@ -74,10 +75,11 @@ public class SaveFactsFunction implements Function {
                     Deffact ft = (Deffact) sorted[idx];
                     writer.write(ft.toPPString() + Constants.LINEBREAK);
                 }
-                writer.close();
                 saved = Boolean.TRUE;
             } catch (IOException e) {
-                // we should log this
+                engine.writeMessage(
+                        "save-facts: " + e.getMessage() + Constants.LINEBREAK,
+                        Constants.DEFAULT_OUTPUT);
             }
         }
         DefaultReturnValue drv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, saved);

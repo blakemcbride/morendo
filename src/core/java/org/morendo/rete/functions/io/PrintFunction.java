@@ -67,6 +67,9 @@ public class PrintFunction implements Function {
                             writeArray(ary, engine, output, false);
                         } else if (v instanceof ArrayList) {
                             writeList((ArrayList<?>) v, engine, output, false);
+                        } else if (v instanceof org.morendo.rete.Fact fact) {
+                            // a fact address prints as in CLIPS (it printed Deffact@...)
+                            engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
                         } else {
                             engine.writeMessage(v.toString(), output);
                         }
@@ -92,6 +95,8 @@ public class PrintFunction implements Function {
                     } else if (val.getClass().isArray()) {
                         Object[] ary = (Object[]) val;
                         writeArray(ary, engine, output, false);
+                    } else if (val instanceof org.morendo.rete.Fact fact) {
+                        engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
                     } else {
                         engine.writeMessage(val.toString(), output);
                     }

@@ -23,7 +23,7 @@ import java.util.Map;
 public class TemporalIntervalNode extends AbstractTemporalNode {
 
     /** */
-    private int interval = 0;
+    private long interval = 0;
 
     private long lastTime = 0;
     private long nextTime = 0;
@@ -44,7 +44,7 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         long time = getRightTime();
         Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
         leftmem.put(linx, linx);
-        EqHashIndex inx = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
+        EqHashIndex inx = new EqHashIndex(NodeUtils.getLeftValues(hashBinds(), linx.getFacts()));
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         Iterator<?> itr = rightmem.iterator(inx);
         if (itr != null) {
@@ -52,8 +52,10 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
                 Fact vl = (Fact) itr.next();
                 if (vl != null) {
                     if (vl.timeStamp() > time) {
-                        Index newindx = linx.add(vl);
-                        this.partialMatches.put(newindx, newindx);
+                        if (matches(linx.getFacts(), vl, engine)) {
+                            Index newindx = linx.add(vl);
+                            this.partialMatches.put(newindx, newindx);
+                        }
                     } else {
                         removeFromPartialMatches(vl);
                         rightmem.removePartialMatch(inx, vl);
@@ -68,7 +70,7 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
         long time = getLeftTime();
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
-        EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(this.binds, rfact));
+        EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(hashBinds(), rfact));
         rightmem.addPartialMatch(inx, rfact, engine);
         // now that we've added the facts to the list, we
         // proceed with evaluating the fact
@@ -80,11 +82,13 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         Iterator<?> itr = leftmem.values().iterator();
         while (itr.hasNext()) {
             Index linx = (Index) itr.next();
-            if (this.evaluate(linx.getFacts(), rfact, time)) {
+            if (this.evaluate(linx.getFacts(), rfact, time, engine)) {
                 // now we propogate
                 Index newindx = linx.add(rfact);
                 this.partialMatches.put(newindx, newindx);
-            } else {
+            } else if (!fresh(linx.getFacts(), time)) {
+                // only a tuple out of its window is dropped (it used to be dropped on any
+                // binding mismatch)
                 removeFromPartialMatches(linx);
                 itr.remove();
             }
@@ -98,7 +102,7 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         leftmem.remove(linx);
         // a match not yet released must not be released later
         removeFromPartialMatches(linx);
-        EqHashIndex eqinx = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
+        EqHashIndex eqinx = new EqHashIndex(NodeUtils.getLeftValues(hashBinds(), linx.getFacts()));
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
 
         // now we propogate the retract. To do that, we have
@@ -114,8 +118,7 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
 
     /** retract will evaluate and propogate retract immediately */
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
-        long time = getLeftTime();
-        EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(this.binds, rfact));
+        EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(hashBinds(), rfact));
         TemporalHashedAlphaMem rightmem = mem.getBetaRightMemory(this);
         // first we remove the fact from the right
         rightmem.removePartialMatch(inx, rfact);
@@ -126,7 +129,7 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         Iterator<?> itr = leftmem.values().iterator();
         while (itr.hasNext()) {
             Index linx = (Index) itr.next();
-            if (this.evaluate(linx.getFacts(), rfact, time)) {
+            if (matches(linx.getFacts(), rfact, engine)) {
                 propagateRetract(linx.add(rfact), engine, mem);
             }
         }
@@ -255,11 +258,11 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
         params[1] = p2;
     }
 
-    public int getInterval() {
+    public long getInterval() {
         return interval;
     }
 
-    public void setInterval(int interval) {
+    public void setInterval(long interval) {
         this.interval = interval;
         // the first batch waits for a whole interval too
         this.nextTime = this.lastTime + interval;

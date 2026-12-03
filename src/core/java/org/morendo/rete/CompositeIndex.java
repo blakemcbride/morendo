@@ -16,8 +16,6 @@
  */
 package org.morendo.rete;
 
-import java.util.Objects;
-
 /**
  * The key under which alpha nodes are shared: a slot name, the comparison operator and the literal
  * value of a constraint.
@@ -30,12 +28,13 @@ public record CompositeIndex(String name, Operator operator, Object value) {
                 || (other instanceof CompositeIndex ci
                         && ci.name.equals(name)
                         && ci.operator == operator
-                        && Objects.equals(ci.value, value));
+                        && Evaluate.key(ci.value).equals(Evaluate.key(value)));
     }
 
+    /** Values compare as {@link Evaluate#key}: nil and null, 1 and 1.0 are one index. */
     @Override
     public int hashCode() {
-        return name.hashCode() + operator.ordinal() + (value == null ? 0 : value.hashCode());
+        return name.hashCode() + operator.ordinal() + Evaluate.key(value).hashCode();
     }
 
     public String toPPString() {

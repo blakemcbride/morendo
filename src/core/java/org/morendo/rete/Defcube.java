@@ -156,6 +156,16 @@ public class Defcube implements Cube {
     public void removeData(Fact[] data) {
         Index index = new Index(data);
         dataset.remove(index);
+        for (int idx = 0; idx < dimensions.length; idx++) {
+            if (dimensions[idx].isAutoIndex()) {
+                dimensions[idx].removeData(index);
+            }
+        }
+    }
+
+    /** Every row of the cube. */
+    public java.util.Collection<Index> allData() {
+        return new java.util.ArrayList<>(dataset.keySet());
     }
 
     /**

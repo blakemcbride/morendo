@@ -52,7 +52,8 @@ slot, which is also what an untyped slot is. The type is used when
 comparing values (Section~\ref{sec:comparison}) and when a slot holds a
 time (Chapter~\ref{ch:temporal}). \fn{default} takes a number or a string
 and must come after \fn{type}. A \fn{multislot} holds a list of values and
-takes neither type nor default.
+takes neither type nor default; until it is given values it is the empty
+list.
 
 \begin{lstlisting}
 (deftemplate order
@@ -92,7 +93,8 @@ rules and templates included.
 
 A slot value is a literal, a variable or a function call in parentheses,
 evaluated when the fact is built; a multislot takes several values in a
-row, or one variable or call that yields a list:
+row, among them variables and calls whose lists are spliced in,
+\fn{(items ?first \$?rest)}:
 
 \begin{lstlisting}[style=shell]
 Morendo> (deftemplate item (slot name) (slot price) (slot total))
@@ -261,7 +263,9 @@ fact of the template.
 \fn{(slot "x")}, \fn{(slot 5)}, \fn{(slot TRUE)} & literal: the slot must equal the value \\
 \fn{(slot nil)}, \fn{(slot \textasciitilde nil)} & the slot is, or is not, null \\
 \fn{(slot ?x)} & variable: binds \fn{?x} on first use; later uses of \fn{?x} in the rule must hold the same value, which is how patterns are joined \\
-\fn{(slot \$?list)} & binds a multislot \\
+\fn{(slot \$?list)} & binds a whole multislot \\
+\fn{(slot ?)} & any value \\
+\fn{(slot a b ?x \$?rest)}, \fn{(slot \$? b \$?)}, \fn{(slot)} & a multislot matched field by field (Section~\ref{sec:multifield}) \\
 \fn{(slot ?x\&:(expr))} & predicate: binds \fn{?x} and requires the expression, which may use any variable bound so far, to be true \\
 \fn{(slot \textasciitilde ?x)} & the slot differs from \fn{?x} (bound earlier) \\
 \fn{(slot \textasciitilde "x")} & the slot differs from the string \\
@@ -312,6 +316,49 @@ Morendo> (fire)
 b follows a 1
 1
 \end{lstlisting}
+
+\subsection{Multifield patterns}
+\label{sec:multifield}
+
+A multislot is matched field by field, as in CLIPS. Each element of the
+pattern is either one field, written like any slot constraint (a
+literal, \fn{\textasciitilde b}, \fn{a|b}, \fn{?x},
+\fn{?x\&:(> ?x 3)}, or the wildcard \fn{?}), or a sequence of any
+number of fields, \fn{\$?var} or the wildcard \fn{\$?}. So
+\fn{(items a b c)} matches exactly that list, \fn{(items a)} and
+\fn{(items ?x)} a list of one field, \fn{(items)} the empty list, and
+\fn{(items \$? ?x \$?)} every field of the list. A pattern matches once
+for every way the list can be split, the earlier sequences shortest
+first, so a rule can fire more than once for one fact. A \fn{?x}
+element binds one field and a \fn{\$?var} element a list; both join
+with other patterns and may be used in tests and actions, where a list
+variable is spliced into a multislot:
+
+\begin{lstlisting}[style=shell]
+Morendo> (deftemplate basket (slot owner) (multislot items))
+true
+Morendo> (defrule take-apple
+  ?b <- (basket (owner ?o) (items $?before apple $?after))
+=>
+  (printout t ?o " takes an apple after " (length$ ?before) " items" crlf)
+  (modify ?b (items $?before $?after)))
+true
+Morendo> (defrule only-one (basket (owner ?o) (items ?only))
+=>
+  (printout t ?o " has only " ?only crlf))
+true
+Morendo> (assert (basket (owner ann) (items apple fig apple)))
+2
+Morendo> (fire)
+ann takes an apple after 0 items
+ann takes an apple after 1 items
+ann has only fig
+3
+\end{lstlisting}
+
+A sequence of fields needs a multislot; on a single-field slot it is an
+error. A \fn{defquery} pattern takes a multislot only whole, as
+\fn{\$?var}.
 
 \section{Conditional elements}
 \label{sec:ces}
@@ -742,7 +789,8 @@ functions are the same, and so are \fn{neq}, \fn{<>} and \fn{!=}.
 Integer values are compared exactly as longs, floating point values as
 doubles. Strings and symbols
 compare by their text, booleans by value, times by their instant
-(Chapter~\ref{ch:temporal}) and anything else with \fn{equals}. A slot
+(Chapter~\ref{ch:temporal}), lists field by field and anything else
+with \fn{equals}. A slot
 declared \fn{INTEGER} still holds whatever value is asserted into it;
 the declaration does not convert.
 
@@ -763,6 +811,20 @@ first, then by the \emph{strategy}:
 \bottomrule
 \end{tabular}
 \end{center}
+
+Depth and breadth order activations by the change that made them. Every
+assertion, retraction (so every \fn{modify}, which is both), rule
+definition and \fn{refresh} is a change, and changes are numbered in
+order: depth fires the activations of the newest change first, as CLIPS
+does, and breadth those of the oldest. Among the activations of one
+change, depth fires the earlier-defined rule first and, for one rule, the
+match whose facts are more recent, compared pattern by pattern from the
+first; a modified fact counts as new although it keeps its id. Breadth
+uses the exact reverse. CLIPS documents the order within one change as
+unspecified, and its own follows the shape of its network; \Morendo's
+agrees with it when the change enters a rule's first pattern, which is
+what a depth-first search such as Manners relies on. No clock is
+involved, so a run is repeatable.
 
 \fn{(set-strategy name)} switches and returns the previous name;
 \fn{(get-strategy)} reports it. A class implementing
@@ -851,7 +913,9 @@ fact, and refills it from the deffacts (Section~\ref{sec:deffacts}).
 \section{Modules}
 \label{sec:modules}
 
-\fn{(defmodule name)} creates a module; \fn{MAIN} always exists.
+\fn{(defmodule name)} creates a module; \fn{MAIN} always exists. Module
+names are case-sensitive, as in CLIPS: \fn{acct} and \fn{ACCT} are two
+modules.
 \fn{(modules)} lists them, \fn{(focus)} and \fn{(get-current-module)}
 name the one in focus, and \fn{(set-focus name)} changes it. Rules,
 templates and deffacts belong to the module in focus when they are

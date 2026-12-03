@@ -46,7 +46,8 @@ public class AverageCostFunction implements Function {
             Defrule rule = (Defrule) ruleItr.next();
             total += rule.getCostValue();
         }
-        int average = total / rules.size();
+        // no rules, no cost (it divided by zero)
+        int average = rules.isEmpty() ? 0 : total / rules.size();
         DefaultReturnValue v =
                 new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(average));
         ret.addReturnValue(v);

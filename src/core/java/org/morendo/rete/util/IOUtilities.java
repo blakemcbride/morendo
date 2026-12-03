@@ -90,6 +90,8 @@ public class IOUtilities {
      * not count).
      */
     public static boolean hasScheme(String location) {
-        return location.matches("^[a-zA-Z][a-zA-Z0-9+.\\-]+://.*");
+        // a scheme of two or more characters and a colon: http://, file:/x, jar:file:...!/...
+        // (one letter is a Windows drive, C:\x, which stays a path)
+        return location.matches("^[a-zA-Z][a-zA-Z0-9+.\\-]+:.*");
     }
 }

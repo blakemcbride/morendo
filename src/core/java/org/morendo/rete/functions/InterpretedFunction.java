@@ -47,6 +47,12 @@ public class InterpretedFunction implements Function, Scope {
      */
     private Parameter[][] functionParams = null;
 
+    /**
+     * The names of the body's calls, looked up on every call so that a call to this function
+     * itself, or to a deffunction defined (or redefined) later, reaches the current definition.
+     */
+    private String[] functionNames = null;
+
     private HashMap<String, Object> bindings = new HashMap<>();
 
     /** */
@@ -60,28 +66,73 @@ public class InterpretedFunction implements Function, Scope {
 
     public void configureFunction(Rete engine) {}
 
+    public void setFunctionNames(String[] names) {
+        this.functionNames = names;
+    }
+
+    private Function bodyFunction(Rete engine, int idx) {
+        Function f = this.internalFunction[idx];
+        if (this.functionNames != null) {
+            Function current = engine.findFunction(this.functionNames[idx]);
+            if (current != null) {
+                f = current;
+            }
+        }
+        if (f == null) {
+            throw new IllegalArgumentException(
+                    "unknown function: "
+                            + (this.functionNames != null ? this.functionNames[idx] : "?"));
+        }
+        return f;
+    }
+
     /* (non-Javadoc)
      * @see org.morendo.rete.Function#executeFunction(org.morendo.rete.Rete, org.morendo.rete.Parameter[])
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         // the first thing we do is set the values
         DefaultReturnVector ret = new DefaultReturnVector();
-        if (params.length == this.inputParams.length) {
-            for (int idx = 0; idx < this.inputParams.length; idx++) {
+        int fixed = this.inputParams.length;
+        boolean wildcard =
+                fixed > 0
+                        && this.inputParams[fixed - 1] instanceof BoundParam last
+                        && last.isMultislot();
+        if (wildcard) {
+            fixed--;
+        }
+        if (params.length == fixed || (wildcard && params.length > fixed)) {
+            // every call gets its own variables: a recursive call must not overwrite the
+            // parameters and locals of the calls still running
+            HashMap<String, Object> frame = new HashMap<>();
+            for (int idx = 0; idx < fixed; idx++) {
                 BoundParam bp = (BoundParam) this.inputParams[idx];
                 // the argument's value, evaluated in the caller's scope: a nested call yields
                 // its result, a variable its binding, a literal itself
-                this.bindings.put(
-                        bp.getVariableName(), params[idx].getValue(engine, ValueType.OBJECT));
+                frame.put(bp.getVariableName(), params[idx].getValue(engine, ValueType.OBJECT));
             }
+            if (wildcard) {
+                // $?rest takes the remaining arguments as one list; list arguments are spliced
+                java.util.List<Object> rest = new java.util.ArrayList<>();
+                for (int idx = fixed; idx < params.length; idx++) {
+                    Object val = params[idx].getValue(engine, ValueType.OBJECT);
+                    if (val instanceof Object[] items) {
+                        rest.addAll(java.util.Arrays.asList(items));
+                    } else {
+                        rest.add(val);
+                    }
+                }
+                frame.put(((BoundParam) this.inputParams[fixed]).getVariableName(), rest.toArray());
+            }
+            HashMap<String, Object> callerFrame = this.bindings;
+            this.bindings = frame;
             engine.pushScope(this);
             try {
                 for (int idx = 0; idx < functionParams.length; idx++) {
                     prepare(engine, this.functionParams[idx]);
                     ret =
                             (DefaultReturnVector)
-                                    this.internalFunction[idx].executeFunction(
-                                            engine, this.functionParams[idx]);
+                                    bodyFunction(engine, idx)
+                                            .executeFunction(engine, this.functionParams[idx]);
                 }
             } catch (org.morendo.rete.functions.control.ControlFlow flow) {
                 // (return <value>) leaves the body with the value; (break) leaves it with nothing
@@ -89,15 +140,19 @@ public class InterpretedFunction implements Function, Scope {
                 ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, flow.getValue()));
             } finally {
                 engine.popScope();
+                this.bindings = callerFrame;
             }
             return ret;
         } else {
-            DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
-            ret.addReturnValue(rv);
-            DefaultReturnValue rv2 =
-                    new DefaultReturnValue(ValueType.STRING, "incorrect number of parameters");
-            ret.addReturnValue(rv2);
-            return ret;
+            // a wrong argument count is an error, as in CLIPS (it used to answer FALSE)
+            throw new IllegalArgumentException(
+                    "Function "
+                            + this.name
+                            + " expected "
+                            + (wildcard ? "at least " : "exactly ")
+                            + fixed
+                            + " argument(s), got "
+                            + params.length);
         }
     }
 

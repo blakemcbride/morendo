@@ -51,15 +51,12 @@ public class Exp implements Function {
         if (params != null) {
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    bdval = n.getBigDecimalValue();
+                    bdval = Numbers.of(engine, params[idx], getName());
                 } else {
-                    bdval =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                    bdval = Numbers.of(engine, params[idx], getName());
                 }
                 double bdh = Math.pow(Math.E, bdval.doubleValue());
-                bdval = BigDecimal.valueOf(bdh);
+                bdval = Numbers.finite(bdh, getName());
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

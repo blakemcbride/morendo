@@ -122,7 +122,7 @@ public final class BoundParam extends AbstractParam {
             if (this.column < 0) {
                 // a fact binding (?f <- ...): the Java object behind a shadow fact, else the fact
                 Object instance = this.fact.getObjectInstance();
-                return instance != null ? instance : this.fact;
+                return instance != null ? instance : this.fact.base();
             }
             return this.fact.getSlotValue(this.column);
         }
@@ -138,8 +138,11 @@ public final class BoundParam extends AbstractParam {
      *
      * @return
      */
+    /**
+     * The fact the variable reads: the fact itself, not a multislot pattern's segmentation of it.
+     */
     public Fact getFact() {
-        return this.fact;
+        return this.fact == null ? null : this.fact.base();
     }
 
     /**
@@ -221,6 +224,11 @@ public final class BoundParam extends AbstractParam {
 
     public void setRow(int row) {
         this.rowId = row;
+    }
+
+    /** The column of the fact the variable reads, -1 for a fact address or none. */
+    public int getColumn() {
+        return this.column;
     }
 
     public void setColumn(int col) {

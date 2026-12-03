@@ -48,16 +48,13 @@ public class Subtract implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         BigDecimal bdval = null;
         if (params != null) {
-            bdval = (BigDecimal) params[0].getValue(engine, ValueType.BIG_DECIMAL);
+            bdval = Numbers.of(engine, params[0], getName());
             BigDecimal bd = null;
             for (int idx = 1; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    bd = n.getBigDecimalValue();
+                    bd = Numbers.of(engine, params[idx], getName());
                 } else {
-                    bd =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                    bd = Numbers.of(engine, params[idx], getName());
                 }
                 bdval = bdval.subtract(bd);
             }

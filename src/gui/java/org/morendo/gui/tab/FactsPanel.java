@@ -21,7 +21,6 @@ import org.morendo.gui.icons.IconLoader;
 import org.morendo.rete.BaseSlot;
 import org.morendo.rete.Fact;
 import org.morendo.rete.ValueType;
-import org.morendo.rete.exception.RetractException;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -130,15 +129,14 @@ public final class FactsPanel extends AbstractJamochaPanel
                 new MouseAdapter() {
                     public void mouseReleased(MouseEvent event) {
                         int[] selCols = factsTable.getSelectedRows();
+                        // through the router thread, which owns the engine (not on the EDT)
+                        StringBuilder ids = new StringBuilder();
                         for (int i = 0; i < selCols.length; ++i) {
                             Long value = (Long) dataModel.getValueAt(selCols[i], 0);
-                            try {
-                                gui.getEngine().retractById(value.longValue());
-                            } catch (NumberFormatException e) {
-                                // ignore it
-                            } catch (RetractException e) {
-                                e.printStackTrace();
-                            }
+                            ids.append(' ').append(value.longValue());
+                        }
+                        if (ids.length() > 0) {
+                            runCommand("(retract" + ids + ")");
                         }
                         initFactsList();
                     }

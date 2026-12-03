@@ -77,14 +77,27 @@ public class RuleServiceApplication implements RuleApplication {
         super();
     }
 
+    /** A list the configuration left out is empty (a missing "models" threw NPE). */
+    private static <T> List<T> orEmpty(List<T> list) {
+        return list != null ? list : new ArrayList<>();
+    }
+
+    /**
+     * Releases the class loader and the function instances; the configuration stays (clearing it
+     * emptied the lists the configuration beans share).
+     */
     public void close() {
-        this.models.clear();
-        this.functionGroups.clear();
-        this.functionInstances.clear();
-        this.rulesets.clear();
-        this.objectData.clear();
-        this.clipsData.clear();
-        this.classloader = null;
+        if (this.functionInstances != null) {
+            this.functionInstances.clear();
+        }
+        if (this.classloader != null) {
+            try {
+                this.classloader.close();
+            } catch (IOException e) {
+                log.debug(e.toString(), e);
+            }
+            this.classloader = null;
+        }
     }
 
     /**
@@ -137,19 +150,35 @@ public class RuleServiceApplication implements RuleApplication {
      * Method will initialize the engine in the following order. 1. the models 2. the function
      * groups 3. rulesets 4. initial data
      */
-    public boolean initializeEngine(Rete engine) {
-        this.classloader = createURLClassLoader();
+    public synchronized boolean initializeEngine(Rete engine) {
+        // one class loader for the application, shared by its engines
+        if (this.classloader == null) {
+            this.classloader = createURLClassLoader();
+        }
         if (this.classloader != null) {
-            boolean init = true;
-            init = this.loadModels(engine);
+            String step = "models";
+            boolean init = this.loadModels(engine);
             if (init) {
+                step = "function groups";
                 init = this.loadFunctionGroups(engine);
             }
             if (init) {
+                step = "rulesets";
                 init = this.loadRulesets(engine);
             }
             if (init) {
+                step = "initial data";
                 init = this.loadInitialData(engine);
+            }
+            if (!init) {
+                log.error(
+                        "application "
+                                + getName()
+                                + " "
+                                + getVersion()
+                                + ": loading the "
+                                + step
+                                + " failed; the engine is not usable");
             }
             return init;
         }
@@ -161,6 +190,7 @@ public class RuleServiceApplication implements RuleApplication {
      */
     public boolean loadModels(Rete engine) {
         boolean success = true;
+        this.models = orEmpty(this.models);
         for (int idx = 0; idx < this.models.size(); idx++) {
             Model m = models.get(idx);
             m.loadModel(engine);
@@ -178,6 +208,7 @@ public class RuleServiceApplication implements RuleApplication {
             this.functionInstances = new ArrayList<>();
         }
         boolean success = true;
+        this.functionGroups = orEmpty(this.functionGroups);
         for (int idx = 0; idx < this.functionGroups.size(); idx++) {
             org.morendo.service.FunctionPackage functionGroup = this.functionGroups.get(idx);
             String[] classnames = functionGroup.getClassNames();
@@ -234,6 +265,7 @@ public class RuleServiceApplication implements RuleApplication {
 
     public boolean loadRulesets(Rete engine) {
         boolean success = true;
+        this.rulesets = orEmpty(this.rulesets);
         for (int idx = 0; idx < this.rulesets.size(); idx++) {
             Ruleset ruleset = (Ruleset) this.rulesets.get(idx);
             success = ruleset.loadRuleset(engine);
@@ -249,7 +281,12 @@ public class RuleServiceApplication implements RuleApplication {
         if (this.objectData != null) {
             for (int idx = 0; idx < this.objectData.size(); idx++) {
                 InitialData initialData = this.objectData.get(idx);
-                initialData.loadData(engine);
+                success &= initialData.loadData(engine);
+            }
+        }
+        if (this.clipsData != null) {
+            for (int idx = 0; idx < this.clipsData.size(); idx++) {
+                success &= this.clipsData.get(idx).loadData(engine);
             }
         }
         return success;
@@ -260,22 +297,9 @@ public class RuleServiceApplication implements RuleApplication {
      * classloader and continues.
      */
     public boolean reinitializeEngine(Rete engine) {
-        this.close();
-        if (this.classloader != null) {
-            boolean init = true;
-            init = this.loadModels(engine);
-            if (init) {
-                init = this.loadFunctionGroups(engine);
-            }
-            if (init) {
-                init = this.loadRulesets(engine);
-            }
-            if (init) {
-                init = this.loadInitialData(engine);
-            }
-            return init;
-        }
-        return false;
+        // the engine starts over from the configuration, which close() no longer clears
+        engine.clearAll();
+        return initializeEngine(engine);
     }
 
     /** */
@@ -292,24 +316,26 @@ public class RuleServiceApplication implements RuleApplication {
     }
 
     public boolean reloadRulesets(Rete engine) {
-        boolean reload = false;
+        // the rules are cleared once and every ruleset loaded again (each ruleset's own reload
+        // cleared all rules, so only the last ruleset survived)
+        boolean reload = true;
         try {
-            for (int idx = 0; idx < this.rulesets.size(); idx++) {
-                Ruleset ruleset = (Ruleset) this.rulesets.get(idx);
-                reload = ruleset.reloadRuleset(engine);
-                if (!reload) {
-                    break;
-                }
+            engine.clearRules();
+            this.rulesets = orEmpty(this.rulesets);
+            for (int idx = 0; idx < this.rulesets.size() && reload; idx++) {
+                reload = ((Ruleset) this.rulesets.get(idx)).loadRuleset(engine);
             }
-            reload = true;
         } catch (Exception e) {
+            log.error(e.toString(), e);
             return false;
         }
         return reload;
     }
 
     public boolean reloadInitialData(Rete engine) {
-        boolean reload = false;
+        // true unless a reload fails
+        boolean reload = true;
+        this.objectData = orEmpty(this.objectData);
         for (int idx = 0; idx < this.objectData.size(); idx++) {
             InitialData initialData = this.objectData.get(idx);
             reload = initialData.reloadData(engine);
@@ -409,11 +435,8 @@ public class RuleServiceApplication implements RuleApplication {
     }
 
     public static void saveConfiguration(String filename, RuleApplication app) {
-        FileWriter writer;
-        try {
-            writer = new FileWriter(filename);
+        try (FileWriter writer = new FileWriter(filename)) {
             mapper.writeValue(writer, app);
-            writer.close();
         } catch (IOException e) {
             Logger log = LogManager.getLogger(RuleServiceApplication.class);
             log.fatal(e.toString(), e);
@@ -421,10 +444,9 @@ public class RuleServiceApplication implements RuleApplication {
     }
 
     public static RuleApplication loadConfiguration(String url) {
-        FileReader reader;
-        try {
-            reader = new FileReader(url);
-            RuleApplication app = mapper.readValue(reader, RuleApplication.class);
+        // the implementation class: Jackson cannot instantiate the interface
+        try (FileReader reader = new FileReader(url)) {
+            RuleApplication app = mapper.readValue(reader, RuleServiceApplication.class);
             return app;
         } catch (Exception e) {
             Logger log = LogManager.getLogger(RuleServiceApplication.class);

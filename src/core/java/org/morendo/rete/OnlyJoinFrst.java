@@ -36,8 +36,8 @@ public class OnlyJoinFrst extends BaseJoin {
 
     /** clear will clear the lists */
     public void clear(WorkingMemory mem) {
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        rightmem.clear();
+        mem.<Map<?, ?>>getBetaLeftMemory(this).clear();
+        mem.<Map<?, ?>>getBetaRightMemory(this).clear();
     }
 
     /**
@@ -64,12 +64,14 @@ public class OnlyJoinFrst extends BaseJoin {
             rightmem.put(inx, rfact);
             // now that we've added the facts to the list, we
             // proceed with evaluating the fact
-            if (count == 0 && rightmem.size() == 1) {
-                this.propagateAssert(inx, engine, mem);
-            } else if (rightmem.size() > 1) {
+            if (rightmem.size() == 1) {
+                this.propagateTuple(inx, engine, mem);
+            } else if (rightmem.size() == 2) {
+                // no longer the only one: take back the tuple of the first
                 try {
-                    this.propagateRetract(inx, engine, mem);
+                    retractTuple(engine, mem);
                 } catch (RetractException e) {
+                    throw new AssertException(e.getMessage());
                 }
             }
         }
@@ -93,11 +95,18 @@ public class OnlyJoinFrst extends BaseJoin {
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
         Index inx = new Index(new Fact[] {rfact});
         Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        if (rightmem.containsKey(inx)) {
-            int count = rightmem.size();
-            rightmem.remove(inx);
-            if (count == 1 && rightmem.size() == 0) {
-                propagateRetract(inx, engine, mem);
+        Map<Index, Fact> facts = mem.getBetaRightMemory(this);
+        if (facts.containsKey(inx)) {
+            facts.remove(inx);
+            if (facts.size() == 0) {
+                retractTuple(engine, mem);
+            } else if (facts.size() == 1) {
+                // the one left is now the only one
+                try {
+                    propagateTuple(facts.keySet().iterator().next(), engine, mem);
+                } catch (AssertException e) {
+                    throw new RetractException(e.getMessage());
+                }
             }
         }
     }

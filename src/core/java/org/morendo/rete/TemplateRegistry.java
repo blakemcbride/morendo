@@ -53,7 +53,7 @@ public class TemplateRegistry {
         String moduleName = null;
         if (name.indexOf("::") > 0) {
             String[] parts = name.split("::");
-            moduleName = parts[0].toUpperCase();
+            moduleName = parts[0];
             name = parts[1];
         }
         if (moduleName != null) {
@@ -93,6 +93,12 @@ public class TemplateRegistry {
         if (this.defclass.containsKey(obj)) {
             return;
         }
+        if (parent != null
+                && !engine.getCurrentFocus().containsTemplate(obj)
+                && engine.getCurrentFocus().findParentTemplate(parent) == null) {
+            // checked before anything is recorded (an unknown parent used to add a null template)
+            throw new IllegalArgumentException("no parent template named " + parent);
+        }
         Defclass dclass = new Defclass(obj);
         this.defclassByName.put(obj.getName(), dclass);
         this.defclass.put(obj, dclass);
@@ -130,7 +136,15 @@ public class TemplateRegistry {
     /** Removes a declared class if no rule uses its template; false otherwise. */
     public boolean removeObjectType(Class<?> clzz) {
         Template template = this.classToTemplate.get(clzz);
-        if (template.getSlotsUsed() == 0) {
+        if (template == null) {
+            // not declared
+            return false;
+        }
+        if (!engine.templateInUse(template)) {
+            Module mod = engine.moduleOf(template);
+            if (mod != null) {
+                mod.removeTemplate(template, engine, engine.getWorkingMemory());
+            }
             this.defclass.remove(clzz);
             this.defclassByName.remove(clzz.getName());
             this.templateToDefclass.remove(clzz.getName());

@@ -63,30 +63,56 @@ public class DepthStrategy implements Strategy {
      * @param right
      * @return
      */
+    /**
+     * Positive when the left activation fires first. Higher salience first; then, as in CLIPS, the
+     * most recent activation: the newer change (assertion, retraction, rule definition) first, and
+     * among one change's activations the order of withinChange. (It used to compare the sums of the
+     * fact ids, so a match of two old facts beat a new single fact, and a modified fact kept its
+     * old place.)
+     */
     public int compare(Activation left, Activation right) {
-        if (right != null) {
-            if (left.getRule().getSalience() == right.getRule().getSalience()) {
-                // Since Sumatra does not propogate based on natural order, we
-                // don't use the Activation timestamp. Instead, we use the
-                // aggregate time.
-                if (left.getAggregateTime() == right.getAggregateTime()) {
-                    return 0;
-                } else {
-                    if (left.getAggregateTime() > right.getAggregateTime()) {
-                        return 1;
-                    } else {
-                        return -1;
-                    }
-                }
-            } else {
-                if (left.getRule().getSalience() > right.getRule().getSalience()) {
-                    return 1;
-                } else {
-                    return -1;
-                }
-            }
-        } else {
+        if (right == null) {
             return 1;
         }
+        int bySalience =
+                Integer.compare(left.getRule().getSalience(), right.getRule().getSalience());
+        if (bySalience != 0) {
+            return bySalience;
+        }
+        int byChange = Long.compare(left.getChange(), right.getChange());
+        if (byChange != 0) {
+            return byChange;
+        }
+        return withinChange(left, right);
+    }
+
+    /**
+     * Among the activations of one change: the earlier-defined rule first; for one rule, the more
+     * recent facts, compared pattern by pattern from the first; then the earlier arrival. CLIPS
+     * documents this order as open; this is what it does when the change enters a rule's first
+     * pattern, and what makes a depth-first search such as Manners extend its newest partial
+     * solution.
+     */
+    static int withinChange(Activation left, Activation right) {
+        int byRule = Long.compare(right.getRule().getOrdinal(), left.getRule().getOrdinal());
+        if (byRule != 0) {
+            return byRule;
+        }
+        int byFacts = lex(left.getRecency(), right.getRecency());
+        if (byFacts != 0) {
+            return byFacts;
+        }
+        return Long.compare(right.getSequence(), left.getSequence());
+    }
+
+    /** Positive when the left tags are more recent at the first pattern where they differ. */
+    static int lex(long[] left, long[] right) {
+        int len = Math.min(left.length, right.length);
+        for (int idx = 0; idx < len; idx++) {
+            if (left[idx] != right[idx]) {
+                return Long.compare(left[idx], right[idx]);
+            }
+        }
+        return Integer.compare(left.length, right.length);
     }
 }

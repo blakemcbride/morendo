@@ -101,6 +101,8 @@ in \fn{<declare>} may appear in any order; each is optional.
 
 <pattern>     ::= ( <template-name> <slot-constraint>* )
 <slot-constraint> ::= ( <slot-name> <constraint> )
+                | ( <slot-name> <field>* )          ; a multislot, field by field
+<field>       ::= <constraint> | ? | $?
 <constraint>  ::= <literal>
                 | ?var
                 | $?var
@@ -113,7 +115,10 @@ in \fn{<declare>} may appear in any order; each is optional.
 <predicate>   ::= <function-name> <argument>+
 \end{lstlisting}
 
-The predicate function name may be a symbol or one of \fn{+ - * / < >
+A slot with no element, or with \fn{?}, \fn{\$?} or more than one
+element, is matched field by field and must be a multislot
+(Section~\ref{sec:multifield}); \fn{?} alone on a single-field slot
+matches any value. The predicate function name may be a symbol or one of \fn{+ - * / < >
 <= >= = == <> != eq and or not}. \fn{\textasciitilde} before a number or an
 unquoted symbol is part of the symbol, not a negation. An \fn{or}
 element is expanded by the parser into one rule per combination of
@@ -140,9 +145,9 @@ because their arguments are not expressions:
 \end{lstlisting}
 
 A slot value is a literal, a variable or a call, evaluated when the fact
-is built; a multislot lists several values, or one variable or call that
-yields a list. Inside \fn{assert} an empty \fn{(slot)} is accepted and
-ignored.
+is built; a multislot lists several values, a variable or call that
+yields a list being spliced in. Inside \fn{assert} an empty
+\fn{(slot)} gives the slot its default, for a multislot the empty list.
 
 \section{Tokens}
 
@@ -158,6 +163,7 @@ path & a symbol containing backslashes, for Windows file names \\
 variable & \fn{?} then a letter or digit, then letters, digits, \fn{-} and \fn{\_} \\
 global & \fn{?*name*} \\
 multifield & \fn{\$?name} \\
+wildcards & \fn{?} (one field), \fn{\$?} (any number of fields) \\
 operators & \fn{=> <<= <- + - * / < > <= >= = == <> != eq and or not \& | \textasciitilde} \\
 \bottomrule
 \end{tabularx}

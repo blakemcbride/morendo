@@ -141,7 +141,7 @@ public class GenerateFacts {
         if (rule.getName().indexOf("::") > 0) {
             String text = rule.getName();
             String[] sp = text.split("::");
-            return sp[0].toUpperCase();
+            return sp[0];
         }
         return null;
     }
@@ -152,14 +152,28 @@ public class GenerateFacts {
         Parameter p = null;
         // first find the literal value
         List<?> prms = pc.getParameters();
+        boolean literalFirst = false;
         for (int idx = 0; idx < prms.size(); idx++) {
             if (prms.get(idx) instanceof ValueParam) {
-                p = (Parameter) pc.getParameters().get(1);
+                // the literal itself, wherever it is (it used to read parameter 1 always)
+                p = (Parameter) prms.get(idx);
+                literalFirst = idx == 0;
             }
         }
-        if (fname.equals(">") || fname.equals(">=")) {
+        if (p == null) {
+            return null;
+        }
+        boolean greater = fname.equals(">") || fname.equals(">=");
+        boolean less = fname.equals("<") || fname.equals("<=");
+        if (literalFirst) {
+            // (> 5 ?x) asks for a value below 5
+            boolean swap = greater;
+            greater = less;
+            less = swap;
+        }
+        if (greater) {
             value = p.getBigDecimalValue().add(new BigDecimal(1));
-        } else if (fname.equals("<") || fname.equals("<=")) {
+        } else if (less) {
             value = p.getBigDecimalValue().subtract(new BigDecimal(1));
         }
         return value;

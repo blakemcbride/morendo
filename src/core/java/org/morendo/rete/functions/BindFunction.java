@@ -26,6 +26,10 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * @author Peter Lin
  *     <p>BindFunction is responsible for calling the appropriate method in Rete to create the
@@ -53,23 +57,44 @@ public class BindFunction implements Function {
         Boolean bound = Boolean.FALSE;
         if (params.length == 2) {
             String name = params[0].getStringValue();
-            Object val = null;
-            if (params[1] instanceof ValueParam) {
-                val = params[1].getValue();
-            } else if (params[1] instanceof FunctionParam2) {
-                FunctionParam2 fp2 = (FunctionParam2) params[1];
-                fp2.setEngine(engine);
-                fp2.lookUpFunction();
-                DefaultReturnVector drv = (DefaultReturnVector) fp2.getValue();
-                val = drv.firstReturnValue().getValue();
+            engine.setBindingValue(name, valueOf(engine, params[1]));
+            bound = Boolean.TRUE;
+        } else if (params.length > 2) {
+            // (bind ?l a b c): several values make a list, lists among them are spliced in
+            String name = params[0].getStringValue();
+            List<Object> values = new ArrayList<>();
+            for (int idx = 1; idx < params.length; idx++) {
+                Object val = valueOf(engine, params[idx]);
+                if (val instanceof Object[] arr) {
+                    values.addAll(Arrays.asList(arr));
+                } else {
+                    values.add(val);
+                }
             }
-            engine.setBindingValue(name, val);
+            engine.setBindingValue(name, values.toArray());
             bound = Boolean.TRUE;
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, bound);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    /**
+     * The value of one argument: a literal as written, a call's first result, and a variable's
+     * value in the current scope (a pattern variable, a deffunction parameter or a global).
+     */
+    private static Object valueOf(Rete engine, Parameter param) {
+        if (param instanceof ValueParam) {
+            return param.getValue();
+        } else if (param instanceof FunctionParam2 fp2) {
+            fp2.setEngine(engine);
+            fp2.lookUpFunction();
+            DefaultReturnVector drv = (DefaultReturnVector) fp2.getValue();
+            return drv.size() == 0 ? null : drv.firstReturnValue().getValue();
+        } else {
+            return param.getValue(engine, ValueType.OBJECT);
+        }
     }
 
     public String getName() {

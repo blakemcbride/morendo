@@ -8,8 +8,6 @@ import jakarta.servlet.ServletContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.morendo.rete.Rete;
-import org.morendo.rete.exception.AssertException;
-import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.util.IOUtilities;
 
 import java.io.FileReader;
@@ -91,13 +89,8 @@ public class JSONData<T> implements InitialData {
             }
         }
         if (data != null) {
-            try {
-                engine.assertObjects(data);
-                return true;
-            } catch (AssertException e) {
-                log.info(e.toString(), e);
-                return false;
-            }
+            // each engine its own copies of the objects
+            return this.engines.assertCopies(engine, data, log);
         }
         return false;
     }
@@ -105,27 +98,15 @@ public class JSONData<T> implements InitialData {
     @Override
     public boolean reloadData(Rete engine) {
         if (data != null) {
-            for (int idx = 0; idx < data.size(); idx++) {
-                try {
-                    engine.retractObject(data.get(idx));
-                } catch (RetractException e) {
-                    return false;
-                }
-            }
-            try {
-                engine.assertObjects(data);
-                return true;
-            } catch (AssertException e) {
-                log.info(e.toString(), e);
-                return false;
-            }
+            return this.engines.reassert(engine, data, log);
         }
         return false;
     }
 
+    @JsonIgnore private final transient EngineObjects engines = new EngineObjects();
+
     @JsonIgnore
     public List<Object> loadJsonData(String url, Class<?> T) {
-        Reader reader;
         try {
             if (url.startsWith("http://")) {
                 try {
@@ -157,15 +138,16 @@ public class JSONData<T> implements InitialData {
                                                 .constructCollectionType(List.class, T));
                 return data;
             } else {
-                reader = new FileReader(url);
-                @SuppressWarnings("unchecked")
-                List<Object> data =
-                        (List<Object>)
-                                mapper.readValue(
-                                        reader,
-                                        mapper.getTypeFactory()
-                                                .constructCollectionType(List.class, T));
-                return data;
+                try (Reader fileReader = new FileReader(url)) {
+                    @SuppressWarnings("unchecked")
+                    List<Object> data =
+                            (List<Object>)
+                                    mapper.readValue(
+                                            fileReader,
+                                            mapper.getTypeFactory()
+                                                    .constructCollectionType(List.class, T));
+                    return data;
+                }
             }
         } catch (Exception e) {
             Logger log = LogManager.getLogger(JSONData.class);

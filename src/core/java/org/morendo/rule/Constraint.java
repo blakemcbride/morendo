@@ -28,7 +28,8 @@ public sealed interface Constraint
                 BoundConstraint,
                 PredicateConstraint,
                 AndLiteralConstraint,
-                OrLiteralConstraint {
+                OrLiteralConstraint,
+                MultifieldConstraint {
     /**
      * This should be the name of the constraint. In the case of an object, it is the field's name
      *
@@ -64,4 +65,17 @@ public sealed interface Constraint
      * @return
      */
     String toPPString();
+
+    /**
+     * The column the constraint tests: -1 for its slot, else a field of a multislot pattern (see
+     * {@link MultifieldConstraint}).
+     */
+    int getColumn();
+
+    void setColumn(int column);
+
+    /** The column a constraint tests: its own, or its slot's. */
+    static int columnOf(Constraint c, org.morendo.rete.Template templ) {
+        return c.getColumn() >= 0 ? c.getColumn() : templ.getColumnIndex(c.getName());
+    }
 }

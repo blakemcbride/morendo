@@ -29,7 +29,6 @@ import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnValue;
-import org.morendo.rete.ValueType;
 
 import java.io.IOException;
 import java.nio.file.Paths;
@@ -132,15 +131,22 @@ public class Shell {
             return;
         }
         Object message = event.getMessage();
-        if (event.getType() == MessageEvent.Type.ERROR && message instanceof Exception) {
-            System.out.println(stackTrace((Exception) message).trim());
+        if (event.getType() == MessageEvent.Type.ERROR && message instanceof Exception e) {
+            // the message of the error; the Java stack trace only on request
+            // (-Dmorendo.stacktrace=true), since it says nothing to someone writing rules
+            if (Boolean.getBoolean("morendo.stacktrace")) {
+                System.out.println(stackTrace(e).trim());
+            }
+            System.out.println("[ERROR] " + errorMessage(e));
+            return;
         }
         if (message instanceof DefaultReturnVector rv) {
             if (rv.getItems().size() > 0) {
                 ReturnValue rval = rv.getItems().get(0);
-                if (rval.getValueType() == ValueType.ARRAY
-                        || rval.getValueType() == ValueType.LIST) {
-                    System.out.println(Arrays.deepToString((Object[]) rval.getValue()));
+                // by the value, not its declared type: a LIST result may be a java.util.List,
+                // which the Object[] cast turned into a ClassCastException that ended the shell
+                if (rval.getValue() instanceof Object[] array) {
+                    System.out.println(Arrays.deepToString(array));
                 } else if (rval.getValue() instanceof java.util.List<?> list) {
                     // query results: a list of fact tuples
                     System.out.println(formatTuples(list));
@@ -187,13 +193,15 @@ public class Shell {
     static boolean isComplete(CharSequence text) {
         int depth = 0;
         boolean inString = false;
+        // strings may be double- or single-quoted
+        char quote = '"';
         boolean sawSomething = false;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             if (inString) {
                 if (c == '\\') {
                     i++;
-                } else if (c == '"') {
+                } else if (c == quote) {
                     inString = false;
                 }
                 continue;
@@ -204,8 +212,9 @@ public class Shell {
                 }
                 continue;
             }
-            if (c == '"') {
+            if (c == '"' || c == '\'') {
                 inString = true;
+                quote = c;
                 sawSomething = true;
             } else if (c == '(') {
                 depth++;
@@ -217,6 +226,27 @@ public class Shell {
             }
         }
         return sawSomething && !inString && depth <= 0;
+    }
+
+    /** The innermost message of an error, else its class name. */
+    static String errorMessage(Throwable error) {
+        String text = null;
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t.getMessage() != null && !t.getMessage().isBlank()) {
+                text = t.getMessage();
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        if (text == null) {
+            Throwable root = error;
+            while (root.getCause() != null && root.getCause() != root) {
+                root = root.getCause();
+            }
+            text = root.getClass().getSimpleName();
+        }
+        return text.strip();
     }
 
     private static String stackTrace(Exception exception) {

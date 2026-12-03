@@ -69,7 +69,7 @@ public class NTestNode extends BaseJoin {
             this.setParameters(linx.getFacts());
             ReturnVector rv = this.func.executeFunction(engine, this.params);
             // the negated test holds for this tuple when the function is false
-            if (!rv.firstReturnValue().getBooleanValue()) {
+            if (!org.morendo.rete.functions.Truth.isTrue(rv)) {
                 BetaMemory bmem = new BetaMemoryImpl(linx, engine);
                 leftmem.put(bmem.getIndex(), bmem);
                 propagateAssert(linx, engine, mem);

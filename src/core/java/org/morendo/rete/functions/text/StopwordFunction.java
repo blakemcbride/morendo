@@ -39,8 +39,8 @@ public class StopwordFunction implements Function {
                 String rawText = params[0].getStringValue();
                 BoundParam bp = (BoundParam) params[1];
                 Object resolvedValue = bp.getValue(engine, ValueType.OBJECT);
-                if (resolvedValue instanceof String[]) {
-                    Set<String> stop = this.read((String[]) resolvedValue);
+                if (resolvedValue instanceof Object[] words) {
+                    Set<String> stop = this.read(words);
                     for (String t : rawText.trim().split("\\s+")) {
                         t = t.replaceAll("[/./,/!/?/)/(/:/`/^/]]", "");
                         if (!stop.contains(t)) {
@@ -63,10 +63,10 @@ public class StopwordFunction implements Function {
         return ret;
     }
 
-    private Set<String> read(String[] words) {
+    private Set<String> read(Object[] words) {
         Set<String> wordset = new HashSet<>();
-        for (String s : words) {
-            wordset.add(s);
+        for (Object s : words) {
+            wordset.add(String.valueOf(s));
         }
         return wordset;
     }

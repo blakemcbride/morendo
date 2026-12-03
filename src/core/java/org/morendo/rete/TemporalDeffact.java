@@ -15,6 +15,33 @@ public class TemporalDeffact extends Deffact implements TemporalFact {
         super(template, instance, values, id);
     }
 
+    @Override
+    public Deffact copyForModify() {
+        TemporalDeffact copy =
+                new TemporalDeffact((Deftemplate) deftemplate, this.objInstance, copySlots(), id);
+        copy.effectiveTime = this.effectiveTime;
+        copy.expirationTime = this.expirationTime;
+        copy.sourceURL = this.sourceURL;
+        copy.serviceType = this.serviceType;
+        copy.validity = this.validity;
+        return copy;
+    }
+
+    /** A copy for a new fact (duplicate, a rule's assert) keeps the temporal window. */
+    @Override
+    public Deffact cloneFact() {
+        Deffact plain = super.cloneFact();
+        TemporalDeffact copy =
+                new TemporalDeffact((Deftemplate) deftemplate, plain.objInstance, plain.slots, -1);
+        copy.effectiveTime = this.effectiveTime;
+        copy.expirationTime = this.expirationTime;
+        copy.sourceURL = this.sourceURL;
+        copy.serviceType = this.serviceType;
+        copy.validity = this.validity;
+        copy.equalityIndex();
+        return copy;
+    }
+
     public long getEffectiveTime() {
         return this.effectiveTime;
     }

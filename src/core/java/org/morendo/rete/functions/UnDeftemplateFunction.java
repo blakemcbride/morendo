@@ -47,10 +47,19 @@ public class UnDeftemplateFunction implements Function {
         if (params.length == 1) {
             String template = params[0].getStringValue();
             Template t = engine.findTemplate(template);
-            if (!t.inUse()) {
-                engine.getCurrentFocus().removeTemplate(t, engine, engine.getWorkingMemory());
-            } else {
+            org.morendo.rete.Module mod = t == null ? null : engine.moduleOf(t);
+            if (t == null || mod == null) {
                 removed = Boolean.FALSE;
+            } else if (engine.templateInUse(t)) {
+                engine.writeMessage(
+                        "Cannot undefine deftemplate "
+                                + template
+                                + " while it is in use."
+                                + org.morendo.rete.Constants.LINEBREAK,
+                        org.morendo.rete.Constants.DEFAULT_OUTPUT);
+                removed = Boolean.FALSE;
+            } else {
+                mod.removeTemplate(t, engine, engine.getWorkingMemory());
             }
         } else {
             removed = Boolean.FALSE;

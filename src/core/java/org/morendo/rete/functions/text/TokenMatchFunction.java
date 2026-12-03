@@ -10,8 +10,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
-import java.util.Set;
-
 /**
  * Function takes a string and Set<String> of tokens. It will return the total match count. For
  * example, say you want to see if the response in a chat has words related to a topic.
@@ -34,51 +32,42 @@ public class TokenMatchFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Integer total = 0;
+        int total = 0;
         if (params != null && params.length == 2) {
-            try {
-                String rawText = params[1].getStringValue();
-                rawText = rawText.replaceAll("[/./,/!/?/)/(/:/`/^/]]", "");
-                BoundParam bp = (BoundParam) params[0];
-                Object resolvedValue = null;
-                if (bp.isObjectBinding()) {
-                    resolvedValue = bp.getValue(engine, ValueType.OBJECT);
-                } else {
-                    resolvedValue = bp.getValue();
-                }
-                if (resolvedValue instanceof Set) {
-                    @SuppressWarnings("unchecked")
-                    Set<String> stop = (Set<String>) resolvedValue;
-                    for (String word : stop) {
-                        for (int i = 0; i < rawText.length(); i++) {
-                            int idof = rawText.substring(i).indexOf(word);
-                            if (idof > -1) {
-                                total++;
-                                i = idof + word.length();
-                            } else {
-                                break;
-                            }
-                        }
-                    }
-                } else if (resolvedValue instanceof String[]) {
-                    String[] stop = (String[]) resolvedValue;
-                    for (int s = 0; s < stop.length; s++) {
-                        for (int i = 0; i < rawText.length(); i++) {
-                            if (rawText.substring(i).indexOf(stop[s]) > -1) {
-                                total++;
-                                i = i + stop[s].length();
-                            }
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                //
+            Object text = params[1].getValue(engine, ValueType.OBJECT);
+            // punctuation out (the old character class was malformed)
+            String rawText =
+                    text == null ? "" : text.toString().replaceAll("[.,!?():`^\\[\\]]", "");
+            Object words = params[0].getValue(engine, ValueType.OBJECT);
+            Iterable<?> list =
+                    words instanceof java.util.Collection<?> c
+                            ? c
+                            : words instanceof Object[] a
+                                    ? java.util.Arrays.asList(a)
+                                    : java.util.List.of();
+            for (Object word : list) {
+                total += occurrences(rawText, String.valueOf(word));
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.INTEGER_OBJECT, total);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    /**
+     * How many times a word occurs in a text, without overlaps. (The old loop restarted from an
+     * index relative to the rest of the text, so it could cycle forever.)
+     */
+    static int occurrences(String text, String word) {
+        if (word.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (int at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length())) {
+            count++;
+        }
+        return count;
     }
 
     public String getName() {

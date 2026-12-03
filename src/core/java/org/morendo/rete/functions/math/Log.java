@@ -49,15 +49,12 @@ public class Log implements Function {
         BigDecimal bdval = new BigDecimal(0);
         if (params.length == 1) {
             if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                bdval = n.getBigDecimalValue();
+                bdval = Numbers.of(engine, params[0], getName());
             } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                bdval = Numbers.of(engine, params[0], getName());
             }
             double bdh = Math.log(bdval.doubleValue()); // .pow(Math.E, bdval.doubleValue());
-            bdval = BigDecimal.valueOf(bdh);
+            bdval = Numbers.finite(bdh, getName());
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);

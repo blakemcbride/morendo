@@ -72,8 +72,14 @@ public class ClipsInitialData implements InitialData {
                     (LoadFactsFunction) engine.findFunction(LoadFactsFunction.LOAD);
             Parameter[] parameters = new Parameter[1];
             parameters[0] = new ValueParam(ValueType.STRING, cacheFile != null ? cacheFile : url);
-            load.executeFunction(engine, parameters);
+            // load-facts answers FALSE for a missing file or a parse error
+            org.morendo.rete.ReturnVector rv = load.executeFunction(engine, parameters);
+            loaded =
+                    rv != null
+                            && rv.firstReturnValue() != null
+                            && Boolean.TRUE.equals(rv.firstReturnValue().getValue());
         } catch (Exception e) {
+            log.error(e.toString(), e);
             loaded = false;
         }
         return loaded;

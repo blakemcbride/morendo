@@ -46,7 +46,7 @@ public class NotEqHashIndex implements HashIndex {
         if (this.values != null && this.values.length > 0) {
             for (int idx = 0; idx < values.length; idx++) {
                 if (values[idx] != null && !values[idx].negated()) {
-                    this.eqhashCode += values[idx].getValue().hashCode();
+                    this.eqhashCode += Evaluate.key(values[idx].getValue()).hashCode();
                 } else {
                     neg[z] = values[idx].getValue();
                     z++;
@@ -90,7 +90,8 @@ public class NotEqHashIndex implements HashIndex {
         boolean eq = true;
         for (int idx = 0; idx < values.length; idx++) {
             if (!values[idx].negated()
-                    && !eval.values[idx].getValue().equals(this.values[idx].getValue())) {
+                    && !Evaluate.evaluateEqual(
+                            eval.values[idx].getValue(), this.values[idx].getValue())) {
                 eq = false;
                 break;
             }

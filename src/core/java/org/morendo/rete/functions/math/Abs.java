@@ -52,11 +52,9 @@ public class Abs implements Function {
         if (params != null) {
             if (params.length == 1) {
                 if (params[0] instanceof ValueParam) {
-                    bdval = (params[0].getBigDecimalValue());
+                    bdval = (Numbers.of(engine, params[0], getName()));
                 } else {
-                    bdval =
-                            new BigDecimal(
-                                    params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                    bdval = Numbers.of(engine, params[0], getName());
                 }
                 bdval = bdval.abs();
             }

@@ -18,6 +18,7 @@ package org.morendo.rete.functions.io;
 
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
@@ -89,7 +90,7 @@ public class BuildFunction implements Function {
             if (rv != null) {
                 rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
             }
-        } catch (ParseException e) {
+        } catch (ParseException | TokenMgrError e) {
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
         }
     }

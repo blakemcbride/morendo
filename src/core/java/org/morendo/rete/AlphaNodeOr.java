@@ -113,8 +113,7 @@ public class AlphaNodeOr extends BaseAlpha2 {
      */
     public boolean evaluate(Fact factInstance) {
         boolean not = this.slot.EvaluateNotList(factInstance.getSlotValue(this.slot.getId()));
-        boolean eq =
-                this.slot.getEqualList().contains(factInstance.getSlotValue(this.slot.getId()));
+        boolean eq = this.slot.equalListContains(factInstance.getSlotValue(this.slot.getId()));
         if (eq || not) {
             return true;
         } else {

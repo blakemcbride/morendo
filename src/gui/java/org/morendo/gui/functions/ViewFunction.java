@@ -56,8 +56,12 @@ public class ViewFunction implements Function {
         RootNode root = engine.getRootNode();
 
         ViewGraphNode.buildFromRete(root);
-        Visualiser visualiser = new Visualiser(engine);
-        visualiser.show();
+        // Swing components are made on the EDT, not on the router thread
+        javax.swing.SwingUtilities.invokeLater(
+                () -> {
+                    Visualiser visualiser = new Visualiser(engine);
+                    visualiser.show();
+                });
         return new DefaultReturnVector();
     }
 

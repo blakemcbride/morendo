@@ -99,11 +99,21 @@ public class Slot2 extends Slot {
         return this.notEqualList;
     }
 
+    /** Whether the value equals one of the equal-to values (compared as Evaluate does). */
+    public boolean equalListContains(Object value) {
+        for (Object objval : this.equalsList) {
+            if (Evaluate.evaluateEqual(objval, value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean EvaluateNotList(Object value) {
         boolean eval = false;
         for (int idx = 0; idx < this.notEqualList.size(); idx++) {
             Object objval = this.notEqualList.get(idx);
-            if (!objval.equals(value)) {
+            if (Evaluate.evaluateNotEqual(objval, value)) {
                 eval = true;
                 break;
             }

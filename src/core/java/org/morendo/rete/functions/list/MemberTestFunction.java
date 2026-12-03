@@ -9,8 +9,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
-import java.util.List;
-
 public class MemberTestFunction implements Function {
 
     /** */
@@ -21,43 +19,27 @@ public class MemberTestFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        // int index = -1; Unsued
-        Boolean member = Boolean.FALSE;
-        if (params != null && params.length == 2) {
-            Object item = params[0].getValue();
-            Object l = params[1];
-            if (l instanceof ValueParam valueParam) {
-                Object list = (valueParam).getValue();
-                if (list.getClass().isArray()) {
-                    Object[] ary = (Object[]) list;
-                    for (int idx = 0; idx < ary.length; idx++) {
-                        if (ary[idx].equals(item)) {
-                            // index = idx;
-                            member = Boolean.TRUE;
-                            break;
-                        }
-                    }
-                }
-            } else {
-                Object list = params[1].getValue(engine, ValueType.OBJECT);
-                if (list.getClass().isArray()) {
-                    Object[] ary = (Object[]) list;
-                    for (int idx = 0; idx < ary.length; idx++) {
-                        if (ary[idx].equals(item)) {
-                            // index = idx;
-                            member = Boolean.TRUE;
-                            break;
-                        }
-                    }
-                } else if (list instanceof List) {
-                    List<?> alist = (List<?>) list;
-                    member = alist.contains(item);
-                }
+        if (params == null || params.length != 2) {
+            throw new IllegalArgumentException(getName() + ": expected 2 arguments");
+        }
+        // the 1-based position of the first match, or FALSE, as in CLIPS (it was TRUE); the item
+        // is read through the engine
+        Object item = params[0].getValue(engine, ValueType.OBJECT);
+        Object[] list = Lists.list(engine, params[1]);
+        Object result = Boolean.FALSE;
+        for (int idx = 0; idx < list.length; idx++) {
+            if (org.morendo.rete.Evaluate.evaluateEqual(list[idx], item)) {
+                result = Integer.valueOf(idx + 1);
+                break;
             }
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, member);
-        ret.addReturnValue(rv);
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(
+                new DefaultReturnValue(
+                        result instanceof Boolean
+                                ? ValueType.BOOLEAN_OBJECT
+                                : ValueType.INTEGER_OBJECT,
+                        result));
         return ret;
     }
 
@@ -70,7 +52,7 @@ public class MemberTestFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.BOOLEAN_OBJECT;
+        return ValueType.OBJECT;
     }
 
     public String toPPString(Parameter[] params, int indents) {

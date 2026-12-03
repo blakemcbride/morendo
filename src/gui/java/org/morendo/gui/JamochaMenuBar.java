@@ -82,7 +82,10 @@ public final class JamochaMenuBar extends JMenuBar implements ActionListener {
                 File file = chooser.getSelectedFile();
                 if (file != null && file.isFile()) {
                     gui.getPreferences().put("menubar.batchLastPath", file.getAbsolutePath());
-                    gui.getStringChannel().executeCommand("(batch " + file.getAbsolutePath() + ")");
+                    // the path as a CLIPS string, so spaces and parentheses survive
+                    String path =
+                            file.getAbsolutePath().replace("\\", "\\\\").replace("\"", "\\\"");
+                    gui.getStringChannel().executeCommand("(batch \"" + path + "\")");
                     JOptionPane.showMessageDialog(
                             this,
                             "Batch process started.\n"

@@ -136,4 +136,16 @@ public final class ForallCondition implements Condition {
     public List<Object> getBindConstraints() {
         return new ArrayList<>();
     }
+
+    /** The variables the forall's patterns bind, which the rest of the rule does not see. */
+    private java.util.Map<String, org.morendo.rete.Binding> localBindings =
+            new java.util.LinkedHashMap<>();
+
+    public java.util.Map<String, org.morendo.rete.Binding> getLocalBindings() {
+        return this.localBindings;
+    }
+
+    public void setLocalBindings(java.util.Map<String, org.morendo.rete.Binding> bindings) {
+        this.localBindings = bindings;
+    }
 }

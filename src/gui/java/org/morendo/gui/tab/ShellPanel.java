@@ -23,7 +23,6 @@ import org.morendo.messagerouter.StreamChannel;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.ReturnValue;
-import org.morendo.rete.ValueType;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -335,7 +334,7 @@ public final class ShellPanel extends AbstractJamochaPanel
                         while (running) {
                             channel.fillEventList(msgEvents);
                             if (!msgEvents.isEmpty()) {
-                                stopTimer();
+                                // the text is built here; the Swing work below runs on the EDT
                                 StringBuilder buffer = new StringBuilder();
                                 for (MessageEvent event : msgEvents) {
                                     if (event.getType() == MessageEvent.Type.PARSE_ERROR
@@ -345,13 +344,18 @@ public final class ShellPanel extends AbstractJamochaPanel
                                         printPrompt = true;
                                         lastIncompleteCommand = new StringBuilder();
                                     }
-                                    if (event.getType() == MessageEvent.Type.ERROR) {
+                                    if (event.getType() == MessageEvent.Type.ERROR
+                                            && event.getMessage() instanceof Throwable error) {
+                                        // the error's message, as the console shell prints it
                                         buffer.append(
-                                                exceptionToString((Exception) event.getMessage())
-                                                                .trim()
+                                                "[ERROR] "
+                                                        + errorMessage(error)
                                                         + System.getProperty("line.separator"));
+                                        continue;
                                     }
                                     if (event.getType() != MessageEvent.Type.COMMAND
+                                            // a RESULT may carry no value (it threw NPE)
+                                            && event.getMessage() != null
                                             && !event.getMessage().toString().equals("")
                                             && !event.getMessage().equals(Constants.NIL_SYMBOL)) {
                                         if (event.getMessage() instanceof DefaultReturnVector) {
@@ -359,13 +363,17 @@ public final class ShellPanel extends AbstractJamochaPanel
                                                     (DefaultReturnVector) event.getMessage();
                                             if (rv.getItems().size() > 0) {
                                                 ReturnValue rval = rv.getItems().get(0);
-                                                if ((rval.getValueType() == ValueType.ARRAY)
-                                                        || (rval.getValueType()
-                                                                == ValueType.LIST)) {
+                                                // an array or a java.util.List (query
+                                                // results): the cast to Object[] threw for a List
+                                                if (rval.getValue() instanceof Object[] array) {
                                                     buffer.append(
-                                                            Arrays.toString(
-                                                                            (Object[])
-                                                                                    rval.getValue())
+                                                            Arrays.deepToString(array)
+                                                                    + System.getProperty(
+                                                                            "line.separator"));
+                                                } else if (rval.getValue()
+                                                        instanceof java.util.List<?> list) {
+                                                    buffer.append(
+                                                            list
                                                                     + System.getProperty(
                                                                             "line.separator"));
                                                 } else buffer.append(event.getMessage().toString());
@@ -374,17 +382,32 @@ public final class ShellPanel extends AbstractJamochaPanel
                                     }
                                 }
                                 msgEvents.clear();
-                                hideCursor();
-                                // Only output a line if there is something to send
-                                if (buffer.length() > 0)
-                                    printMessage(buffer.toString().trim(), true);
-                                if (printPrompt) {
-                                    printPrompt();
-                                    moveCursorTo(lastPromptIndex);
-                                }
-                                showCursor();
+                                final String text = buffer.toString().trim();
+                                final boolean prompt = printPrompt;
                                 printPrompt = false;
-                                startTimer();
+                                // Swing components only change on the EDT
+                                try {
+                                    javax.swing.SwingUtilities.invokeAndWait(
+                                            () -> {
+                                                stopTimer();
+                                                hideCursor();
+                                                // Only output a line if there is something
+                                                if (!text.isEmpty()) {
+                                                    printMessage(text, true);
+                                                }
+                                                if (prompt) {
+                                                    printPrompt();
+                                                    moveCursorTo(lastPromptIndex);
+                                                }
+                                                showCursor();
+                                                startTimer();
+                                            });
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    return;
+                                } catch (java.lang.reflect.InvocationTargetException e) {
+                                    e.getCause().printStackTrace();
+                                }
                             } else {
                                 try {
                                     Thread.sleep(10);
@@ -400,6 +423,20 @@ public final class ShellPanel extends AbstractJamochaPanel
                             e.printStackTrace();
                         }
                         gui.getEngine().getMessageRouter().closeChannel(channel);
+                    }
+
+                    /** The innermost message of an error, else its class name. */
+                    private String errorMessage(Throwable error) {
+                        String text = null;
+                        for (Throwable t = error; t != null; t = t.getCause()) {
+                            if (t.getMessage() != null && !t.getMessage().isBlank()) {
+                                text = t.getMessage();
+                            }
+                            if (t.getCause() == t) {
+                                break;
+                            }
+                        }
+                        return text != null ? text.strip() : error.getClass().getSimpleName();
                     }
 
                     /**

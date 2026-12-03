@@ -24,17 +24,21 @@ public class AddRuleStatusFunction implements Function {
                 String agentApp = params[4].getStringValue();
                 String agentVersion = params[5].getStringValue();
                 String rule = params[6].getStringValue();
+                // the key AgentEntry.getKey() builds ("::" between the parts; ":" found nothing)
                 String key =
                         ipaddr
-                                + ":"
+                                + "::"
                                 + hostname
-                                + ":"
+                                + "::"
                                 + appName
-                                + ":"
+                                + "::"
                                 + agentApp
-                                + ":"
+                                + "::"
                                 + agentVersion;
                 AgentEntry agent = AgentRegistry.getAgent(key);
+                if (agent == null) {
+                    throw new IllegalArgumentException(getName() + ": no agent " + key);
+                }
                 agent.addRule(rule);
             }
         }

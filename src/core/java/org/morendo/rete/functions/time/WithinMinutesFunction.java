@@ -46,7 +46,7 @@ public class WithinMinutesFunction extends AbstractTimeFunction implements Funct
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean eval = Boolean.FALSE;
         if (params != null && params.length == 3) {
-            int interval = params[0].getIntValue();
+            long interval = amount(engine, params[0], getName());
             Instant date1 = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));
             Instant date2 = this.toInstant(params[2].getValue(engine, ValueType.OBJECT));
             if (date1 != null && date2 != null) {

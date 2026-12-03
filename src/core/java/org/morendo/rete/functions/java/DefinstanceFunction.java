@@ -109,8 +109,13 @@ public class DefinstanceFunction implements Function {
             if (params.length == 2 && params[1].getStringValue() != null) {
                 template = params[1].getStringValue();
             }
+            if (instance == null) {
+                throw new IllegalArgumentException("definstance: no object to assert");
+            }
             try {
-                engine.assertObject(instance, template, true, false);
+                // a dynamic shadow fact: a bean with listener methods is listened to and any
+                // object can be refreshed with modify (a static fact never saw a change)
+                engine.assertObject(instance, template, false, true);
                 asrt = "true";
             } catch (AssertException e) {
                 // we should log this and output an error

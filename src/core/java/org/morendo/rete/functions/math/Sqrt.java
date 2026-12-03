@@ -51,14 +51,12 @@ public class Sqrt implements Function {
         double bdh = 0.0;
         if (params.length == 1) {
             if (params[0] instanceof ValueParam) {
-                bdval = params[0].getBigDecimalValue();
+                bdval = Numbers.of(engine, params[0], getName());
             } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
+                bdval = Numbers.of(engine, params[0], getName());
             }
             bdh = Math.sqrt(bdval.doubleValue());
-            bdval = BigDecimal.valueOf(bdh);
+            bdval = Numbers.finite(bdh, getName());
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);

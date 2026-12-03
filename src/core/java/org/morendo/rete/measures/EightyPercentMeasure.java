@@ -36,9 +36,9 @@ public class EightyPercentMeasure implements AggregateMeasure {
             for (int idx = 0; idx < data.length; idx++) {
                 Index facts = (Index) data[idx];
                 BigDecimal value =
-                        (BigDecimal)
+                        MeasureValues.decimal(
                                 facts.getFacts()[binding.getLeftRow()].getSlotValue(
-                                        binding.getLeftIndex());
+                                        binding.getLeftIndex()));
                 values.add(value);
             }
             return this.calculate(engine, cube, values);

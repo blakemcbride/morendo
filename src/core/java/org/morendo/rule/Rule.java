@@ -185,6 +185,14 @@ public interface Rule extends Scope {
     int getSalience();
 
     /**
+     * The rule's place in definition order (set when the rule is compiled): among activations made
+     * by the same change, the depth strategy fires the earlier-defined rule first.
+     */
+    long getOrdinal();
+
+    void setOrdinal(long ordinal);
+
+    /**
      * to lower the priority of a rule, set the value lower
      *
      * @param sal

@@ -39,7 +39,7 @@ public class AddSecondsFunction extends AbstractTimeFunction implements Function
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Instant date = null;
         if (params != null && params.length == 2) {
-            int seconds = params[0].getIntValue();
+            long seconds = amount(engine, params[0], getName());
             date = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));
             if (date != null) {
                 date = date.plus(seconds, ChronoUnit.SECONDS);

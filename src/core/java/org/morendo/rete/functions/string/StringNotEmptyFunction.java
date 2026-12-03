@@ -16,7 +16,6 @@
  */
 package org.morendo.rete.functions.string;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -44,18 +43,14 @@ public class StringNotEmptyFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        int len = 0;
         boolean eval = false;
         if (params != null && params.length == 1) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            String txt = params[0].getStringValue();
-            len = txt.length();
-        }
-        if (len > 0) {
-            eval = true;
+            // an unset slot holds nil, which is no text
+            Object val = params[0].getValue(engine, ValueType.OBJECT);
+            eval =
+                    val != null
+                            && !org.morendo.rete.Constants.NIL_SYMBOL.equals(val)
+                            && !val.toString().isEmpty();
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eval);

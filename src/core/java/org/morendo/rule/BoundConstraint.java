@@ -29,6 +29,20 @@ import java.util.List;
  */
 public final class BoundConstraint implements Constraint {
 
+    /**
+     * The column the constraint tests: -1 for its slot, else a field of a multislot pattern, which
+     * {@link MultifieldConstraint} places after the template's slots.
+     */
+    private int column = -1;
+
+    public int getColumn() {
+        return this.column;
+    }
+
+    public void setColumn(int column) {
+        this.column = column;
+    }
+
     /** */
     /** the name is the slot name */
     protected String name;

@@ -50,15 +50,20 @@ public class StringChannelImpl extends AbstractCommunicationChannel implements S
                     try {
                         while (blocked) {
                             router.fillMessageList(getChannelId(), commandMessages);
-                            int count = commandMessages.size();
-                            if (count > 0) {
-                                MessageEvent lastMessage = commandMessages.get(count - 1);
-                                if (lastMessage.getType() == MessageEvent.Type.RESULT
-                                        || lastMessage.getType() == MessageEvent.Type.ERROR) {
-                                    alreadyReceived.addAll(commandMessages);
-                                    commandMessages.clear();
-                                    blocked = false;
+                            // done once the command's RESULT or ERROR is in, wherever it is in
+                            // the list (engine output may come after it), or when the router
+                            // has stopped, as after (exit): the command will never run
+                            boolean done = !router.isRunning();
+                            for (MessageEvent event : commandMessages) {
+                                if (event.getType() == MessageEvent.Type.RESULT
+                                        || event.getType() == MessageEvent.Type.ERROR) {
+                                    done = true;
                                 }
+                            }
+                            if (done) {
+                                alreadyReceived.addAll(commandMessages);
+                                commandMessages.clear();
+                                blocked = false;
                             }
                             if (blocked) {
                                 Thread.sleep(10);

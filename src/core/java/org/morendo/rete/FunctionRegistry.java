@@ -137,7 +137,10 @@ public class FunctionRegistry {
     }
 
     public void declare(Function func) {
-        this.functions.put(func.getName(), func);
+        Function previous = this.functions.put(func.getName(), func);
+        if (previous instanceof InterpretedFunction) {
+            this.deffunctions.removeFunction(previous);
+        }
         if (func instanceof InterpretedFunction) {
             this.deffunctions.addFunction(func);
         }

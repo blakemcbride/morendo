@@ -5,7 +5,6 @@ import org.morendo.rete.BaseJoin;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.DefaultWM;
-import org.morendo.rete.ExistJoin;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Function;
 import org.morendo.rete.HashedAlphaMemoryImpl;
@@ -18,6 +17,7 @@ import org.morendo.rete.Index;
 import org.morendo.rete.LIANode;
 import org.morendo.rete.NotJoin;
 import org.morendo.rete.Parameter;
+import org.morendo.rete.QuantifierJoin;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
@@ -117,7 +117,7 @@ public class RuleMatchesFunction extends BaseMatchFunction implements Function {
                     Fact f = (Fact) facts[idx];
                     buf.append("\t" + f.toFactString() + Constants.LINEBREAK);
                 }
-            } else if (betaNode instanceof ExistJoin || betaNode instanceof NotJoin) {
+            } else if (betaNode instanceof QuantifierJoin || betaNode instanceof NotJoin) {
                 Map<?, ?> rmMem = (Map<?, ?>) rmem;
                 Iterator<?> itr = rmMem.keySet().iterator();
                 while (itr.hasNext()) {

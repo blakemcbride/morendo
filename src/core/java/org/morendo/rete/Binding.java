@@ -250,9 +250,8 @@ public class Binding implements Cloneable {
      * @return
      */
     public boolean evaluate(Fact[] left, Fact right) {
-        if (left[leftrow] == right) {
-            return false;
-        }
+        // the same fact may match two patterns of a rule, as in CLIPS; the hashed joins never
+        // refused it, so refusing it here made the two paths disagree
         if (negated) {
             return Evaluate.evaluateNotEqual(
                     left[leftrow].getSlotValue(leftIndex), right.getSlotValue(rightIndex));
@@ -260,6 +259,10 @@ public class Binding implements Cloneable {
             return Evaluate.evaluateEqual(
                     left[leftrow].getSlotValue(leftIndex), right.getSlotValue(rightIndex));
         }
+    }
+
+    public boolean isPredJoin() {
+        return this.isPredJoin;
     }
 
     public void setPredJoin(boolean isPredJoin) {

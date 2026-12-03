@@ -39,7 +39,14 @@ public class ServletEngineContext implements EngineContext {
     private long endTime = 0;
     private boolean keepFacts = false;
 
-    /** The highest fact id when the request began; facts above it belong to the request. */
+    /**
+     * The facts present at check-out (the initial data), by identity: a request that retracts or
+     * modifies one of them changes the initial data.
+     */
+    private final java.util.Set<Fact> initial =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** The highest fact id at check-out; facts above it belong to the request. */
     private long mark = 0;
 
     private List<Object> objectList = new ArrayList<>();
@@ -62,6 +69,7 @@ public class ServletEngineContext implements EngineContext {
             startTime = System.currentTimeMillis();
         }
         for (Fact fact : engine.getAllFacts()) {
+            this.initial.add(fact);
             this.mark = Math.max(this.mark, fact.getFactId());
         }
     }
@@ -70,9 +78,14 @@ public class ServletEngineContext implements EngineContext {
         return this.engine;
     }
 
-    public void assertObject(Fact data, boolean isStatic, boolean isShadowed)
+    public void assertObject(Object data, boolean isStatic, boolean isShadowed)
             throws AssertException {
         try {
+            if (data instanceof Fact fact) {
+                // a fact is asserted as a fact (as an object it matched no template)
+                engine.assertFact(fact);
+                return;
+            }
             objectList.add(data);
             engine.assertObject(data, null, isStatic, isShadowed);
         } catch (AssertException e) {
@@ -81,13 +94,13 @@ public class ServletEngineContext implements EngineContext {
         }
     }
 
-    public void asssertObjects(List<Fact> data, boolean isStatic, boolean isShadowed)
+    public void asssertObjects(List<?> data, boolean isStatic, boolean isShadowed)
             throws AssertException {
         objectList.addAll(data);
-        Iterator<Fact> itr = data.iterator();
+        Iterator<?> itr = data.iterator();
         while (itr.hasNext()) {
             try {
-                engine.assertObject(itr.next(), null, isStatic, isShadowed);
+                assertObject(itr.next(), isStatic, isShadowed);
             } catch (AssertException e) {
                 servletContext.log("ServletEngineContext error asserting Object:", e);
                 throw e;
@@ -96,10 +109,15 @@ public class ServletEngineContext implements EngineContext {
     }
 
     public void close() {
+        if (this.engine == null) {
+            // closed already: the engine is back in the pool (a second close threw NPE)
+            return;
+        }
         this.endTime = System.currentTimeMillis();
         long elapsedTime = endTime - startTime;
-        int count = engine.getRulesFiredCount();
-        this.ruleService.updateStatistics(elapsedTime, count);
+        // the rules this request fired (getRulesFiredCount counts distinct rules over the
+        // engine's whole life)
+        this.ruleService.updateStatistics(elapsedTime, this.fired);
         Iterator<Object> itr = objectList.iterator();
         while (itr.hasNext()) {
             try {
@@ -109,20 +127,15 @@ public class ServletEngineContext implements EngineContext {
             }
         }
         if (!this.keepFacts) {
-            // undo what the request asserted; the application's initial data stays
-            for (Fact fact : new ArrayList<>(this.engine.getAllFacts())) {
-                if (fact.getFactId() > this.mark) {
-                    try {
-                        if (fact.getObjectInstance() != null) {
-                            this.engine.retractObject(fact.getObjectInstance());
-                        } else {
-                            this.engine.retractFact(fact);
-                        }
-                    } catch (Exception e) {
-                        // a fact a rule already retracted
-                    }
-                }
-            }
+            // the next request gets the engine as the application made it: its initial data
+            // afresh (rules may have changed or retracted it, and fired activations would not
+            // fire again), the defglobals' own values, and none of this request's facts
+            org.morendo.service.EngineContextImpl.restore(
+                    this.engine,
+                    this.ruleService.getEnginePool(this.applicationName, this.version),
+                    this.initial,
+                    this.mark,
+                    this.fired > 0);
         }
         this.ruleService.queueEngine(this.applicationName, this.version, this.engine);
         this.engine = null;
@@ -133,8 +146,11 @@ public class ServletEngineContext implements EngineContext {
     }
 
     public void executeRules() {
-        engine.fire();
+        this.fired += engine.fire();
     }
+
+    /** The rules fired through this context. */
+    private int fired = 0;
 
     public String getApplicationName() {
         return this.applicationName;

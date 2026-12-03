@@ -112,7 +112,9 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     /** The HashMap for all measures */
 
     /** an ArrayList for the listeners */
-    protected ArrayList<EngineEventListener> listeners = new ArrayList<>();
+    /** Thread-safe: the GUI adds and removes listeners on the EDT while the engine runs. */
+    protected java.util.List<EngineEventListener> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private long lastFactId = 1;
 
@@ -160,6 +162,11 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.compiler =
                 new DefaultRuleCompiler(
                         this, (Map<Template, ObjectTypeNode>) this.root.getObjectTypeNodes());
+        // the query compilers too (they were left null, so defquery threw)
+        this.queryCompiler =
+                new DefaultQueryCompiler(
+                        this, (Map<Template, QueryObjTypeNode>) this.root.getObjectTypeNodes());
+        this.graphQueryCompiler = new GraphQueryCompiler(this);
         this.workingMem = new DefaultWM(this, root, compiler);
         init();
         startLog();
@@ -279,6 +286,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
         // now we clear all the rules and templates
         this.clearDefclass();
+        this.queries.clear();
+        this.graphQueries.clear();
         this.profileStats.reset();
         this.lastFactId = 1;
         this.lastNodeId = 1;
@@ -313,7 +322,22 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * Releases the engine: clears working memory and registries, stops the router, runs the close
      * hooks.
      */
+    /** The engine's condition compilers (a compiler.CompilerProvider), made on first use. */
+    private @Nullable Object compilerProvider;
+
+    public @Nullable Object getCompilerProvider() {
+        return this.compilerProvider;
+    }
+
+    public void setCompilerProvider(Object provider) {
+        this.compilerProvider = provider;
+    }
+
     public void close() {
+        if (this.closed) {
+            // closing twice does nothing (it ran the close hooks again)
+            return;
+        }
         this.closed = true;
         this.output.close(null);
         this.workingMem.clear();
@@ -363,15 +387,42 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         }
     }
 
+    /**
+     * Activations of no-agenda rules, fired once the assertion that made them has finished
+     * propagating (firing during propagation changed node memories being iterated).
+     */
+    private final List<Activation> pendingFirings = new ArrayList<>();
+
+    void fireAfterPropagation(Activation act) {
+        this.pendingFirings.add(act);
+    }
+
     void flushPendingRetracts() {
-        while (!this.pendingRetracts.isEmpty()) {
-            Fact fact = this.pendingRetracts.remove(0);
-            try {
-                this.retractFact(fact);
-            } catch (RetractException e) {
-                log.debug(e.toString(), e);
+        while (!this.pendingRetracts.isEmpty() || !this.pendingFirings.isEmpty()) {
+            if (!this.pendingRetracts.isEmpty()) {
+                Fact fact = this.pendingRetracts.remove(0);
+                try {
+                    this.retractFact(fact);
+                } catch (RetractException e) {
+                    log.debug(e.toString(), e);
+                }
+                continue;
+            }
+            Activation act = this.pendingFirings.remove(0);
+            if (stillMatches(act)) {
+                this.fireActivation(act);
             }
         }
+    }
+
+    /** Whether every fact of the activation is still the one in working memory. */
+    private boolean stillMatches(Activation act) {
+        for (Fact f : act.getFacts()) {
+            if (f != null && f.getFactId() > 0 && this.currentFact(f) != f) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -381,37 +432,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @return
      */
     public int fire(int count) throws ExecuteException {
-        int counter = 0;
-        if (this.workingMem.getCurrentFocus().getActivationCount() > 0) {
-            Activation actv = null;
-            if (this.workingMem.profileFire()) {
-                this.profileStats.startFire();
-            }
-            // test the count first: nextActivation removes the activation it returns
-            while (counter < count
-                    && (actv = this.workingMem.getCurrentFocus().nextActivation(this)) != null) {
-                try {
-                    if (this.workingMem.watchRules()) {
-                        this.writeMessage("==> fire: " + actv.toPPString() + "\r\n", "t");
-                    }
-                    this.pushScope(actv.getRule());
-                    actv.executeActivation(this);
-                    actv.clear();
-                    this.popScope();
-                    counter++;
-                    this.addRuleFired(actv.getRule());
-                } catch (ExecuteException e) {
-                    // we need to report the exception
-                    log.debug(e.toString(), e);
-                    // we break out of the for loop
-                    break;
-                }
-            }
-            if (this.workingMem.profileFire()) {
-                this.profileStats.endFire();
-            }
-        }
-        return counter;
+        return fireUpTo(count);
     }
 
     /**
@@ -420,6 +441,15 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @return
      */
     public int fire() {
+        return fireUpTo(Integer.MAX_VALUE);
+    }
+
+    /**
+     * Fires at most limit activations. (fire n) and (fire) share this, so both honour halt, the
+     * focus stack and pending temporal retracts. A rule's scope is popped even when its actions
+     * throw.
+     */
+    private int fireUpTo(int limit) {
         this.halted = false;
         this.flushPendingRetracts();
         if (this.workingMem.getCurrentFocus().getActivationCount() == 0
@@ -432,32 +462,41 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         if (this.workingMem.profileFire()) {
             this.profileStats.startFire();
         }
-        // drain the module in focus; when an auto-focus rule pushed a module, fall back to
-        // the previous focus once that module's agenda is empty
-        do {
-            while ((actv = this.workingMem.getCurrentFocus().nextActivation(this)) != null) {
-                try {
-                    if (this.workingMem.watchRules()) {
-                        this.writeMessage("==> fire: " + actv.toPPString() + "\r\n", "t");
+        try {
+            // drain the module in focus; when an auto-focus rule pushed a module, fall back to
+            // the previous focus once that module's agenda is empty
+            do {
+                // test the count first: nextActivation removes the activation it returns
+                while (this.firingcount < limit
+                        && (actv = this.workingMem.getCurrentFocus().nextActivation(this))
+                                != null) {
+                    try {
+                        if (this.workingMem.watchRules()) {
+                            this.writeMessage("==> fire: " + actv.toPPString() + "\r\n", "t");
+                        }
+                        // we push the rule into the scope
+                        this.pushScope(actv.getRule());
+                        try {
+                            this.addRuleFired(actv.getRule());
+                            actv.executeActivation(this);
+                            actv.clear();
+                        } finally {
+                            this.popScope();
+                        }
+                        this.firingcount++;
+                    } catch (ExecuteException e) {
+                        log.debug(e.toString(), e);
                     }
-                    // we push the rule into the scope
-                    this.pushScope(actv.getRule());
-                    this.addRuleFired(actv.getRule());
-                    actv.executeActivation(this);
-                    actv.clear();
-                    this.popScope();
-                    this.firingcount++;
-                } catch (ExecuteException e) {
-                    log.debug(e.toString(), e);
+                    this.flushPendingRetracts();
+                    if (this.halted) {
+                        break;
+                    }
                 }
-                this.flushPendingRetracts();
-                if (this.halted) {
-                    break;
-                }
+            } while (!this.halted && this.firingcount < limit && this.workingMem.popFocus());
+        } finally {
+            if (this.workingMem.profileFire()) {
+                this.profileStats.endFire();
             }
-        } while (!this.halted && this.workingMem.popFocus());
-        if (this.workingMem.profileFire()) {
-            this.profileStats.endFire();
         }
         return this.firingcount;
     }
@@ -474,10 +513,13 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             }
             try {
                 this.pushScope(act.getRule());
-                this.addRuleFired(act.getRule());
-                act.executeActivation(this);
-                act.clear();
-                this.popScope();
+                try {
+                    this.addRuleFired(act.getRule());
+                    act.executeActivation(this);
+                    act.clear();
+                } finally {
+                    this.popScope();
+                }
                 this.firingcount++;
             } catch (ExecuteException e) {
                 log.debug(e.toString(), e);
@@ -829,15 +871,12 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     public void declareDefquery(Query query) {
-        if (!this.queries.containsKey(query.getName())) {
-            this.queries.put(query.getName(), query);
-        }
+        // a query of the same name is replaced, as a rule is
+        this.queries.put(query.getName(), query);
     }
 
     public void declareGraphQuery(GraphQuery query) {
-        if (!this.graphQueries.containsKey(query.getName())) {
-            this.graphQueries.put(query.getName(), query);
-        }
+        this.graphQueries.put(query.getName(), query);
     }
 
     public @Nullable Query getDefquery(String name) {
@@ -904,7 +943,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     public void declareDefglobal(String name, Object value) {
-        this.workingMem.getDefglobals().declareDefglobal(name, value);
+        this.workingMem.getDefglobals().defineDefglobal(name, value);
     }
 
     public @Nullable Object getDefglobalValue(String name) {
@@ -1346,7 +1385,13 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             }
         }
         if (ft != null) {
-            retractFact(ft);
+            if (ft.getObjectInstance() != null) {
+                // a shadow fact: the object goes too, so it can be asserted again and a property
+                // change does not bring the fact back
+                retractObject(ft.getObjectInstance());
+            } else {
+                retractFact(ft);
+            }
         }
     }
 
@@ -1368,6 +1413,65 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @param old
      * @param newfact
      */
+    /**
+     * The fact in working memory now for a fact a rule matched: the fact itself, or, when a modify
+     * replaced it since, the replacement (the fact with the same id). Answers null when no fact has
+     * its id any more (it was retracted).
+     */
+    /**
+     * Whether a template is in use: a fact of it exists, a rule matches it (its node has
+     * successors) or a query names it. (The slots' node counts start at one and never return to
+     * zero, so they cannot tell.)
+     */
+    public boolean templateInUse(Template template) {
+        for (Object fact : this.workingMem.getDeffactMap().values()) {
+            if (fact instanceof Fact f && f.getDeftemplate() == template) {
+                return true;
+            }
+        }
+        for (Object fact : this.workingMem.getDynamicFacts().values()) {
+            if (fact instanceof Fact f && f.getDeftemplate() == template) {
+                return true;
+            }
+        }
+        for (Object fact : this.workingMem.getStaticFacts().values()) {
+            if (fact instanceof Fact f && f.getDeftemplate() == template) {
+                return true;
+            }
+        }
+        ObjectTypeNode otn = this.workingMem.getRuleCompiler().getObjectTypeNode(template);
+        if (otn != null && otn.getSuccessorNodes().length > 0) {
+            return true;
+        }
+        for (Query query : this.queries.values()) {
+            for (org.morendo.rule.Condition c : query.getConditions()) {
+                if (c instanceof org.morendo.rule.ObjectCondition oc
+                        && template.getName().equals(oc.getTemplateName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The module that holds a template, or null. */
+    public @Nullable Module moduleOf(Template template) {
+        for (Module mod : this.workingMem.getModules()) {
+            if (mod.containsTemplate(template.getName())
+                    && mod.getTemplate(template.getName()) == template) {
+                return mod;
+            }
+        }
+        return null;
+    }
+
+    public @Nullable Fact currentFact(Fact fact) {
+        if (this.workingMem.getDeffactMap().get(fact.equalityIndex()) == fact) {
+            return fact;
+        }
+        return getFactById(fact.getFactId());
+    }
+
     public void modifyFact(Fact old, Fact newfact) throws RetractException, AssertException {
         retractFact(old);
         assertFact(newfact);
@@ -1393,6 +1497,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 && this.workingMem.getDynamicFacts().isEmpty()) {
             this.lastFactId = 1;
         }
+        // globals go back to their defglobal values first, so deffacts see them
+        this.workingMem.getDefglobals().resetValues();
         assertInitialFact();
         try {
             assertDeffacts();
@@ -1418,6 +1524,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * returns the number of activations added; rules without an agenda answer 0.
      */
     public int refreshRule(Rule rule) {
+        tick();
         if (rule.getTerminalNode() instanceof TerminalNode2 tnode) {
             return tnode.refresh(this, this.workingMem);
         }
@@ -1498,6 +1605,37 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      */
     public long nextFactId() {
         return this.lastFactId++;
+    }
+
+    /** The change clock: one tick per fact asserted or retracted, rule added or rule refreshed. */
+    private long changeClock = 0;
+
+    private long ruleOrdinals = 0;
+
+    private long activationSequence = 0;
+
+    /**
+     * Starts a new change (an assertion, a retraction, a rule definition, a refresh); the
+     * activations it makes carry its number, and the depth strategy fires the newest change's
+     * activations first, as CLIPS does.
+     */
+    public long tick() {
+        return ++this.changeClock;
+    }
+
+    /** The current change number. */
+    public long changeClock() {
+        return this.changeClock;
+    }
+
+    /** The next rule definition number. */
+    public long nextRuleOrdinal() {
+        return ++this.ruleOrdinals;
+    }
+
+    /** The next activation number, in the order activations reach the agenda. */
+    public long nextActivationSequence() {
+        return ++this.activationSequence;
     }
 
     public Agenda getAgenda() {

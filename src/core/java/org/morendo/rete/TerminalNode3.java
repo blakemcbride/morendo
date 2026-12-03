@@ -49,9 +49,10 @@ public class TerminalNode3 extends TerminalNode2 {
             return;
         }
         long time = System.currentTimeMillis();
-        if (this.theRule.getExpirationDate() > 0
-                && time > this.theRule.getEffectiveDate()
-                && time < this.theRule.getExpirationDate()) {
+        // no expiration date (0) means no end
+        if (time > this.theRule.getEffectiveDate()
+                && (this.theRule.getExpirationDate() <= 0
+                        || time < this.theRule.getExpirationDate())) {
             activate(inx, engine, mem);
         }
     }

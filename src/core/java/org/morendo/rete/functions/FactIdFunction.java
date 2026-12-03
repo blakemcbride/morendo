@@ -26,8 +26,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
 
-import java.math.BigDecimal;
-
 /**
  * @author Peter Lin
  *     <p>FactIdFunction will lookup a fact by the id and try to print out the string form of the
@@ -51,8 +49,25 @@ public class FactIdFunction implements Function {
         DefaultReturnVector returnVector = new DefaultReturnVector();
         if (params != null && params.length > 0) {
             for (int idx = 0; idx < params.length; idx++) {
-                BigDecimal id = (BigDecimal) params[idx].getValue(engine, ValueType.LONG_OBJECT);
-                Fact f = engine.getFactById(id.longValue());
+                // a fact (from assert or a fact variable) or a fact id
+                Object value = params[idx].getValue(engine, ValueType.OBJECT);
+                Fact f;
+                if (value instanceof Fact fact) {
+                    f = fact;
+                } else if (value instanceof Number n) {
+                    f = engine.getFactById(n.longValue());
+                } else {
+                    String text = String.valueOf(value).trim();
+                    if (text.startsWith("f-")) {
+                        text = text.substring(2);
+                    }
+                    try {
+                        f = engine.getFactById(Long.parseLong(text));
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException(
+                                "fact-id: expected a fact or a fact id, got " + value);
+                    }
+                }
                 if (f != null) {
                     engine.writeMessage(f.toFactString() + Constants.LINEBREAK);
                     DefaultReturnValue rv = new DefaultReturnValue(ValueType.FACT, f);

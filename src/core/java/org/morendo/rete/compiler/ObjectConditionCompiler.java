@@ -4,6 +4,7 @@ import org.morendo.rete.BaseAlpha;
 import org.morendo.rete.BaseAlpha2;
 import org.morendo.rete.BaseJoin;
 import org.morendo.rete.BaseNode;
+import org.morendo.rete.BaseSlot;
 import org.morendo.rete.Binding;
 import org.morendo.rete.CompileEvent;
 import org.morendo.rete.DefaultQueryCompiler;
@@ -13,10 +14,14 @@ import org.morendo.rete.HashedEqBNode;
 import org.morendo.rete.HashedEqNJoin;
 import org.morendo.rete.HashedNotEqBNode;
 import org.morendo.rete.HashedNotEqNJoin;
+import org.morendo.rete.IntraFactNode;
 import org.morendo.rete.LIANode;
+import org.morendo.rete.MultiSlot;
+import org.morendo.rete.MultifieldNode;
 import org.morendo.rete.NotJoin;
 import org.morendo.rete.NotJoinFrst;
 import org.morendo.rete.ObjectTypeNode;
+import org.morendo.rete.Operator;
 import org.morendo.rete.PredicateBNode;
 import org.morendo.rete.QueryCompiler;
 import org.morendo.rete.RuleCompiler;
@@ -35,7 +40,6 @@ import org.morendo.rete.query.QueryLIANode;
 import org.morendo.rete.query.QueryNotJoin;
 import org.morendo.rete.query.QueryNotJoinFrst;
 import org.morendo.rete.query.QueryObjTypeNode;
-import org.morendo.rete.query.QueryParameterNode;
 import org.morendo.rete.query.QueryZeroJoin;
 import org.morendo.rule.AndLiteralConstraint;
 import org.morendo.rule.BoundConstraint;
@@ -44,11 +48,21 @@ import org.morendo.rule.Constraint;
 import org.morendo.rule.Defquery;
 import org.morendo.rule.GraphQuery;
 import org.morendo.rule.LiteralConstraint;
+import org.morendo.rule.MultifieldConstraint;
 import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.OrLiteralConstraint;
 import org.morendo.rule.PredicateConstraint;
 import org.morendo.rule.Query;
 import org.morendo.rule.Rule;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * @author HouZhanbin Oct 12, 2007 9:42:15 AM
@@ -72,16 +86,33 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         ObjectCondition cond = (ObjectCondition) condition;
         ObjectTypeNode otn = ruleCompiler.findObjectTypeNode(cond.getTemplateName());
         if (otn != null) {
+            expandMultifields(cond, cond.getTemplate());
             expandCrossPatternBindings(cond, util, position);
             BaseAlpha first = null;
             BaseAlpha previous = null;
             BaseAlpha current = null;
             Template templ = cond.getTemplate();
 
+            addImpliedEqualities(cond, templ, util);
             Constraint[] constrs = cond.getConstraints();
+            // the variables this pattern declares, with their slots: a later use of one in this
+            // pattern tests the fact itself (an alpha node), not a join
+            Map<String, Integer> local = localVariables(constrs, templ, util);
+            for (Constraint c : constrs) {
+                if (c instanceof PredicateConstraint pc) {
+                    pc.setLocalVariables(local);
+                }
+            }
             for (int idx = 0; idx < constrs.length; idx++) {
                 Constraint cnstr = constrs[idx];
-                if (cnstr instanceof LiteralConstraint literalConstraint) {
+                if (cnstr instanceof MultifieldConstraint mc) {
+                    if (mc.getBase() >= 0) {
+                        current = multifieldNode(mc, templ);
+                    }
+                } else if (cnstr instanceof BoundConstraint bc
+                        && isRepeatedLocal(bc, local, templ)) {
+                    current = repeatedVariableNode(bc, local, templ);
+                } else if (cnstr instanceof LiteralConstraint literalConstraint) {
                     current = ruleCompiler.compileConstraint(literalConstraint, templ, util);
                 } else if (cnstr instanceof AndLiteralConstraint andLiteralConstraint) {
                     current = ruleCompiler.compileConstraint(andLiteralConstraint, templ, util);
@@ -121,6 +152,233 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         }
     }
 
+    /**
+     * The variables first declared in this pattern (by a slot variable or a predicate's own
+     * variable), mapped to the slot that declares them; a variable an earlier pattern bound is not
+     * local.
+     */
+    private static Map<String, Integer> localVariables(
+            Constraint[] constrs, Template templ, Rule rule) {
+        return localVariables(constrs, templ, rule::getBinding);
+    }
+
+    private static Map<String, Integer> localVariables(
+            Constraint[] constrs,
+            Template templ,
+            java.util.function.Function<String, Binding> bindings) {
+        Map<String, Integer> local = new HashMap<>();
+        for (Constraint c : constrs) {
+            String var = null;
+            if (c instanceof BoundConstraint bc && !bc.getIsObjectBinding()) {
+                var = bc.getVariableName();
+            } else if (c instanceof PredicateConstraint pc) {
+                var = pc.getVariableName();
+            }
+            if (var != null
+                    && !local.containsKey(var)
+                    && bindings.apply(var) == null
+                    && templ.getSlot(c.getName()) != null) {
+                local.put(var, Constraint.columnOf(c, templ));
+            }
+        }
+        return local;
+    }
+
+    /**
+     * A predicate on a variable an earlier pattern bound, {@code (b (y ?x&:(> ?x 3)))}, also
+     * requires the slot to equal that variable: the equality becomes a bound constraint, which the
+     * join tests.
+     */
+    private static void addImpliedEqualities(ObjectCondition cond, Template templ, Rule rule) {
+        for (Constraint c : cond.getConstraints()) {
+            if (c instanceof PredicateConstraint pc
+                    && pc.getVariableName() != null
+                    && templ.getSlot(pc.getName()) != null) {
+                Binding earlier = rule.getBinding(pc.getVariableName());
+                if (earlier != null
+                        && earlier.getLeftIndex() >= 0
+                        && !hasBoundConstraint(cond, pc, pc.getVariableName())) {
+                    BoundConstraint eq = new BoundConstraint();
+                    eq.setName(pc.getName());
+                    eq.setColumn(pc.getColumn());
+                    eq.setValue(pc.getVariableName());
+                    cond.addConstraint(eq);
+                }
+            }
+        }
+    }
+
+    private static boolean hasBoundConstraint(ObjectCondition cond, Constraint on, String var) {
+        for (Constraint c : cond.getConstraints()) {
+            if (c instanceof BoundConstraint bc
+                    && on.getName().equals(bc.getName())
+                    && on.getColumn() == bc.getColumn()
+                    && var.equals(bc.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A slot variable that another slot of the same pattern declared: (pair (a ?x) (b ?x)). */
+    private static boolean isRepeatedLocal(
+            BoundConstraint bc, Map<String, Integer> local, Template templ) {
+        if (bc.getIsObjectBinding()
+                || bc.hasIntraFactJoin()
+                || templ.getSlot(bc.getName()) == null) {
+            return false;
+        }
+        Integer declaring = local.get(bc.getVariableName());
+        return declaring != null && declaring != Constraint.columnOf(bc, templ);
+    }
+
+    /** The alpha node comparing the slot with the slot that declared its variable. */
+    private BaseAlpha repeatedVariableNode(
+            BoundConstraint bc, Map<String, Integer> local, Template templ) {
+        IntraFactNode ifnode = new IntraFactNode(ruleCompiler.getEngine().nextNodeId());
+        ifnode.setSlot(DefaultRuleCompiler.slotOf(bc, templ));
+        ifnode.setRightSlot(DefaultRuleCompiler.slotAt(templ, local.get(bc.getVariableName())));
+        ifnode.incrementUseCount();
+        ifnode.setOperator(bc.getNegated() ? Operator.NOTEQUAL : Operator.EQUAL);
+        return ifnode;
+    }
+
+    /** The node splitting the multislot into the segmentations the sequence allows. */
+    private BaseAlpha multifieldNode(MultifieldConstraint mc, Template templ) {
+        List<MultifieldConstraint.Element> elements = mc.getElements();
+        boolean[] multi = new boolean[elements.size()];
+        for (int idx = 0; idx < multi.length; idx++) {
+            multi[idx] = elements.get(idx).multi();
+        }
+        MultifieldNode node =
+                new MultifieldNode(
+                        ruleCompiler.getEngine().nextNodeId(),
+                        mc.getName(),
+                        templ.getColumnIndex(mc.getName()),
+                        mc.getBase(),
+                        multi);
+        node.incrementUseCount();
+        return node;
+    }
+
+    /**
+     * Prepares a pattern's multislot constraints. A sequence of fields, {@code (items $?a b $?c)},
+     * and the constraints on a multislot written as one field, {@code (items a)} or {@code (items
+     * ?x)}, which match a list of exactly one field as in CLIPS, get the columns after the
+     * template's slots (one per element, from the sequence's base), and the elements' constraints
+     * join the pattern's right after their sequence, to test those columns like slots. A wildcard
+     * on a single-field slot, {@code (k ?)}, tests nothing. Done once per pattern.
+     */
+    static void expandMultifields(ObjectCondition cond, Template templ) {
+        if (cond.isMultifieldExpanded()) {
+            return;
+        }
+        Constraint[] written = cond.getConstraints();
+        Map<String, List<Constraint>> singles = new LinkedHashMap<>();
+        for (Constraint c : written) {
+            if (isSingleField(c) && templ.getSlot(c.getName()) instanceof MultiSlot) {
+                singles.computeIfAbsent(c.getName(), k -> new ArrayList<>()).add(c);
+            }
+        }
+        List<Constraint> all = new ArrayList<>();
+        Set<Constraint> compiledOnly = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<MultifieldConstraint> sequences = new ArrayList<>();
+        for (Constraint c : written) {
+            if (c instanceof MultifieldConstraint mc) {
+                BaseSlot slot = templ.getSlot(mc.getName());
+                if (slot instanceof MultiSlot) {
+                    sequences.add(mc);
+                    all.add(mc);
+                    for (MultifieldConstraint.Element e : mc.getElements()) {
+                        for (Constraint ec : e.constraints()) {
+                            if (cond.getNegated() && ec instanceof BoundConstraint bc) {
+                                bc.setBindableConstraint(false);
+                            }
+                            all.add(ec);
+                            compiledOnly.add(ec);
+                        }
+                    }
+                } else if (slot != null) {
+                    if (mc.getElements().size() != 1
+                            || !mc.getElements().get(0).constraints().isEmpty()) {
+                        throw new IllegalArgumentException(
+                                "slot "
+                                        + mc.getName()
+                                        + " of "
+                                        + templ.getName()
+                                        + " holds one value: a sequence of fields needs a"
+                                        + " multislot");
+                    }
+                    // ? or $? on a single-field slot: any value, nothing to test
+                    all.add(mc);
+                } else {
+                    all.add(mc);
+                }
+            } else if (singles.containsKey(c.getName()) && isSingleField(c)) {
+                List<Constraint> field = singles.remove(c.getName());
+                if (field != null) {
+                    MultifieldConstraint one = new MultifieldConstraint();
+                    one.setName(c.getName());
+                    one.addElement(false, field);
+                    sequences.add(one);
+                    all.add(one);
+                    compiledOnly.add(one);
+                }
+                all.add(c);
+            } else {
+                all.add(c);
+            }
+        }
+        int next = templ.getNumberOfSlots();
+        for (MultifieldConstraint mc : sequences) {
+            mc.setBase(next);
+            List<MultifieldConstraint.Element> elements = mc.getElements();
+            for (int idx = 0; idx < elements.size(); idx++) {
+                for (Constraint ec : elements.get(idx).constraints()) {
+                    ec.setColumn(next + idx);
+                }
+            }
+            next += elements.size();
+        }
+        cond.expandConstraints(all, compiledOnly);
+    }
+
+    /** A constraint on one field: in a multislot it matches a list of one field. */
+    private static boolean isSingleField(Constraint c) {
+        if (c.getColumn() >= 0 || c instanceof MultifieldConstraint) {
+            return false;
+        }
+        if (c instanceof BoundConstraint bc) {
+            return !bc.isMultislot() && !bc.getIsObjectBinding();
+        }
+        return true;
+    }
+
+    /**
+     * A query matches a multislot only whole, with $?var: it takes no sequence of fields and no
+     * single-field constraint on a multislot (which never matched). A wildcard on a single-field
+     * slot tests nothing.
+     */
+    private static void rejectMultifields(ObjectCondition cond) {
+        for (Constraint c : cond.getConstraints()) {
+            boolean multislot = cond.getTemplate().getSlot(c.getName()) instanceof MultiSlot;
+            boolean rejected =
+                    c instanceof MultifieldConstraint mc
+                            ? multislot
+                                    || mc.getElements().size() != 1
+                                    || !mc.getElements().get(0).constraints().isEmpty()
+                            : multislot && isSingleField(c);
+            if (rejected) {
+                throw new IllegalArgumentException(
+                        "a query pattern takes multislot "
+                                + c.getName()
+                                + " only whole, as ("
+                                + c.getName()
+                                + " $?var); test the list instead");
+            }
+        }
+    }
+
     public void compile(Condition condition, int position, Query query) {
         if (query instanceof GraphQuery graphQuery) {
             compile(condition, position, graphQuery);
@@ -129,6 +387,21 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             QueryObjTypeNode queryOTN = queryCompiler.findQueryObjTypeNode(cond.getTemplate());
 
             if (queryOTN != null) {
+                rejectMultifields(cond);
+                // (slot ?y&~?x) with ?x from an earlier pattern is a join, as in a rule
+                expandCrossPatternBindings(cond, query::getBinding, position);
+                // a predicate joins only through a variable an earlier pattern bound: the
+                // pattern's own variables test the fact and the parameters come from the query
+                Map<String, Integer> local =
+                        localVariables(
+                                cond.getConstraints(), cond.getTemplate(), query::getBinding);
+                java.util.function.Predicate<String> parameter =
+                        query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
+                for (Constraint c : cond.getConstraints()) {
+                    if (c instanceof PredicateConstraint pc) {
+                        pc.setLocalVariables(local, parameter);
+                    }
+                }
                 QueryBaseAlpha first = null;
                 QueryBaseAlpha previous = null;
                 QueryBaseAlpha current = null;
@@ -188,6 +461,8 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         ObjectCondition cond = (ObjectCondition) condition;
         QueryObjTypeNode queryOTN = graphCompiler.findQueryObjTypeNode(cond.getTemplate());
         if (queryOTN != null) {
+            rejectMultifields(cond);
+            expandCrossPatternBindings(cond, query::getBinding, position);
             QueryBaseAlpha first = null;
             QueryBaseAlpha previous = null;
             QueryBaseAlpha current = null;
@@ -223,22 +498,14 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
                     }
                 } else if (current != null && current != previous) {
                     try {
-                        if (current instanceof QueryParameterNode queryParameterNode) {
-                            String pname = (queryParameterNode).getParameterName();
-                            if (query.isQueryParameter(pname)) {
-                                previous.addSuccessorNode(current, graphCompiler.getEngine(), null);
-                                previous = current;
-                            }
-                        } else {
-                            previous.addSuccessorNode(current, graphCompiler.getEngine(), null);
-                            previous = current;
-                        }
+                        previous.addSuccessorNode(current, graphCompiler.getEngine(), null);
+                        previous = current;
                     } catch (AssertException e) {
                         // send an event
                     }
                 }
             }
-            if (first != null && !(first instanceof QueryParameterNode)) {
+            if (first != null) {
                 try {
                     // Note: This differs from rules, since we do not share nodes for queries.
                     queryOTN.addSuccessorNode(first, graphCompiler.getEngine(), null);
@@ -255,14 +522,22 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
      * it becomes an ordinary (negated) bound constraint on the slot.
      */
     private void expandCrossPatternBindings(ObjectCondition cond, Rule rule, int position) {
+        expandCrossPatternBindings(cond, rule::getBinding, position);
+    }
+
+    private static void expandCrossPatternBindings(
+            ObjectCondition cond,
+            java.util.function.Function<String, Binding> bindings,
+            int position) {
         for (Constraint c : cond.getConstraints()) {
             if (c instanceof BoundConstraint bc && bc.hasIntraFactJoin()) {
                 java.util.List<BoundConstraint> sameFact = new java.util.ArrayList<>();
                 for (BoundConstraint other : bc.getIntraFactJoins()) {
-                    org.morendo.rete.Binding bound = rule.getBinding(other.getVariableName());
+                    Binding bound = bindings.apply(other.getVariableName());
                     if (bound != null && bound.getLeftRow() != position) {
                         BoundConstraint join = new BoundConstraint();
                         join.setName(bc.getName());
+                        join.setColumn(bc.getColumn());
                         join.setValue(other.getVariableName());
                         join.setNegated(other.getNegated());
                         cond.addConstraint(join);
@@ -326,7 +601,11 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         for (int idx = 0; idx < scc.length; idx++) {
             Object next = scc[idx];
             if (next instanceof BaseAlpha baseAlpha) {
-                if (baseAlpha.hashString().equals(alpha.hashString())) {
+                // the same test in the same kind of node: a memoryless node (remember-alpha
+                // FALSE) and one with a memory are not interchangeable, since only the second
+                // can replay its facts to a new successor
+                if (baseAlpha.getClass() == alpha.getClass()
+                        && baseAlpha.hashString().equals(alpha.hashString())) {
                     return baseAlpha;
                 }
             }
@@ -589,7 +868,13 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             ruleCompiler.attachJoinNode(lianode, njoin);
             // add the join to the rule object
             rule.addJoinNode(njoin);
-            ruleCompiler.attachJoinNode(oc.getLastNode(), njoin);
+            // the right input: the pattern's last alpha node, or the template's node when the
+            // pattern tests nothing, (not (b (x ?y))) or (not (b))
+            BaseNode right =
+                    oc.getNodes().size() > 0
+                            ? oc.getLastNode()
+                            : ruleCompiler.findObjectTypeNode(oc.getTemplateName());
+            ruleCompiler.attachJoinNode(right, njoin);
         } else if (oc.getNodes().size() == 0) {
             // this means the rule has a binding, but no conditions
             ObjectTypeNode otn = ruleCompiler.findObjectTypeNode(oc.getTemplateName());
@@ -618,11 +903,10 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             query.addJoinNode(njoin);
             oc.getLastNode().addSuccessorNode(njoin, queryCompiler.getEngine(), null);
         } else if (oc.getNodes().size() == 0) {
-            Template template =
-                    this.queryCompiler
-                            .getEngine()
-                            .findTemplate(queryCompiler.getEngine().getInitFact().getName());
-            QueryObjTypeNode queryotn = dquery.getQueryRootNode().findQueryObjTypeNode(template);
+            // the pattern tests nothing, (g (name ?n)): every fact of its template matches (it
+            // used to look for the initial fact's node and throw)
+            QueryObjTypeNode queryotn =
+                    dquery.getQueryRootNode().findQueryObjTypeNode(oc.getTemplate());
             // this means the rule has a binding, but no conditions
             QueryLIANode lianode = new QueryLIANode(queryCompiler.getEngine().nextNodeId());
             queryotn.addSuccessorNode(lianode, queryCompiler.getEngine(), null);

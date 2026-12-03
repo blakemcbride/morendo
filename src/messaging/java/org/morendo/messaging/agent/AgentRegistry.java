@@ -16,11 +16,11 @@
  */
 package org.morendo.messaging.agent;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.Queue;
 
 /**
@@ -65,7 +65,9 @@ public class AgentRegistry {
         Queue<AgentPerformanceSummary> queue =
                 (Queue<AgentPerformanceSummary>) agentSummaries.get(summary.getKey());
         if (queue == null) {
-            queue = new PriorityQueue<>(50);
+            // the most recent 50, oldest first (a PriorityQueue needed Comparable summaries and
+            // threw)
+            queue = new ArrayDeque<>(50);
             agentSummaries.put(summary.getKey(), queue);
         }
         if (queue.size() == 50) {
@@ -77,7 +79,7 @@ public class AgentRegistry {
     public Queue<?> getSummary(AgentPerformanceSummary summary) {
         synchronized (AgentRegistry.class) {
             return agentSummaries.computeIfAbsent(
-                    summary.getKey(), k -> new PriorityQueue<AgentPerformanceSummary>(50));
+                    summary.getKey(), k -> new ArrayDeque<AgentPerformanceSummary>(50));
         }
     }
 

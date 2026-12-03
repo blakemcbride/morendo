@@ -66,11 +66,24 @@ public class ForallConditionCompiler implements ConditionCompiler {
     public void compile(Condition condition, int position, Rule rule, boolean alphaMemory) {
         ForallCondition forall = (ForallCondition) condition;
         forall.setOuterWidth(position);
+        java.util.Set<String> before = NotAndConditionCompiler.bindingNames(rule);
         this.patterns.compile(forall.getFirst(), position, rule, alphaMemory);
         int row = position + 1;
         for (ObjectCondition oc : forall.getRest()) {
             this.patterns.compile(oc, row++, rule, alphaMemory);
         }
+        // the forall's own variables are local to it: a later pattern that uses the same name
+        // binds it afresh (it used to read the forall's row)
+        java.util.Map<String, org.morendo.rete.Binding> local = new java.util.LinkedHashMap<>();
+        for (String name : NotAndConditionCompiler.bindingNames(rule)) {
+            if (!before.contains(name)) {
+                org.morendo.rete.Binding binding = rule.removeBinding(name);
+                if (binding != null) {
+                    local.put(name, binding);
+                }
+            }
+        }
+        forall.setLocalBindings(local);
     }
 
     public void compile(Condition condition, int position, Query query) {
@@ -152,6 +165,16 @@ public class ForallConditionCompiler implements ConditionCompiler {
 
     /** Creates the nodes and wires everything but the left source. */
     private void build(ForallCondition forall, Rule rule) throws AssertException {
+        java.util.Map<String, org.morendo.rete.Binding> displaced =
+                NotAndConditionCompiler.showLocalBindings(forall.getLocalBindings(), rule);
+        try {
+            buildNodes(forall, rule);
+        } finally {
+            NotAndConditionCompiler.hideLocalBindings(rule, displaced);
+        }
+    }
+
+    private void buildNodes(ForallCondition forall, Rule rule) throws AssertException {
         int width = forall.getOuterWidth();
         ObjectCondition first = forall.getFirst();
         // L joined with A

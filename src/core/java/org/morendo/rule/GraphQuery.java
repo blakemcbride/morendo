@@ -80,8 +80,11 @@ public class GraphQuery extends Defquery {
         if (this.resultNode != null) {
             this.resultNode.clear();
         }
+        Object[] values = resolveParameters(engine, parameters);
+        // the query is the scope while its network runs, so a predicate reads its parameters
+        engine.pushScope(this);
         try {
-            setParameterValues(parameters);
+            setParameterValues(values);
             // first assert the facts
             for (int i = 0; i < this.graphData.length; i++) {
                 Fact f = this.graphData[i];
@@ -89,6 +92,8 @@ public class GraphQuery extends Defquery {
                 this.queryRoot.assertObject(f, engine, memory);
             }
         } catch (AssertException e) {
+        } finally {
+            engine.popScope();
         }
         if (watch) {
             elapsedTime = System.currentTimeMillis() - startTime;

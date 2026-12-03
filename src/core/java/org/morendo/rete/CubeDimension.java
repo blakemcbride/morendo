@@ -64,6 +64,9 @@ public interface CubeDimension {
      */
     public void indexData(Index index, Rete engine);
 
+    /** Takes data out of the index again (Defcube.removeData used to leave it there). */
+    default void removeData(Index index) {}
+
     public Map<?, ?> getData(Object value, boolean negated);
 
     public Map<?, ?> getData(Object value, Operator operator);

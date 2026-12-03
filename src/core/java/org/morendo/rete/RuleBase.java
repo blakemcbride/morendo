@@ -20,6 +20,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.util.IOUtilities;
 import org.morendo.rule.Defrule;
 
@@ -110,7 +111,8 @@ public final class RuleBase {
             for (Consumer<Rete> step : recorded) {
                 step.accept(engine);
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // an Error (TokenMgrError from bad CLIPS, ...) closes the engine too; it leaked
             engine.close();
             throw e;
         }
@@ -143,7 +145,7 @@ public final class RuleBase {
                         fnc.executeFunction(engine, null);
                     }
                 }
-            } catch (ParseException e) {
+            } catch (ParseException | TokenMgrError e) {
                 throw new IllegalArgumentException(origin + ": " + e.getMessage(), e);
             }
         };

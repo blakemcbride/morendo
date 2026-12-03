@@ -35,6 +35,20 @@ import java.util.Set;
  */
 public final class PredicateConstraint implements Constraint {
 
+    /**
+     * The column the constraint tests: -1 for its slot, else a field of a multislot pattern, which
+     * {@link MultifieldConstraint} places after the template's slots.
+     */
+    private int column = -1;
+
+    public int getColumn() {
+        return this.column;
+    }
+
+    public void setColumn(int column) {
+        this.column = column;
+    }
+
     /** */
 
     /** the name of the slot */
@@ -52,6 +66,9 @@ public final class PredicateConstraint implements Constraint {
             new ArrayList<>(); // Should be Parameter, but needs re-factor parser
 
     protected boolean isPredicateJoin = false;
+
+    /** The variables this constraint's pattern declares, with their columns. */
+    private java.util.Map<String, Integer> localColumns = java.util.Map.of();
 
     protected boolean reverseOperator = false;
 
@@ -130,6 +147,44 @@ public final class PredicateConstraint implements Constraint {
         Set<String> others = new LinkedHashSet<>();
         collectVariables(this.parameters, others);
         this.isPredicateJoin = !others.isEmpty();
+    }
+
+    /**
+     * Tells the predicate which variables its own pattern declares. One that uses no other variable
+     * tests the fact alone: {@code (range (lo ?lo) (hi ?hi&:(< ?hi ?lo)))} is an alpha test, not a
+     * join.
+     */
+    public void setLocalVariables(java.util.Map<String, Integer> local) {
+        setLocalVariables(local, name -> false);
+    }
+
+    /**
+     * The same, where some variables are read from elsewhere (a query's parameters) and are neither
+     * local nor joins.
+     */
+    public void setLocalVariables(
+            java.util.Map<String, Integer> local, java.util.function.Predicate<String> external) {
+        this.localColumns = local;
+        Set<String> others = new LinkedHashSet<>();
+        collectVariables(this.parameters, others);
+        others.removeAll(local.keySet());
+        others.removeIf(external);
+        this.isPredicateJoin = !others.isEmpty();
+    }
+
+    /** Points the pattern's other variables at their slots of the fact being tested (row 0). */
+    public void bindLocalVariables(Parameter[] params) {
+        for (Parameter p : params) {
+            if (p instanceof BoundParam bp) {
+                Integer column = this.localColumns.get(bp.getVariableName());
+                if (column != null && !bp.getVariableName().equals(this.varName)) {
+                    bp.setColumn(column);
+                    bp.setRow(0);
+                }
+            } else if (p instanceof FunctionParam2 fp && fp.getParameters() != null) {
+                bindLocalVariables(fp.getParameters());
+            }
+        }
     }
 
     private static boolean isGlobal(BoundParam bp) {

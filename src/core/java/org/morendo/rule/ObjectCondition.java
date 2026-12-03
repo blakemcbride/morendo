@@ -40,6 +40,12 @@ public sealed class ObjectCondition extends AbstractCondition
 
     private boolean hasPredicateJoin = false;
 
+    /**
+     * The constraints only the compiled pattern has, which are not printed: the elements of a
+     * sequence of fields; null until the rule compiler prepared the multislot constraints.
+     */
+    private java.util.Set<Constraint> compiledOnly = null;
+
     /** */
     public ObjectCondition() {
         super();
@@ -57,6 +63,26 @@ public sealed class ObjectCondition extends AbstractCondition
         if (this.getNegated() && con instanceof BoundConstraint) {
             ((BoundConstraint) con).setBindableConstraint(false);
         }
+    }
+
+    /** Whether the rule compiler has prepared the pattern's multislot constraints. */
+    public boolean isMultifieldExpanded() {
+        return this.compiledOnly != null;
+    }
+
+    /**
+     * The constraints with those of the multislot elements, from the rule compiler (see {@link
+     * MultifieldConstraint}); the ones in compiledOnly are not printed.
+     */
+    public void expandConstraints(
+            java.util.List<Constraint> all, java.util.Set<Constraint> compiledOnly) {
+        this.constraints.clear();
+        this.constraints.addAll(all);
+        this.compiledOnly = compiledOnly;
+    }
+
+    private boolean printed(Constraint c) {
+        return this.compiledOnly == null || !this.compiledOnly.contains(c);
     }
 
     /**
@@ -92,6 +118,9 @@ public sealed class ObjectCondition extends AbstractCondition
         buf.append(pad + "(" + this.templateName + Constants.LINEBREAK);
         for (int idx = start; idx < this.constraints.size(); idx++) {
             Constraint cnstr = this.constraints.get(idx);
+            if (!printed(cnstr)) {
+                continue;
+            }
             if (this.negated) {
                 buf.append("  " + cnstr.toPPString());
             } else {
@@ -132,6 +161,9 @@ public sealed class ObjectCondition extends AbstractCondition
         buf.append(padding(tabCount) + "(" + this.templateName + Constants.LINEBREAK);
         for (int idx = start; idx < this.constraints.size(); idx++) {
             Constraint cnstr = this.constraints.get(idx);
+            if (!printed(cnstr)) {
+                continue;
+            }
             if (this.negated) {
                 buf.append(padding(tabCount) + cnstr.toPPString());
             } else {

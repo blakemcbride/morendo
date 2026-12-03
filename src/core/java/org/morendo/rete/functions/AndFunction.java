@@ -27,14 +27,8 @@ public class AndFunction implements Function {
                 if (!eq) {
                     break;
                 } else {
-                    // or expects nested functions
-                    if (params[idx] instanceof FunctionParam2) {
-                        FunctionParam2 n = (FunctionParam2) params[idx];
-                        n.setEngine(engine);
-                        n.lookUpFunction();
-                        ReturnVector rval = (ReturnVector) n.getValue();
-                        eq = rval.firstReturnValue().getBooleanValue();
-                    }
+                    // a literal, a variable or a call; anything but FALSE is true
+                    eq = Truth.isTrue(engine, params[idx]);
                 }
             }
         }

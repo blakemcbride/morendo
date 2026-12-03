@@ -43,37 +43,42 @@ public class ClipsRuleset implements Ruleset {
         if (log == null) {
             log = LogManager.getLogger(ClipsRuleset.class);
         }
-        boolean loaded = false;
+        // true only when the whole source was read and ran: a missing file or a parse error is
+        // a failure (batch printed it and this answered true)
         if (this.URL != null) {
-            try {
-                engine.loadRuleset(this.URL);
-                loaded = true;
-            } catch (Exception e) {
-                // we should log this
-                log.fatal(e.toString(), e);
+            try (java.io.Reader reader =
+                    new java.io.InputStreamReader(
+                            org.morendo.rete.util.IOUtilities.open(this.URL),
+                            java.nio.charset.StandardCharsets.UTF_8)) {
+                return parse(engine, reader);
+            } catch (java.io.IOException e) {
+                log.error("ruleset " + this.URL + ": " + e, e);
+                return false;
             }
         } else if (this.contents != null) {
-            java.io.StringReader reader = new java.io.StringReader(this.contents);
-            CLIPSParser parser = new CLIPSParser(engine, reader);
-            Object expr = null;
-            try {
-                while ((expr = parser.basicExpr()) != null) {
-                    if (expr instanceof Defrule rl) {
-                        engine.getRuleCompiler().addRule(rl);
-                    } else if (expr instanceof Deftemplate dft) {
-                        engine.getCurrentFocus()
-                                .addTemplate(dft, engine, engine.getWorkingMemory());
-                    } else if (expr instanceof Function fnc) {
-                        fnc.executeFunction(engine, null);
-                    }
-                }
-            } catch (Exception e) {
-                // we need to log the error
-                log.fatal(e.toString(), e);
-            }
-            loaded = true;
+            return parse(engine, new java.io.StringReader(this.contents));
         }
-        return loaded;
+        return false;
+    }
+
+    private boolean parse(org.morendo.rete.Rete engine, java.io.Reader reader) {
+        CLIPSParser parser = new CLIPSParser(engine, reader);
+        Object expr = null;
+        try {
+            while ((expr = parser.basicExpr()) != null) {
+                if (expr instanceof Defrule rl) {
+                    engine.getRuleCompiler().addRule(rl);
+                } else if (expr instanceof Deftemplate dft) {
+                    engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
+                } else if (expr instanceof Function fnc) {
+                    fnc.executeFunction(engine, null);
+                }
+            }
+            return true;
+        } catch (Exception | org.morendo.parser.clips.TokenMgrError e) {
+            log.error("ruleset " + (this.URL != null ? this.URL : "(contents)") + ": " + e, e);
+            return false;
+        }
     }
 
     public boolean reloadRuleset(org.morendo.rete.Rete engine) {

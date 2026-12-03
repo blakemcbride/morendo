@@ -162,6 +162,16 @@ public class Defrule implements Rule, Scope {
         this.auto = auto;
     }
 
+    private long ordinal = 0;
+
+    public long getOrdinal() {
+        return this.ordinal;
+    }
+
+    public void setOrdinal(long ordinal) {
+        this.ordinal = ordinal;
+    }
+
     public int getSalience() {
         return this.salience;
     }
@@ -369,7 +379,7 @@ public class Defrule implements Rule, Scope {
             if (bd != null) {
                 Fact left = this.triggerFacts[bd.getLeftRow()];
                 if (bd.getIsObjectVar()) {
-                    val = left;
+                    val = left.base();
                 } else {
                     val = left.getSlotValue(bd.getLeftIndex());
                 }
@@ -392,6 +402,8 @@ public class Defrule implements Rule, Scope {
      */
     public void setTriggerFacts(Fact[] facts) {
         this.triggerFacts = facts;
+        // a firing starts with no variables bound by (bind): those of the last firing are gone
+        this.bindValues.clear();
     }
 
     /** reset the trigger facts after all the actions have executed. */

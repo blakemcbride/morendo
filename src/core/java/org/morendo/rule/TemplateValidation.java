@@ -73,6 +73,12 @@ public class TemplateValidation implements Analysis {
             all.add(cnd);
             if (cnd instanceof NotAndCondition group) {
                 all.addAll(java.util.List.of(withGroupMembers(group.getConditions())));
+            } else if (cnd instanceof ForallCondition forall) {
+                // the forall's patterns are checked like any other
+                all.add(forall.getFirst());
+                all.addAll(forall.getRest());
+            } else if (cnd instanceof AndCondition and) {
+                all.addAll(java.util.List.of(withGroupMembers(and.getConditions())));
             }
         }
         return all.toArray(new Condition[0]);
@@ -92,6 +98,18 @@ public class TemplateValidation implements Analysis {
                     Constraint[] cntrs = oc.getConstraints();
                     for (int idy = 0; idy < cntrs.length; idy++) {
                         Constraint cons = cntrs[idy];
+                        boolean factBinding =
+                                cons instanceof BoundConstraint fb && fb.isObjectBinding;
+                        if (!factBinding
+                                && !(cons instanceof LiteralConstraint)
+                                && !(cons instanceof BoundConstraint)
+                                && !(cons instanceof PredicateConstraint)
+                                && dft.getSlot(cons.getName()) == null) {
+                            // | and & literals on a slot the template lacks used to be dropped
+                            this.error.addMessage(
+                                    INVALID_SLOT + " " + cons.getName() + " slot does not exist.");
+                            result = Analysis.VALIDATION_FAILED;
+                        }
                         if (cons instanceof LiteralConstraint) {
                             BaseSlot sl = dft.getSlot(cons.getName());
                             if (sl == null) {
@@ -115,10 +133,20 @@ public class TemplateValidation implements Analysis {
                                 }
                             }
                         } else if (cons instanceof PredicateConstraint pc) {
-                            Function f = engine.findFunction(pc.getFunctionName());
-                            if (f == null) {
+                            if (dft.getSlot(pc.getName()) == null) {
+                                this.error.addMessage(
+                                        INVALID_SLOT
+                                                + " "
+                                                + cons.getName()
+                                                + " slot does not exist.");
+                                result = Analysis.VALIDATION_FAILED;
+                            }
+                            if (pc.getFunctionName() != null
+                                    && engine.findFunction(pc.getFunctionName()) == null) {
+                                // a misspelled function used to be accepted and the test dropped
                                 addInvalidFunctionError(
                                         rule.getName() + "::" + pc.getFunctionName());
+                                result = Analysis.VALIDATION_FAILED;
                             }
                         }
                     }

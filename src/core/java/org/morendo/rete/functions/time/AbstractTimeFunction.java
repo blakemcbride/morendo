@@ -62,6 +62,20 @@ public abstract class AbstractTimeFunction {
      * Parses an ISO-8601 instant ("2026-09-12T13:41:44Z"), an offset or zoned date-time, or a local
      * date-time (taken in the system time zone).
      */
+    /** A whole-number argument (an amount of time), read through the engine. */
+    protected static long amount(
+            org.morendo.rete.Rete engine, org.morendo.rete.Parameter param, String function) {
+        Object value = param.getValue(engine, org.morendo.rete.ValueType.OBJECT);
+        if (value instanceof Number n) {
+            return n.longValue();
+        }
+        try {
+            return new java.math.BigDecimal(String.valueOf(value).trim()).longValue();
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(function + ": expected a number, got " + value);
+        }
+    }
+
     protected static Instant parse(String text) {
         try {
             return Instant.parse(text);

@@ -52,6 +52,10 @@ public class Defquery implements Query, org.morendo.rete.Scope {
     protected ArrayList<Condition> conditions = null;
     protected ArrayList<QueryBaseJoin> joins = null;
     protected ArrayList<QueryBaseJoin> notJoins = null;
+
+    /** every join, positive or not, in the order the compiler made them */
+    private final List<QueryBaseJoin> chain = new ArrayList<>();
+
     protected Map<String, String> variables = new HashMap<>();
     protected boolean auto = false;
 
@@ -139,6 +143,7 @@ public class Defquery implements Query, org.morendo.rete.Scope {
 
     /** add join nodes to the rule */
     public void addJoinNode(QueryBaseJoin node) {
+        this.chain.add(node);
         if (node instanceof QueryBaseNot) {
             this.notJoins.add(node);
         } else {
@@ -160,7 +165,10 @@ public class Defquery implements Query, org.morendo.rete.Scope {
     }
 
     public BaseNode getLastNode() {
-        if (this.joins.size() > 0) {
+        // the last join in order, a not join included: a query may end with (not ...)
+        if (this.chain.size() > 0) {
+            return this.chain.get(this.chain.size() - 1);
+        } else if (this.joins.size() > 0) {
             return this.joins.get(this.joins.size() - 1);
         } else if (conditions.size() > 0) {
             // this means there's only 1 ConditionalElement, so the conditions
@@ -271,11 +279,28 @@ public class Defquery implements Query, org.morendo.rete.Scope {
     }
 
     /** Gives the i-th declared parameter its value on every node that filters on it. */
-    protected void setParameterValues(Parameter[] parameters) {
+    /**
+     * The arguments' values, read through the engine once (a variable or global argument used to
+     * pass null), and recorded as the query's bindings for predicates that read a parameter.
+     */
+    protected Object[] resolveParameters(Rete engine, Parameter[] parameters) {
+        Object[] values = new Object[parameters == null ? 0 : parameters.length];
+        this.parameterValues.clear();
         List<String> names = new ArrayList<>(this.queryParameterNodeMap.keySet());
-        for (int i = 0; i < parameters.length && i < names.size(); i++) {
+        for (int i = 0; i < values.length; i++) {
+            values[i] = parameters[i].getValue(engine, org.morendo.rete.ValueType.OBJECT);
+            if (i < names.size()) {
+                this.parameterValues.put(names.get(i), values[i]);
+            }
+        }
+        return values;
+    }
+
+    protected void setParameterValues(Object[] values) {
+        List<String> names = new ArrayList<>(this.queryParameterNodeMap.keySet());
+        for (int i = 0; i < values.length && i < names.size(); i++) {
             String name = names.get(i);
-            Object value = parameters[i].getValue();
+            Object value = values[i];
             for (QueryBaseAlphaCondition node : this.parameterNodes) {
                 if (node instanceof QueryParameterNode pnode
                         && name.equals(pnode.getParameterName())) {
@@ -378,6 +403,8 @@ public class Defquery implements Query, org.morendo.rete.Scope {
             cond.clear();
         }
         this.joins.clear();
+        this.notJoins.clear();
+        this.chain.clear();
     }
 
     /** Each query should use a clone of the defquery. */
@@ -424,14 +451,10 @@ public class Defquery implements Query, org.morendo.rete.Scope {
         }
         // a predicate that reads a parameter, (> ?ts ?start), resolves it as a binding of the
         // query, so the query is the scope while its network runs
-        this.parameterValues.clear();
-        List<String> names = new ArrayList<>(this.queryParameterNodeMap.keySet());
-        for (int i = 0; i < parameters.length && i < names.size(); i++) {
-            this.parameterValues.put(names.get(i), parameters[i].getValue());
-        }
+        Object[] values = resolveParameters(engine, parameters);
         engine.pushScope(this);
         try {
-            setParameterValues(parameters);
+            setParameterValues(values);
             this.queryRoot.assertObject(null, engine, memory);
             // now iterate over the NOTCE nodes and execute the query
             // they should be in the order it was defined.

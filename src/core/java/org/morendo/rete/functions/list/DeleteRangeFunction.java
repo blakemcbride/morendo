@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -9,10 +8,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author Peter Lin
@@ -27,54 +22,26 @@ public class DeleteRangeFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        Object value = new Object[0];
-        if (params != null && params.length > 0) {
-            List<Object> rlist = new ArrayList<>();
-            Object list = null;
-            if (params[0] instanceof ValueParam) {
-                list = params[0].getValue();
-            } else {
-                list = params[0].getValue(engine, ValueType.ARRAY);
-            }
-            int startIndex = 0;
-            if (params[1] instanceof ValueParam) {
-                startIndex = params[1].getBigDecimalValue().intValue();
-            } else if (params[1] instanceof BoundParam) {
-                Object bval = ((BoundParam) params[1]).getValue(engine, ValueType.INT_PRIM);
-                startIndex = ((BigDecimal) bval).intValue();
-            }
-            int endIndex = 0;
-            if (params[2] instanceof ValueParam) {
-                endIndex = params[2].getBigDecimalValue().intValue();
-            } else if (params[2] instanceof BoundParam) {
-                Object bval = ((BoundParam) params[2]).getValue(engine, ValueType.INT_PRIM);
-                endIndex = ((BigDecimal) bval).intValue();
-            }
-            // Make 1 bases
-            startIndex--;
-            endIndex--;
-            if (list.getClass().isArray()) {
-                Object[] r = (Object[]) list;
-                if (r.length >= startIndex) {
-                    for (int idx = 0; idx < startIndex; idx++) {
-                        rlist.add(r[idx]);
-                    }
-                    if (r.length > endIndex) {
-                        for (int idz = endIndex + 1; idz < r.length; idz++) {
-                            rlist.add(r[idz]);
-                        }
-                    }
-                } else {
-                    for (int idx = 0; idx < r.length; idx++) {
-                        rlist.add(r[idx]);
-                    }
-                }
-            }
-            value = rlist.toArray();
+        if (params == null || params.length != 3) {
+            throw new IllegalArgumentException(getName() + ": expected 3 arguments");
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.ARRAY, value);
-        ret.addReturnValue(rv);
+        // (delete$ <list> <begin> <end>): 1-based, both ends inclusive; the indexes may be
+        // computed (they used to be read only from literals and variables)
+        Object[] list = Lists.list(engine, params[0]);
+        int begin = Lists.index(engine, params[1]);
+        int end = Lists.index(engine, params[2]);
+        if (begin < 1 || end < begin || end > list.length) {
+            throw new IllegalArgumentException(
+                    "delete$: no range " + begin + " to " + end + " in a list of " + list.length);
+        }
+        java.util.List<Object> rlist = new java.util.ArrayList<>();
+        for (int idx = 0; idx < list.length; idx++) {
+            if (idx < begin - 1 || idx > end - 1) {
+                rlist.add(list[idx]);
+            }
+        }
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, rlist.toArray()));
         return ret;
     }
 

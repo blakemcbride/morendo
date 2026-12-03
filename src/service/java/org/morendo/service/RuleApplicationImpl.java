@@ -71,15 +71,29 @@ public class RuleApplicationImpl implements RuleApplication {
         this.rulesets = bean.getRulesets();
     }
 
+    /** A list the configuration left out is empty (a missing "models" threw NPE). */
+    private static <T> List<T> orEmpty(List<T> list) {
+        return list != null ? list : new ArrayList<>();
+    }
+
+    /**
+     * Releases what the application built for its engines: the class loader and the function
+     * instances. The configuration stays (clearing it emptied the lists the configuration beans
+     * share, so engines made after a reinitialize had no rules or data).
+     */
     @JsonIgnore
     public void close() {
-        this.models.clear();
-        this.functionGroups.clear();
-        this.functionInstances.clear();
-        this.rulesets.clear();
-        this.objectData.clear();
-        this.clipsData.clear();
-        this.classloader = null;
+        if (this.functionInstances != null) {
+            this.functionInstances.clear();
+        }
+        if (this.classloader != null) {
+            try {
+                this.classloader.close();
+            } catch (IOException e) {
+                log.debug(e.toString(), e);
+            }
+            this.classloader = null;
+        }
     }
 
     @JsonIgnore
@@ -149,19 +163,36 @@ public class RuleApplicationImpl implements RuleApplication {
      * groups 3. rulesets 4. initial data
      */
     @JsonIgnore
-    public boolean initializeEngine(Rete engine) {
-        this.classloader = createURLClassLoader();
+    public synchronized boolean initializeEngine(Rete engine) {
+        // one class loader for the application, shared by its engines (one per engine meant an
+        // object matched only the newest engine's classes, and the loaders were never closed)
+        if (this.classloader == null) {
+            this.classloader = createURLClassLoader();
+        }
         if (this.classloader != null) {
-            boolean init = true;
-            init = this.loadModels(engine);
+            String step = "models";
+            boolean init = this.loadModels(engine);
             if (init) {
+                step = "function groups";
                 init = this.loadFunctionGroups(engine);
             }
             if (init) {
+                step = "rulesets";
                 init = this.loadRulesets(engine);
             }
             if (init) {
+                step = "initial data";
                 init = this.loadInitialData(engine);
+            }
+            if (!init) {
+                log.error(
+                        "application "
+                                + this.applicationName
+                                + " "
+                                + this.version
+                                + ": loading the "
+                                + step
+                                + " failed; the engine is not usable");
             }
             return init;
         }
@@ -174,6 +205,7 @@ public class RuleApplicationImpl implements RuleApplication {
     @JsonIgnore
     public boolean loadModels(Rete engine) {
         boolean success = true;
+        this.models = orEmpty(this.models);
         for (int idx = 0; idx < this.models.size(); idx++) {
             Model m = models.get(idx);
             m.loadModel(engine);
@@ -192,6 +224,7 @@ public class RuleApplicationImpl implements RuleApplication {
             this.functionInstances = new ArrayList<>();
         }
         boolean success = true;
+        this.functionGroups = orEmpty(this.functionGroups);
         for (int idx = 0; idx < this.functionGroups.size(); idx++) {
             org.morendo.service.FunctionPackage functionGroup = this.functionGroups.get(idx);
             String[] classnames = functionGroup.getClassNames();
@@ -250,6 +283,7 @@ public class RuleApplicationImpl implements RuleApplication {
     @JsonIgnore
     public boolean loadRulesets(Rete engine) {
         boolean success = true;
+        this.rulesets = orEmpty(this.rulesets);
         for (int idx = 0; idx < this.rulesets.size(); idx++) {
             Ruleset ruleset = this.rulesets.get(idx);
             success = ruleset.loadRuleset(engine);
@@ -263,18 +297,21 @@ public class RuleApplicationImpl implements RuleApplication {
     @JsonIgnore
     public boolean loadInitialData(Rete engine) {
         boolean success = true;
+        this.objectData = orEmpty(this.objectData);
+        this.clipsData = orEmpty(this.clipsData);
+        this.jsonData = orEmpty(this.jsonData);
         for (int idx = 0; idx < this.objectData.size(); idx++) {
             InitialData initialData = this.objectData.get(idx);
-            initialData.loadData(engine);
+            success &= initialData.loadData(engine);
         }
         for (int idx = 0; idx < this.clipsData.size(); idx++) {
             ClipsInitialData initialData = this.clipsData.get(idx);
-            initialData.loadData(engine);
+            success &= initialData.loadData(engine);
         }
         for (int idx = 0; idx < this.jsonData.size(); idx++) {
             JSONData<?> jdata = this.jsonData.get(idx);
             jdata.setServletContext(servletCtx);
-            jdata.loadData(engine);
+            success &= jdata.loadData(engine);
         }
         this.log.info(
                 " asserted data: clips("
@@ -293,22 +330,10 @@ public class RuleApplicationImpl implements RuleApplication {
      */
     @JsonIgnore
     public boolean reinitializeEngine(Rete engine) {
-        this.close();
-        if (this.classloader != null) {
-            boolean init = true;
-            init = this.loadModels(engine);
-            if (init) {
-                init = this.loadFunctionGroups(engine);
-            }
-            if (init) {
-                init = this.loadRulesets(engine);
-            }
-            if (init) {
-                init = this.loadInitialData(engine);
-            }
-            return init;
-        }
-        return false;
+        // the engine starts over from the configuration, which close() no longer clears (it
+        // used to clear it and then answer false)
+        engine.clearAll();
+        return initializeEngine(engine);
     }
 
     /** */
@@ -327,17 +352,17 @@ public class RuleApplicationImpl implements RuleApplication {
 
     @JsonIgnore
     public boolean reloadRulesets(Rete engine) {
-        boolean reload = false;
+        // the rules are cleared once and every ruleset loaded again (each ruleset's own reload
+        // cleared all rules, so only the last ruleset survived)
+        boolean reload = true;
         try {
-            for (int idx = 0; idx < this.rulesets.size(); idx++) {
-                Ruleset ruleset = this.rulesets.get(idx);
-                reload = ruleset.reloadRuleset(engine);
-                if (!reload) {
-                    break;
-                }
+            engine.clearRules();
+            this.rulesets = orEmpty(this.rulesets);
+            for (int idx = 0; idx < this.rulesets.size() && reload; idx++) {
+                reload = this.rulesets.get(idx).loadRuleset(engine);
             }
-            reload = true;
         } catch (Exception e) {
+            log.error(e.toString(), e);
             return false;
         }
         return reload;
@@ -345,7 +370,10 @@ public class RuleApplicationImpl implements RuleApplication {
 
     @JsonIgnore
     public boolean reloadInitialData(Rete engine) {
-        boolean reload = false;
+        // true unless a reload fails (false with no object data stopped forEachIdle after one
+        // engine)
+        boolean reload = true;
+        this.objectData = orEmpty(this.objectData);
         for (int idx = 0; idx < this.objectData.size(); idx++) {
             InitialData initialData = this.objectData.get(idx);
             reload = initialData.reloadData(engine);
@@ -454,11 +482,8 @@ public class RuleApplicationImpl implements RuleApplication {
 
     @JsonIgnore
     public static void saveConfiguration(String filename, RuleApplication app) {
-        FileWriter writer;
-        try {
-            writer = new FileWriter(filename);
+        try (FileWriter writer = new FileWriter(filename)) {
             mapper.writeValue(writer, app);
-            writer.close();
         } catch (IOException e) {
             Logger log = LogManager.getLogger(RuleApplicationImpl.class);
             log.fatal(e.toString(), e);
@@ -467,10 +492,9 @@ public class RuleApplicationImpl implements RuleApplication {
 
     @JsonIgnore
     public static RuleApplication loadConfiguration(String url) {
-        FileReader reader;
-        try {
-            reader = new FileReader(url);
-            RuleApplication app = mapper.readValue(reader, RuleApplication.class);
+        // the implementation class: Jackson cannot instantiate the interface
+        try (FileReader reader = new FileReader(url)) {
+            RuleApplication app = mapper.readValue(reader, RuleApplicationImpl.class);
             return app;
         } catch (Exception e) {
             Logger log = LogManager.getLogger(RuleApplicationImpl.class);

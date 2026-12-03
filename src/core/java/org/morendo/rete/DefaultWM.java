@@ -16,6 +16,8 @@
  */
 package org.morendo.rete;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.query.QueryCubeQueryJoin;
@@ -47,6 +49,8 @@ import java.util.Stack;
  *     organized. The old one was getting a bit messy and refactoring it was becoming a pain.
  */
 public class DefaultWM implements WorkingMemory {
+
+    private static final Logger log = LogManager.getLogger(DefaultWM.class);
 
     /** */
     protected Rete engine = null;
@@ -109,8 +113,9 @@ public class DefaultWM implements WorkingMemory {
         betaLeftMemories = engine.newMap();
         betaRightMemories = engine.newMap();
         terminalMemories = engine.newMap();
-        staticFacts = engine.newLocalMap();
-        dynamicFacts = engine.newLocalMap();
+        // keyed by object identity (a bean's hashCode may change with its properties)
+        staticFacts = new IdentityLinkedMap<>();
+        dynamicFacts = new IdentityLinkedMap<>();
         deffactMap = engine.newLocalMap();
         modules = engine.newLocalMap();
         cubes = engine.newLocalMap();
@@ -217,6 +222,14 @@ public class DefaultWM implements WorkingMemory {
      */
     public void assertObject(Object data, String template, boolean statc, boolean shadow)
             throws AssertException {
+        if (data == null) {
+            throw new IllegalArgumentException("no object to assert");
+        }
+        if (this.getStaticFacts().containsKey(data) || this.getDynamicFacts().containsKey(data)) {
+            // asserting the same object again does nothing (a static one used to be asserted a
+            // second time as a dynamic copy)
+            return;
+        }
         Defclass dc = null;
         if (template == null) {
             dc = this.engine.findDefclass(data);
@@ -265,6 +278,9 @@ public class DefaultWM implements WorkingMemory {
     public void assertTemporalObject(
             Object data, String template, Instant effective, Instant expiration, boolean statc)
             throws AssertException {
+        if (this.getStaticFacts().containsKey(data) || this.getDynamicFacts().containsKey(data)) {
+            return;
+        }
         Defclass dc = null;
         if (template == null) {
             dc = this.engine.findDefclass(data);
@@ -372,23 +388,18 @@ public class DefaultWM implements WorkingMemory {
      * assertObject.
      */
     public void clearFacts() {
-        if (this.deffactMap.size() > 0) {
-            try {
-                List<?> facts = new ArrayList<>(this.deffactMap.keySet());
-                Iterator<?> itr = facts.iterator();
-                while (itr.hasNext()) {
-                    Object obj = itr.next();
-                    if (obj instanceof EqualityIndex i) {
-                        Deffact f = (Deffact) this.deffactMap.get(i);
-                        if (!(f.getDeftemplate() instanceof InitialFact)) {
-                            this.retractFact(f);
-                            this.deffactMap.remove(i);
-                        }
-                    }
+        // every plain fact but the initial fact; the facts of objects stay (they are the
+        // objects' to retract), and a fact that is not a Deffact (a cube's) no longer throws
+        try {
+            for (Object value : new ArrayList<>(this.deffactMap.values())) {
+                if (value instanceof Fact f
+                        && !(f.getDeftemplate() instanceof InitialFact)
+                        && f.getObjectInstance() == null) {
+                    this.retractFact(f);
                 }
-            } catch (RetractException e) {
-
             }
+        } catch (RetractException e) {
+            log.debug(e.toString(), e);
         }
     }
 
@@ -506,7 +517,10 @@ public class DefaultWM implements WorkingMemory {
         Object m = this.alphaMemories.get(key);
         if (m == null) {
             String mname = "alphamem" + ((BaseNode) key).nodeID;
-            m = new AlphaMemoryImpl(mname, engine);
+            m =
+                    key instanceof MultifieldNode
+                            ? new MultifieldMemory(mname, engine)
+                            : new AlphaMemoryImpl(mname, engine);
             this.alphaMemories.put(key, m);
         }
         return (T) m;
@@ -563,7 +577,12 @@ public class DefaultWM implements WorkingMemory {
         if (val != null) {
             return (T) val;
         } else {
-            if (key instanceof HashedEqBNode
+            if (key instanceof QuantifierJoin) {
+                // exists, only and multiple keep the facts that entered them
+                Map<Object, Object> right = new java.util.LinkedHashMap<>();
+                this.betaRightMemories.put(key, right);
+                return (T) right;
+            } else if (key instanceof HashedEqBNode
                     || key instanceof HashedEqNJoin
                     || key instanceof ExistJoin
                     || key instanceof OnlyJoin
@@ -758,10 +777,15 @@ public class DefaultWM implements WorkingMemory {
      * @param data
      */
     public void modifyObject(Object data) throws AssertException, RetractException {
-        if (this.getDynamicFacts().containsKey(data)) {
+        // a static object is refreshed too, when asked (it just isn't listened to)
+        Map<Object, Object> objects =
+                this.getDynamicFacts().containsKey(data)
+                        ? this.getDynamicFacts()
+                        : this.getStaticFacts().containsKey(data) ? this.getStaticFacts() : null;
+        if (objects != null) {
             Defclass dc = this.engine.findDefclass(data);
             // first we retract the fact
-            Fact ft = (Fact) this.getDynamicFacts().remove(data);
+            Fact ft = (Fact) objects.remove(data);
             // check to see if the fact is a temporal fact
             boolean temporal = false;
             if (ft instanceof TemporalFact) {
@@ -770,9 +794,14 @@ public class DefaultWM implements WorkingMemory {
             String tname = ft.getDeftemplate().getName();
             long fid = ft.getFactId();
             this.retractFact(ft);
-            // create a new fact with the same ID
+            // create a new fact with the same ID, in the same time window
+            Fact old = ft;
             ft = createFact(data, dc, tname, fid, temporal);
-            this.getDynamicFacts().put(data, ft);
+            if (old instanceof TemporalFact o && ft instanceof TemporalFact n) {
+                n.setEffectiveTime(o.getEffectiveTime());
+                n.setExpirationTime(o.getExpirationTime());
+            }
+            objects.put(data, ft);
             this.assertFact(ft);
         }
     }
@@ -809,6 +838,12 @@ public class DefaultWM implements WorkingMemory {
         this.alphaMemories.remove(key);
     }
 
+    public void removeNodeMemories(Object node) {
+        this.alphaMemories.remove(node);
+        this.betaLeftMemories.remove(node);
+        this.betaRightMemories.remove(node);
+    }
+
     public Module removeModule(String name) {
         return this.modules.remove(name);
     }
@@ -841,6 +876,16 @@ public class DefaultWM implements WorkingMemory {
             }
         } else if (this.getDynamicFacts().containsKey(data)) {
             Fact ft = (Fact) this.getDynamicFacts().remove(data);
+            // the engine stops listening, or a later assert of the object hears every change
+            // twice
+            Defclass dc = this.engine.findDefclass(data);
+            if (dc != null && dc.isJavaBean() && dc.getRemoveListenerMethod() != null) {
+                try {
+                    dc.getRemoveListenerMethod().invoke(data, new Object[] {this.engine});
+                } catch (InvocationTargetException | IllegalAccessException e) {
+                    log.debug(e.toString(), e);
+                }
+            }
             this.retractFact(ft);
             // Note: not sure if this could potentially lead to a slow memory
             // leak under load if we don't clear the shadow fact for an object

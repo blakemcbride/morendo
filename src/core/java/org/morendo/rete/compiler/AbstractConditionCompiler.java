@@ -38,6 +38,7 @@ import org.morendo.rete.query.QueryBaseJoin;
 import org.morendo.rete.query.QueryObjTypeNode;
 import org.morendo.rule.BoundConstraint;
 import org.morendo.rule.Condition;
+import org.morendo.rule.Constraint;
 import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.PredicateConstraint;
 import org.morendo.rule.Query;
@@ -172,11 +173,12 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
             if (cst instanceof BoundConstraint bc) {
                 Binding cpy = rule.copyBinding(bc.getVariableName());
                 if (cpy.getLeftRow() >= position) {
-                    binds = new Binding[0];
-                    break;
+                    // bound by this same pattern: an alpha node compares the two slots, and the
+                    // pattern's other joins stay
+                    continue;
                 } else {
                     binds[idz] = cpy;
-                    int rinx = tmpl.getColumnIndex(bc.getName());
+                    int rinx = Constraint.columnOf(bc, tmpl);
                     // we increment the count to make sure the
                     // template isn't removed if it is being used
                     tmpl.incrementColumnUseCount(bc.getName());
@@ -192,8 +194,10 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                     BoundParam bpm = (BoundParam) pc.getValue();
                     String var = bpm.getVariableName();
                     Operator op = ConversionUtils.getOperatorCode(pc.getFunctionName());
-                    // check and make sure the function isn't user defined
-                    if (op != Operator.USERDEFINED) {
+                    // an operator between the slot's variable and one other variable is a plain
+                    // comparison; anything else (a user function, three arguments, a literal or a
+                    // global among them) calls the function with every argument
+                    if (op != Operator.USERDEFINED && isTwoVariables(pc)) {
                         // if the first binding in the function is from the
                         // object type
                         // we reverse the operator
@@ -202,8 +206,9 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                         binds[idz] = rule.copyPredicateBinding(var, op);
                         ((Binding2) binds[idz]).setRightVariable(pc.getVariableName());
                     } else {
-                        Binding2 b2 = (Binding2) rule.copyPredicateBinding(var, op);
+                        Binding2 b2 = new Binding2(Operator.EQUAL);
                         binds[idz] = b2;
+                        b2.setVarName(var);
                         b2.setFunction(ruleCompiler.getEngine().findFunction(pc.getFunctionName()));
                         Parameter[] params = new Parameter[pc.getParameters().size()];
                         params = pc.getParameters().toArray(params);
@@ -217,13 +222,19 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                             } else if (params[px] instanceof BoundParam) {
                                 BoundParam bp = (BoundParam) params[px];
                                 Binding binding = rule.getBinding(bp.getVariableName());
-                                bp.setRow(binding.getLeftRow());
-                                bp.setColumn(binding.getLeftIndex());
+                                // a global has no binding: it is read when the join runs
+                                if (binding != null) {
+                                    bp.setRow(binding.getLeftRow());
+                                    bp.setColumn(binding.getLeftIndex());
+                                }
                             }
                         }
+                        // the slot's own variable reads the right fact, appended to the tuple
+                        pc.bindOwnVariable(params, position, Constraint.columnOf(pc, tmpl));
+                        b2.setRightVariable(pc.getVariableName());
                     }
                     binds[idz].setPredJoin(true);
-                    int rinx = tmpl.getColumnIndex(pc.getName());
+                    int rinx = Constraint.columnOf(pc, tmpl);
                     // we increment the count to make sure the
                     // template isn't removed if it is being used
                     tmpl.incrementColumnUseCount(pc.getName());
@@ -242,11 +253,19 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                         if (params[px] instanceof FunctionParam2) {
                             configureNestedFunctionParam(
                                     (FunctionParam2) params[px], ruleCompiler.getEngine(), rule);
+                        } else if (params[px] instanceof BoundParam bp) {
+                            // a variable of an earlier pattern reads its row of the tuple; a
+                            // global has no binding and is read when the join runs
+                            Binding binding = rule.getBinding(bp.getVariableName());
+                            if (binding != null) {
+                                bp.setRow(binding.getLeftRow());
+                                bp.setColumn(binding.getLeftIndex());
+                            }
                         }
                     }
                     // the join evaluates with the right fact appended to the left tuple, so
                     // the slot's own variable reads that row
-                    int rinx = tmpl.getColumnIndex(pc.getName());
+                    int rinx = Constraint.columnOf(pc, tmpl);
                     tmpl.incrementColumnUseCount(pc.getName());
                     pc.bindOwnVariable(params, position, rinx);
                     bind2.setRightIndex(rinx);
@@ -254,7 +273,19 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                 }
             }
         }
-        return binds;
+        return java.util.Arrays.stream(binds)
+                .filter(java.util.Objects::nonNull)
+                .toArray(Binding[]::new);
+    }
+
+    /** A predicate of exactly two plain variables, (< ?v ?o). */
+    private static boolean isTwoVariables(PredicateConstraint pc) {
+        List<?> params = pc.getParameters();
+        return params.size() == 2
+                && params.get(0) instanceof BoundParam a
+                && params.get(1) instanceof BoundParam b
+                && !a.getVariableName().startsWith("*")
+                && !b.getVariableName().startsWith("*");
     }
 
     final Binding[] getBindings(Condition condition, Query query, int position) {
@@ -266,12 +297,12 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
             Object cst = Constraints.get(idz);
             if (cst instanceof BoundConstraint bc) {
                 Binding cpy = query.copyBinding(bc.getVariableName());
-                if (cpy.getLeftRow() >= position) {
-                    binds = new Binding[0];
-                    break;
+                if (cpy == null || cpy.getLeftRow() >= position) {
+                    // bound by this same pattern: not a join
+                    continue;
                 } else {
                     binds[idz] = cpy;
-                    int rinx = tmpl.getColumnIndex(bc.getName());
+                    int rinx = Constraint.columnOf(bc, tmpl);
                     // we increment the count to make sure the
                     // template isn't removed if it is being used
                     tmpl.incrementColumnUseCount(bc.getName());
@@ -297,15 +328,33 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                         binds[idz] = query.copyPredicateBinding(var, op);
                         ((Binding2) binds[idz]).setRightVariable(pc.getVariableName());
                     } else {
-                        binds[idz] = query.copyPredicateBinding(var, op);
-                        ((Binding2) binds[idz])
-                                .setFunction(
-                                        queryCompiler
-                                                .getEngine()
-                                                .findFunction(pc.getFunctionName()));
+                        Binding2 b2 = (Binding2) query.copyPredicateBinding(var, op);
+                        if (b2 == null) {
+                            continue;
+                        }
+                        binds[idz] = b2;
+                        b2.setFunction(
+                                queryCompiler.getEngine().findFunction(pc.getFunctionName()));
+                        // the call's arguments read the tuple with the right fact appended, as
+                        // in a rule (it used to get no arguments and never matched)
+                        Parameter[] params = new Parameter[pc.getParameters().size()];
+                        params = pc.getParameters().toArray(params);
+                        b2.setParams(params);
+                        for (int px = 0; px < params.length; px++) {
+                            if (params[px] instanceof FunctionParam2 nested) {
+                                configureNestedFunctionParam(
+                                        nested, queryCompiler.getEngine(), query);
+                            } else if (params[px] instanceof BoundParam bp) {
+                                Binding binding = query.getBinding(bp.getVariableName());
+                                if (binding != null) {
+                                    bp.setRow(binding.getLeftRow());
+                                    bp.setColumn(binding.getLeftIndex());
+                                }
+                            }
+                        }
                     }
                     binds[idz].setPredJoin(true);
-                    int rinx = tmpl.getColumnIndex(pc.getName());
+                    int rinx = Constraint.columnOf(pc, tmpl);
                     // we increment the count to make sure the
                     // template isn't removed if it is being used
                     tmpl.incrementColumnUseCount(pc.getName());
@@ -329,7 +378,9 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                 }
             }
         }
-        return binds;
+        return java.util.Arrays.stream(binds)
+                .filter(java.util.Objects::nonNull)
+                .toArray(Binding[]::new);
     }
 
     protected void configureNestedFunctionParam(

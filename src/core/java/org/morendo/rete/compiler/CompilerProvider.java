@@ -23,9 +23,6 @@ import org.morendo.rete.QueryCompiler;
 import org.morendo.rete.Rete;
 import org.morendo.rete.RuleCompiler;
 
-import java.util.Map;
-import java.util.WeakHashMap;
-
 /**
  * Holds the condition compilers for one engine.
  *
@@ -37,8 +34,6 @@ import java.util.WeakHashMap;
  * rule, query and graph-query compilers.
  */
 public class CompilerProvider {
-
-    private static final Map<Rete, CompilerProvider> providers = new WeakHashMap<>();
 
     public final ConditionCompiler objectConditionCompiler;
     public final ConditionCompiler existConditionCompiler;
@@ -104,10 +99,12 @@ public class CompilerProvider {
     }
 
     public static synchronized CompilerProvider getInstance(Rete engine) {
-        CompilerProvider provider = providers.get(engine);
+        // kept on the engine itself: a WeakHashMap keyed by the engine kept every engine alive,
+        // since the provider (its value) refers to the engine through its compilers
+        CompilerProvider provider = (CompilerProvider) engine.getCompilerProvider();
         if (provider == null) {
             provider = new CompilerProvider(engine);
-            providers.put(engine, provider);
+            engine.setCompilerProvider(provider);
         }
         return provider;
     }

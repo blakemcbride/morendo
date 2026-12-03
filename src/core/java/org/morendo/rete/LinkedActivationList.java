@@ -105,46 +105,24 @@ public class LinkedActivationList extends AbstractActivationList {
      * @param newact
      */
     public void quickSort(LinkedActivation newact) {
-        if (this.stratey.compare(newact, this.last) >= 0) {
-            // the new activation has a higher salience than the last, which means
-            // it should become the bottom activation
-            this.last.setNext(newact);
-            this.last = newact;
-        } else if (this.stratey.compare(newact, this.first) < 0) {
-            // the new activation has a salience lower than the first, which means
-            // it should become the top activation
+        // the list is kept in ascending order, the activation to fire next last: walk back from
+        // the end to the first activation the new one does not rank below, and insert after it
+        // (the old binary search linked new activations in on one side only, so the list lost
+        // entries and fired in the wrong order)
+        LinkedActivation cur = this.last;
+        while (cur != null && this.stratey.compare(newact, cur) < 0) {
+            cur = cur.getPrevious();
+        }
+        if (cur == null) {
             newact.setNext(this.first);
             this.first = newact;
+        } else if (cur == this.last) {
+            this.last.setNext(newact);
+            this.last = newact;
         } else {
-            // this means the new activation goes in the middle some where
-            int counter = this.count / 2;
-            LinkedActivation cur = goUp(counter, this.last);
-            boolean added = false;
-            while (!added) {
-                if (counter <= 1) {
-                    // add the activation
-                    if (this.stratey.compare(newact, cur) < 0) {
-                        // if the new activation is lower sailence than the current,
-                        // we add it before the current (aka above)
-                        newact.setPrevious(cur.getPrevious());
-                        newact.setNext(cur);
-                    } else {
-                        // the new activation is higher salience than the current
-                        // therefore we add it after (aka below)
-                        newact.setNext(cur.getNext());
-                        newact.setPrevious(cur);
-                    }
-                    added = true;
-                } else if (this.stratey.compare(newact, cur) >= 0) {
-                    // the new activation is of greater salience down half again
-                    counter = counter / 2;
-                    cur = goDown(counter, cur);
-                } else {
-                    // the new activation is of lower salience, up half again
-                    counter = counter / 2;
-                    cur = goUp(counter, cur);
-                }
-            }
+            LinkedActivation after = cur.getNext();
+            newact.setNext(after);
+            cur.setNext(newact);
         }
     }
 
@@ -185,6 +163,10 @@ public class LinkedActivationList extends AbstractActivationList {
      */
     public Activation removeActivation(Activation act) {
         if (act instanceof LinkedActivation lact) {
+            if (this.first != lact && lact.getPrevious() == null && lact.getNext() == null) {
+                // not in this list (an activation recorded but never queued): nothing to do
+                return act;
+            }
             if (first == lact) {
                 this.first = lact.getNext();
             }
@@ -313,16 +295,19 @@ public class LinkedActivationList extends AbstractActivationList {
     /** method will clone the list and make a copy of the activations */
     public ActivationList clone() {
         final LinkedActivationList la = new LinkedActivationList();
-        la.count = this.count;
-        la.first = this.first.clone();
         la.lazy = this.lazy;
         la.stratey = this.stratey;
-        LinkedActivation current = this.first;
-        LinkedActivation newcurr = la.first;
-        while (current != null) {
-            newcurr.setNext(current.getNext().clone());
-            current = current.getNext();
-            newcurr = newcurr.getNext();
+        // a copy of every activation, linked in the same order (it used to dereference the
+        // next of the last one, which is null)
+        for (LinkedActivation current = this.first; current != null; current = current.getNext()) {
+            LinkedActivation copy = current.clone();
+            if (la.first == null) {
+                la.first = copy;
+            } else {
+                la.last.setNext(copy);
+            }
+            la.last = copy;
+            la.count++;
         }
         return la;
     }

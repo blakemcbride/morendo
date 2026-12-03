@@ -16,13 +16,9 @@
  */
 package org.morendo.rete.functions;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
-import org.morendo.rete.Evaluate;
 import org.morendo.rete.Function;
-import org.morendo.rete.FunctionParam2;
-import org.morendo.rete.Operator;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -50,51 +46,17 @@ public class EqFunction implements Function {
         DefaultReturnVector ret = new DefaultReturnVector();
         Boolean eq = Boolean.FALSE;
         if (params != null && params.length > 1) {
-            Object first = null;
-            if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                first = n.getValue();
-            } else if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                first = bp.getValue();
-                if (first == null) {
-                    first = engine.getBinding(bp.getVariableName());
-                }
-            } else if (params[0] instanceof FunctionParam2) {
-                FunctionParam2 n = (FunctionParam2) params[0];
-                n.setEngine(engine);
-                n.lookUpFunction();
-                ReturnVector rval = (ReturnVector) n.getValue();
-                first = rval.firstReturnValue().getValue();
-            }
-            Boolean eval = Boolean.TRUE;
+            // every argument read through the engine: a fact binding (?f) is the fact, a call
+            // its result (fact addresses used to throw)
+            Object first = params[0].getValue(engine, ValueType.OBJECT);
+            eq = Boolean.TRUE;
             for (int idx = 1; idx < params.length; idx++) {
-                Object right = null;
-                if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    right = n.getValue();
-                } else if (params[idx] instanceof BoundParam) {
-                    BoundParam bp = (BoundParam) params[idx];
-                    right = bp.getValue();
-                    if (right == null) {
-                        right = engine.getBinding(bp.getVariableName());
-                    }
-                } else if (params[idx] instanceof FunctionParam2) {
-                    FunctionParam2 n = (FunctionParam2) params[idx];
-                    n.setEngine(engine);
-                    n.lookUpFunction();
-                    ReturnVector rval = (ReturnVector) n.getValue();
-                    right = rval.firstReturnValue().getValue();
-                }
-                if (first == null && right != null) {
-                    eval = Boolean.FALSE;
-                    break;
-                } else if (first != null && !Evaluate.evaluate(Operator.EQUAL, first, right)) {
-                    eval = Boolean.FALSE;
+                Object right = params[idx].getValue(engine, ValueType.OBJECT);
+                if (!org.morendo.rete.Evaluate.evaluateEqual(first, right)) {
+                    eq = Boolean.FALSE;
                     break;
                 }
             }
-            eq = eval;
         }
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eq);
         ret.addReturnValue(rv);

@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.bit;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -18,34 +17,17 @@ public class BitOrFunction implements Function {
     public BitOrFunction() {}
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector returnVector = new DefaultReturnVector();
-        int value = 0;
-        if (params != null) {
-            if (params[0] instanceof ValueParam) {
-                value = ((ValueParam) params[0]).getIntValue();
-            } else if (params[0] instanceof BoundParam) {
-                Object v = ((BoundParam) params[0]).getValue(engine, ValueType.OBJECT);
-                if (v instanceof Number number) {
-                    value = (number).intValue();
-                }
-            }
-            // iterate over the parameters
-            for (int i = 1; i < params.length; i++) {
-                int intval = 0;
-                if (params[i] instanceof ValueParam) {
-                    intval = ((ValueParam) params[i]).getIntValue();
-                } else if (params[i] instanceof BoundParam) {
-                    Object v = ((BoundParam) params[0]).getValue(engine, ValueType.OBJECT);
-                    if (v instanceof Number numberValue) {
-                        intval = (numberValue).intValue();
-                    }
-                }
-                value = value | intval;
-            }
-            DefaultReturnValue returnVal =
-                    new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(value));
-            returnVector.addReturnValue(returnVal);
+        // every argument read through the engine (variables after the first, and nested calls,
+        // used to be skipped or read from the first argument)
+        if (params == null || params.length == 0) {
+            throw new IllegalArgumentException(getName() + ": expected integers");
         }
+        long value = Bits.of(engine, params[0], getName());
+        for (int i = 1; i < params.length; i++) {
+            value = value | Bits.of(engine, params[i], getName());
+        }
+        DefaultReturnVector returnVector = new DefaultReturnVector();
+        returnVector.addReturnValue(new DefaultReturnValue(ValueType.LONG_OBJECT, value));
         return returnVector;
     }
 
@@ -58,7 +40,7 @@ public class BitOrFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.INTEGER_OBJECT;
+        return ValueType.LONG_OBJECT;
     }
 
     public String toPPString(Parameter[] params, int indents) {

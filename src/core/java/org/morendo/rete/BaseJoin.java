@@ -95,6 +95,32 @@ public abstract class BaseJoin extends BaseNode {
         }
     }
 
+    /** The key under which a first join keeps the one tuple it propagated. */
+    private static final String PROPAGATED = "propagated";
+
+    /**
+     * For the first joins of exists, only and multiple, which pass on a single tuple of their own:
+     * propagates it and remembers it, so that the retract later takes back the same tuple.
+     */
+    protected void propagateTuple(Index inx, Rete engine, WorkingMemory mem)
+            throws AssertException {
+        mem.<Map<Object, Object>>getBetaLeftMemory(this).put(PROPAGATED, inx);
+        propagateAssert(inx, engine, mem);
+    }
+
+    /** Retracts the tuple {@link #propagateTuple} passed on, if there is one. */
+    protected void retractTuple(Rete engine, WorkingMemory mem) throws RetractException {
+        Object inx = mem.<Map<Object, Object>>getBetaLeftMemory(this).remove(PROPAGATED);
+        if (inx instanceof Index tuple) {
+            propagateRetract(tuple, engine, mem);
+        }
+    }
+
+    /** Whether {@link #propagateTuple} passed on a tuple that is still standing. */
+    protected boolean hasTuple(WorkingMemory mem) {
+        return mem.<Map<Object, Object>>getBetaLeftMemory(this).containsKey(PROPAGATED);
+    }
+
     /**
      * When new Successor nodes are added, we propogate the facts that matched to the new join node.
      *

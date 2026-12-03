@@ -41,7 +41,10 @@ public class DefaultRuleCompiler implements RuleCompiler {
     private Map<Template, ObjectTypeNode> inputnodes = null;
     private Module currentMod = null;
 
-    private ArrayList<CompilerListener> listener = new ArrayList<>();
+    /** Thread-safe: the GUI adds and removes listeners on the EDT while rules compile. */
+    private java.util.List<CompilerListener> listener =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
     protected boolean validate = true;
     protected TemplateValidation tval = null;
 
@@ -88,6 +91,10 @@ public class DefaultRuleCompiler implements RuleCompiler {
      * don't the next rule won't compile correctly.
      */
     public boolean addRule(Rule rule) {
+        // a rule's definition is a change of its own: the activations it makes on existing facts
+        // are the most recent, and among one change's activations definition order decides
+        rule.setOrdinal(engine.nextRuleOrdinal());
+        engine.tick();
         rule.resolveTemplates(engine);
         rule.getComplexity().calculateComplexity();
         if (!this.validate
@@ -100,6 +107,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 // we check the name of the rule to see if it is for a specific
                 // module. if it is, we have to add it to that module
                 this.setModule(rule);
+                this.removeEarlierDefinition(rule);
                 try {
                     Condition[] conds = this.getRuleConditions(rule);
                     // first we create the constraints, before creating the Conditional
@@ -108,21 +116,14 @@ public class DefaultRuleCompiler implements RuleCompiler {
                     // row index of the bindings are accurate. this makes it simpler
                     // for the rule compiler and compileJoins is cleaner and does
                     // less work.
-                    int counter = startsWithInitialFact(conds) ? 1 : 0;
+                    int[] rows = rowsOf(conds);
                     for (int idx = 0; idx < conds.length; idx++) {
                         Condition con = conds[idx];
                         // compile object conditions
                         // implement in the ObjectConditionCompiler.compile or
                         // ExistConditionCompiler.compile
-                        con.getCompiler(this).compile(con, counter, rule, rule.getRememberMatch());
-
-                        if ((con instanceof ObjectCondition)
-                                && (!((ObjectCondition) con).getNegated())) {
-                            if (!(con instanceof ExistCondition)
-                                    && !(con instanceof MultipleCondition)) {
-                                counter++;
-                            }
-                        }
+                        con.getCompiler(this)
+                                .compile(con, rows[idx], rule, rule.getRememberMatch());
                     }
                     // now we compile the joins
                     compileJoins(rule, conds);
@@ -154,9 +155,16 @@ public class DefaultRuleCompiler implements RuleCompiler {
                     log.debug(e.toString(), e);
                     this.pendingInputs.clear();
                     return false;
+                } catch (RuntimeException e) {
+                    // a rule that fails half-way must leave nothing behind: its pending inputs
+                    // would be wired in by the next rule and bring it to life
+                    this.pendingInputs.clear();
+                    currentMod.removeRule(rule, engine, engine.getWorkingMemory());
+                    throw e;
                 }
             } else if (rule.getConditions().length == 0) {
                 this.setModule(rule);
+                this.removeEarlierDefinition(rule);
                 // the rule has no LHS, this means it only has actions
                 BaseNode last = this.inputnodes.get(engine.initFact);
                 TerminalNode tnode = createTerminalNode(rule);
@@ -204,6 +212,25 @@ public class DefaultRuleCompiler implements RuleCompiler {
         return conditions;
     }
 
+    /**
+     * A defrule with the name of a rule the module already has replaces it, as in CLIPS: the old
+     * rule (every member, if it was written with an or group) is removed before the new one is
+     * compiled. The members of a new or group come one after another, so only the first one
+     * removes.
+     */
+    private void removeEarlierDefinition(Rule rule) {
+        String written = rule.getName();
+        if (rule instanceof Defrule member && member.getOrGroup() != null) {
+            if (member.getOrIndex() != 1) {
+                return;
+            }
+            written = member.getOrGroup();
+        }
+        for (Rule old : currentMod.findRules(written)) {
+            currentMod.removeRule(old, engine, engine.getWorkingMemory());
+        }
+    }
+
     public void setModule(Rule rule) {
         // we check the name of the rule to see if it is for a specific
         // module. if it is, we have to add it to that module
@@ -211,7 +238,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
             String text = rule.getName();
             String[] sp = text.split("::"); // $NON-NLS-1$
             rule.setName(sp[1]);
-            String modName = sp[0].toUpperCase();
+            String modName = sp[0]; // module names are case-sensitive, as in CLIPS
             currentMod = engine.findModule(modName);
             if (currentMod == null) {
                 engine.addModule(modName, false);
@@ -230,17 +257,22 @@ public class DefaultRuleCompiler implements RuleCompiler {
      * @param rl
      * @return
      */
+    /** An effective date, an expiration date or both: either one alone restricts the rule. */
+    private static boolean hasDates(Rule rl) {
+        return rl.getExpirationDate() > 0 || rl.getEffectiveDate() > 0;
+    }
+
     protected TerminalNode createTerminalNode(Rule rl) {
         TerminalNode tnode;
         if (rl.getModificationActions() != null && rl.getModificationActions().length > 0) {
             MLTerminalNode mlnode = new MLTerminalNode(engine.nextNodeId(), rl);
             mlnode.setNoAgenda(rl.getNoAgenda());
             tnode = mlnode;
-        } else if (rl.getNoAgenda() && rl.getExpirationDate() == 0) {
+        } else if (rl.getNoAgenda() && !hasDates(rl)) {
             tnode = new NoAgendaTNode(engine.nextNodeId(), rl);
-        } else if (rl.getNoAgenda() && rl.getExpirationDate() > 0) {
+        } else if (rl.getNoAgenda()) {
             tnode = new NoAgendaTNode2(engine.nextNodeId(), rl);
-        } else if (rl.getExpirationDate() > 0) {
+        } else if (hasDates(rl)) {
             tnode = new TerminalNode3(engine.nextNodeId(), rl);
         } else {
             tnode = new TerminalNode2(engine.nextNodeId(), rl);
@@ -287,20 +319,14 @@ public class DefaultRuleCompiler implements RuleCompiler {
      * @return
      */
     public ObjectTypeNode findObjectTypeNode(String templateName) {
-        Iterator<Template> itr = this.inputnodes.keySet().iterator();
-        Template tmpl = null;
-        while (itr.hasNext()) {
-            tmpl = itr.next();
-            if (tmpl.getName().equals(templateName)) {
-                break;
-            }
-        }
-        if (tmpl != null) {
-            return this.inputnodes.get(tmpl);
-        } else {
+        // the template the rule's pattern resolved to: MODULE::name, then the module in focus,
+        // MAIN and every other module (it used to answer the last template when none matched)
+        Template tmpl = engine.findTemplate(templateName);
+        ObjectTypeNode otn = tmpl == null ? null : this.inputnodes.get(tmpl);
+        if (otn == null) {
             log.debug(Messages.getString("RuleCompiler.deftemplate.error")); // $NON-NLS-1$
-            return null;
         }
+        return otn;
     }
 
     /**
@@ -341,7 +367,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
     public BaseAlpha2 compileConstraint(LiteralConstraint cnstr, Template templ, Rule rule) {
         BaseAlpha2 current = null;
         if (templ.getSlot(cnstr.getName()) != null) {
-            Slot sl = (Slot) templ.getSlot(cnstr.getName()).clone();
+            Slot sl = slotOf(cnstr, templ);
             Object sval = ConversionUtils.convert(sl.getValueType(), cnstr.getValue());
             sl.value = sval;
             if (rule.getRememberMatch()) {
@@ -358,7 +384,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
             current.incrementUseCount();
             // we increment the node use count when when create a new
             // AlphaNode for the LiteralConstraint
-            templ.getSlot(sl.getId()).incrementNodeCount();
+            templ.getSlot(cnstr.getName()).incrementNodeCount();
         }
         return current;
     }
@@ -376,7 +402,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
         BaseAlpha2 current = null;
         if (templ.getSlot(cnstr.getName()) != null) {
             Slot2 sl = new Slot2(cnstr.getName());
-            sl.setId(templ.getColumnIndex(cnstr.getName()));
+            sl.setId(Constraint.columnOf(cnstr, templ));
             Object sval = cnstr.getValue();
             sl.setValue(sval);
             if (rule.getRememberMatch()) {
@@ -388,7 +414,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
             current.incrementUseCount();
             // we increment the node use count when when create a new
             // AlphaNode for the LiteralConstraint
-            templ.getSlot(sl.getId()).incrementNodeCount();
+            templ.getSlot(cnstr.getName()).incrementNodeCount();
         }
         return current;
     }
@@ -406,7 +432,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
         BaseAlpha2 current = null;
         if (templ.getSlot(cnstr.getName()) != null) {
             Slot2 sl = new Slot2(cnstr.getName());
-            sl.setId(templ.getColumnIndex(cnstr.getName()));
+            sl.setId(Constraint.columnOf(cnstr, templ));
             Object sval = cnstr.getValue();
             sl.setValue(sval);
             if (rule.getRememberMatch()) {
@@ -418,7 +444,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
             current.incrementUseCount();
             // we increment the node use count when when create a new
             // AlphaNode for the LiteralConstraint
-            templ.getSlot(sl.getId()).incrementNodeCount();
+            templ.getSlot(cnstr.getName()).incrementNodeCount();
         }
         return current;
     }
@@ -449,7 +475,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 Binding bind = new Binding();
                 bind.setVarName(cnstr.getVariableName());
                 bind.setLeftRow(position);
-                bind.setLeftIndex(templ.getSlot(cnstr.getName()).getId());
+                bind.setLeftIndex(Constraint.columnOf(cnstr, templ));
                 bind.setRowDeclared(position);
                 cnstr.setFirstDeclaration(true);
                 // we only add the binding to the rule if it is bindable
@@ -465,8 +491,8 @@ public class DefaultRuleCompiler implements RuleCompiler {
             IntraFactNode ifnode = new IntraFactNode(engine.nextNodeId());
             BoundConstraint first = cnstr.getFirstIFJ();
             Binding rightbind = (rule.getBinding((String) first.getValue()));
-            Slot left = (Slot) templ.getSlot(cnstr.getName()).clone();
-            Slot right = (Slot) templ.getSlot(rightbind.getLeftIndex()).clone();
+            Slot left = slotOf(cnstr, templ);
+            Slot right = slotAt(templ, rightbind.getLeftIndex());
             ifnode.setSlot(left);
             ifnode.setRightSlot(right);
             ifnode.incrementUseCount();
@@ -505,7 +531,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 if (cnstr.reverseOperator()) {
                     oprCode = ConversionUtils.getOppositeOperatorCode(oprCode);
                 }
-                Slot sl = (Slot) templ.getSlot(cnstr.getName()).clone();
+                Slot sl = slotOf(cnstr, templ);
                 Object sval = ConversionUtils.convert(sl.getValueType(), cnstr.getValue());
                 sl.value = sval;
                 // create the alphaNode
@@ -524,58 +550,65 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 node.incrementUseCount();
                 // we increment the node use count when when create a new
                 // AlphaNode for the LiteralConstraint
-                templ.getSlot(sl.getId()).incrementNodeCount();
+                templ.getSlot(cnstr.getName()).incrementNodeCount();
             } else {
                 // the function isn't a built in predicate function that
                 // returns boolean true/false. We look up the function
                 Function f = engine.findFunction(cnstr.getFunctionName());
-                if (f != null) {
-                    // we create the alphaNode if a function is found and
-                    // the return type is either boolean primitive or object
-                    if (f.getReturnType() == ValueType.BOOLEAN_PRIM
-                            || f.getReturnType() == ValueType.BOOLEAN_OBJECT) {
-
-                        Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
-                        parameters = cnstr.getParameters().toArray(parameters);
-                        // configure the parameters
-                        compileParameters(parameters, cnstr, engine, templ, rule);
-
-                        AlphaNodePredConstr node =
-                                new AlphaNodePredConstr(engine.nextNodeId(), f, parameters);
-                        node.slot = (Slot) templ.getSlot(cnstr.getName());
-                        node.incrementUseCount();
-                        current = node;
-                    } else {
-                        // the function doesn't return boolean, so we have to notify
-                        // the listeners the condition is not valid
-                        CompileEvent ce =
-                                new CompileEvent(this, CompileEvent.Kind.FUNCTION_INVALID);
-                        ce.setMessage(
-                                INVALID_FUNCTION
-                                        + " "
-                                        + f.getName()
-                                        + " "
-                                        + f.getReturnType()); // $NON-NLS-1$
-                        this.notifyListener(ce);
-                    }
-                } else {
-                    // we need to notify listeners the function wasn't found
-                    CompileEvent ce = new CompileEvent(this, CompileEvent.Kind.FUNCTION_NOT_FOUND);
-                    ce.setMessage(FUNCTION_NOT_FOUND + " " + cnstr.getFunctionName());
-                    this.notifyListener(ce);
+                if (f == null) {
+                    throw new IllegalArgumentException(
+                            FUNCTION_NOT_FOUND + " " + cnstr.getFunctionName());
                 }
+                // any function may test the slot: deffunctions, evenp, member$, ... The value
+                // is true unless it is FALSE, as in CLIPS
+                Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
+                parameters = cnstr.getParameters().toArray(parameters);
+                // configure the parameters
+                compileParameters(parameters, cnstr, engine, templ, rule);
+
+                AlphaNodePredConstr node =
+                        new AlphaNodePredConstr(engine.nextNodeId(), f, parameters);
+                node.slot = slotOf(cnstr, templ);
+                node.incrementUseCount();
+                current = node;
             }
         }
         Binding bind = new Binding();
         bind.setVarName(cnstr.getVariableName());
         bind.setLeftRow(position);
-        bind.setLeftIndex(templ.getSlot(cnstr.getName()).getId());
+        bind.setLeftIndex(Constraint.columnOf(cnstr, templ));
         bind.setRowDeclared(position);
         // we only add the binding to the map if it doesn't already exist
         if (rule.getBinding(cnstr.getVariableName()) == null) {
             rule.addBinding(cnstr.getVariableName(), bind);
         }
         return current;
+    }
+
+    /**
+     * A node's copy of the slot a constraint tests: the template's slot, or a field of a multislot
+     * pattern, at a column after the template's slots.
+     */
+    public static Slot slotOf(Constraint c, Template templ) {
+        if (c.getColumn() >= 0) {
+            return field(c.getName(), c.getColumn());
+        }
+        return (Slot) templ.getSlot(c.getName()).clone();
+    }
+
+    /** A node's copy of the slot at a column, a field of a multislot pattern past the slots. */
+    public static Slot slotAt(Template templ, int column) {
+        if (column < templ.getNumberOfSlots()) {
+            return (Slot) templ.getSlot(column).clone();
+        }
+        return field("field", column);
+    }
+
+    private static Slot field(String name, int column) {
+        Slot sl = new Slot(name);
+        sl.setId(column);
+        sl.setValueType(ValueType.OBJECT);
+        return sl;
     }
 
     public void compileParameters(
@@ -589,7 +622,8 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 fp.configure(engine, rule);
             }
         }
-        constraint.bindOwnVariable(parameters, template.getSlot(constraint.getName()).getId());
+        constraint.bindOwnVariable(parameters, Constraint.columnOf(constraint, template));
+        constraint.bindLocalVariables(parameters);
     }
 
     public void compileJoins(Rule rule, Condition[] conds) throws AssertException {
@@ -599,9 +633,12 @@ public class DefaultRuleCompiler implements RuleCompiler {
         // only if there's more than 1 condition do we attempt to
         // create the join nodes. A rule with just 1 condition has
         // no joins
-        if (conds.length > 1) {
+        boolean testFirst = conds.length > 0 && conds[0] instanceof TestCondition;
+        if (conds.length > 1 || testFirst) {
+            int[] rows = rowsOf(conds);
             int start = 1;
-            if (isNegatedPattern(conds[0])) {
+            if (isNegatedPattern(conds[0]) || testFirst) {
+                // a (test ...) first is evaluated against the initial fact as well
                 // (not ...) first: the rule starts from the initial fact, row 0 of its tuples,
                 // and the negated pattern is its first join
                 prevCE = initialFactCondition();
@@ -618,12 +655,13 @@ public class DefaultRuleCompiler implements RuleCompiler {
             for (int idx = start; idx < conds.length; idx++) {
                 Condition cdt = conds[idx];
 
-                if (idx == 0) {
+                if (idx == 0 && !testFirst) {
                     // nothing precedes the negated pattern, so it joins on nothing
                     joinNode = new NotJoin(engine.nextNodeId());
                     joinNode.setBindings(new Binding[0]);
                 } else {
-                    joinNode = cdt.getCompiler(this).compileJoin(cdt, idx, rule, prevCE);
+                    // the condition's row in the tuple, not its index among the conditions
+                    joinNode = cdt.getCompiler(this).compileJoin(cdt, rows[idx], rule, prevCE);
                 }
                 cdt.getCompiler(this).connectJoinNode(prevCE, cdt, prevJoinNode, joinNode);
 
@@ -638,6 +676,29 @@ public class DefaultRuleCompiler implements RuleCompiler {
     }
 
     /** A plain negated pattern, (not (template ...)). */
+    /**
+     * The row each condition's fact takes in the rule's tuples (for a not, test or exists that adds
+     * no fact, the row the fact being tested is put at, which is the width of the tuple). A
+     * positive pattern adds a row. An exists or multiple adds none, except as the first condition
+     * of several, where its join passes on the matching fact as the tuple's first row.
+     */
+    static int[] rowsOf(Condition[] conds) {
+        int[] rows = new int[conds.length];
+        int counter = startsWithInitialFact(conds) ? 1 : 0;
+        for (int idx = 0; idx < conds.length; idx++) {
+            rows[idx] = counter;
+            Condition con = conds[idx];
+            if (con instanceof ObjectCondition oc && !oc.getNegated()) {
+                boolean quantifier =
+                        con instanceof ExistCondition || con instanceof MultipleCondition;
+                if (!quantifier || (idx == 0 && conds.length > 1)) {
+                    counter++;
+                }
+            }
+        }
+        return rows;
+    }
+
     static boolean isNegatedPattern(Condition condition) {
         return condition.getClass() == ObjectCondition.class
                 && ((ObjectCondition) condition).getNegated();
@@ -651,6 +712,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
         return conds.length > 0
                 && (conds[0] instanceof ForallCondition
                         || conds[0] instanceof NotAndCondition
+                        || conds[0] instanceof TestCondition
                         || (conds.length > 1 && isNegatedPattern(conds[0])));
     }
 

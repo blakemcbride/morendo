@@ -16,9 +16,7 @@
  */
 package org.morendo.rete;
 
-import org.morendo.rule.Condition;
 import org.morendo.rule.Defrule;
-import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.Rule;
 
 import java.io.File;
@@ -28,10 +26,12 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * @author Peter Lin
@@ -186,42 +186,25 @@ public class Defmodule implements Module {
         }
     }
 
-    /** Remove a rule from this module */
+    /**
+     * Remove a rule from this module. The rule's terminal node is detached, then every node of the
+     * network that no longer leads anywhere (no successors) is taken out, from the bottom up: the
+     * rule's own joins and sub-networks go, and a node another rule still uses keeps its other
+     * successors and stays. This needs no knowledge of how the rule was compiled, so it holds for
+     * every kind of conditional element and for nodes shared between rules.
+     */
     public void removeRule(Rule rl, Rete engine, WorkingMemory mem) {
         this.rules.remove(rl.getName());
-        // we should iterate over the nodes of the rule and remove
-        // them if they are not shared
-        Condition[] cnds = rl.getConditions();
-        // first remove the alpha nodes
-        for (int idx = 0; idx < cnds.length; idx++) {
-            Condition cnd = cnds[idx];
-            if (cnd instanceof ObjectCondition oc) {
-                String templ = oc.getTemplateName();
-                Deftemplate temp = (Deftemplate) this.deftemplates.get(templ);
-                ObjectTypeNode otn = mem.getRuleCompiler().getObjectTypeNode(temp);
-                removeAlphaNodes(oc.getNodes(), otn);
+        TerminalNode terminal = rl.getTerminalNode();
+        Set<BaseNode> visited = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Object otn : engine.getRootNode().getObjectTypeNodes().values()) {
+            // the rule network only: queries keep their own networks
+            if (otn instanceof ObjectTypeNode typeNode) {
+                prune(typeNode, terminal, visited, mem);
             }
         }
-        // now remove the betaNodes, since the engine currently
-        // doesn't share the betaNodes, we can just remove it
-        List<?> bjl = rl.getJoins();
-
-        for (int idx = 0; idx < bjl.size(); idx++) {
-            BaseJoin bjoin = (BaseJoin) bjl.get(idx);
-            Condition cnd = cnds[idx + 1];
-            if (cnd instanceof ObjectCondition oc) {
-                String templ = oc.getTemplateName();
-                Deftemplate temp = (Deftemplate) this.deftemplates.get(templ);
-                ObjectTypeNode otn = mem.getRuleCompiler().getObjectTypeNode(temp);
-                otn.removeNode(bjoin);
-            }
-        }
-        // the rule's tuples may reach its terminal node without passing a node removed above:
-        // from the initial fact, or through the sub-network of a forall or (not (and ...)).
-        // Detach the terminal node itself so that nothing activates the rule any more.
-        BaseNode last = rl.getLastNode();
-        if (last != null && rl.getTerminalNode() != null) {
-            last.removeNode(rl.getTerminalNode());
+        if (terminal != null) {
+            mem.removeNodeMemories(terminal);
         }
         // and the activations it already has would still fire
         for (Activation act : this.activations.activations()) {
@@ -231,16 +214,29 @@ public class Defmodule implements Module {
         }
     }
 
-    protected void removeAlphaNodes(List<?> nodes, ObjectTypeNode otn) {
-        BaseNode prev = otn;
-        for (int idx = 0; idx < nodes.size(); idx++) {
-            BaseNode node = (BaseNode) nodes.get(idx);
-            if (node.useCount > 1) {
-                node.decrementUseCount();
-            } else {
-                prev.removeNode(node);
+    /**
+     * Takes the terminal node out of the successors below node, and every successor that is left
+     * with no successors of its own (other than terminal nodes, which are the ends of rules).
+     */
+    private static void prune(
+            BaseNode node, TerminalNode terminal, Set<BaseNode> visited, WorkingMemory mem) {
+        for (Object next : node.getSuccessorNodes().clone()) {
+            BaseNode child = (BaseNode) next;
+            if (child == terminal) {
+                node.removeNode(child);
+                continue;
             }
-            prev = node;
+            if (visited.add(child)) {
+                prune(child, terminal, visited, mem);
+            }
+            // the left input adapter of the initial fact is made with its type node and is
+            // looked up by later rules, so it stays
+            if (!(child instanceof TerminalNode)
+                    && !(child instanceof IFLIANode)
+                    && child.getSuccessorNodes().length == 0) {
+                node.removeNode(child);
+                mem.removeNodeMemories(child);
+            }
         }
     }
 

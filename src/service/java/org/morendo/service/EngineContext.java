@@ -17,7 +17,6 @@
 
 package org.morendo.service;
 
-import org.morendo.rete.Fact;
 import org.morendo.rete.Rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
@@ -54,7 +53,7 @@ public interface EngineContext {
      * @param isStatic
      * @param isShadowed
      */
-    void assertObject(Fact data, boolean isStatic, boolean isShadowed) throws AssertException;
+    void assertObject(Object data, boolean isStatic, boolean isShadowed) throws AssertException;
 
     /**
      * Add a list of java objects to the rule engine
@@ -63,8 +62,7 @@ public interface EngineContext {
      * @param isStatic
      * @param isShadowed
      */
-    void asssertObjects(List<Fact> data, boolean isStatic, boolean isShadowed)
-            throws AssertException;
+    void asssertObjects(List<?> data, boolean isStatic, boolean isShadowed) throws AssertException;
 
     /**
      * Remove the object from the rule engine

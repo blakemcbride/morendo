@@ -86,7 +86,9 @@ public class EngineOutput {
                 new MessageEvent(
                         MessageEvent.Type.ENGINE,
                         msg,
-                        "t".equals(output) ? router.getCurrentChannelId() : output));
+                        // every name that is not an open file goes to the channel that sent the
+                        // command (posted under the router name, it reached no channel)
+                        router.getCurrentChannelId()));
         for (PrintWriter writer : this.consoles.values()) {
             writer.write(msg);
             writer.flush();

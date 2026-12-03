@@ -22,8 +22,10 @@ Input is collected until the parentheses balance, ignoring parentheses
 inside strings and after \fn{;;}; the prompt changes to \fn{...} while an
 expression is incomplete. Each complete expression is sent to the engine
 and everything the engine prints in response, followed by the
-expression's value, is written to the terminal. Errors print the
-exception with a short stack trace and the shell continues. Ctrl-C
+expression's value, is written to the terminal. An error prints one
+line, \fn{[ERROR]} and its message, and the shell continues; start the
+JVM with \fn{-Dmorendo.stacktrace=true} to see the Java stack trace
+too. Ctrl-C
 discards a half-typed expression; Ctrl-D, the end of piped input, or
 \fn{(exit)} ends the session. Nothing calls \fn{System.exit}: \fn{exit}
 closes the engine, and the shell stops when it notices.

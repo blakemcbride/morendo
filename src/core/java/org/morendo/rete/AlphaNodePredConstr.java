@@ -92,8 +92,7 @@ public class AlphaNodePredConstr extends BaseAlpha {
             }
         }
         ReturnVector rv = this.function.executeFunction(engine, this.params);
-        ReturnValue rval = rv.firstReturnValue();
-        return rval.getBooleanValue();
+        return org.morendo.rete.functions.Truth.isTrue(rv);
     }
 
     public CompositeIndex getHashIndex() {
@@ -126,7 +125,8 @@ public class AlphaNodePredConstr extends BaseAlpha {
                     buf.append(' ');
                 }
                 if (p instanceof BoundParam bp) {
-                    buf.append('?').append(bp.getVariableName());
+                    // the column too: the same text reads other slots in another pattern
+                    buf.append('?').append(bp.getVariableName()).append('@').append(bp.getColumn());
                 } else if (p instanceof FunctionParam2 fp) {
                     buf.append(fp.getFunctionName()).append(callText(fp.getParameters()));
                 } else if (p instanceof ValueParam vp) {

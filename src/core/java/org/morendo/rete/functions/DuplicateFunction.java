@@ -64,13 +64,8 @@ public class DuplicateFunction implements RuleFunction {
             try {
                 if (fact == null) {
                     // at the shell the variable holds the id the assert returned
-                    fact =
-                            (Deffact)
-                                    engine.getFactById(
-                                            Long.parseLong(
-                                                    String.valueOf(
-                                                            engine.getBinding(
-                                                                    bp.getVariableName()))));
+                    // or, in a deffunction, the fact a rule passed: any form FactLookup knows
+                    fact = (Deffact) FactLookup.find(engine, bp);
                 }
                 if (fact != null && fact.getObjectInstance() == null) {
                     // first retract the fact

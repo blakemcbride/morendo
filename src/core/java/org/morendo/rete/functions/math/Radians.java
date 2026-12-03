@@ -51,20 +51,19 @@ public class Radians implements Function {
         BigDecimal bdval = new BigDecimal(0);
         if (params != null) {
             if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                bdval = n.getBigDecimalValue();
+                bdval = Numbers.of(engine, params[0], getName());
             } else if (params[0] instanceof BoundParam) {
                 BoundParam bp = (BoundParam) params[0];
-                bdval = (BigDecimal) engine.getBinding(bp.getVariableName());
+                bdval = Numbers.toBigDecimal(engine.getBinding(bp.getVariableName()), getName());
             } else if (params[0] instanceof FunctionParam2) {
                 FunctionParam2 n = (FunctionParam2) params[0];
                 n.setEngine(engine);
                 n.lookUpFunction();
                 ReturnVector rval = (ReturnVector) n.getValue();
-                bdval = rval.firstReturnValue().getBigDecimalValue();
+                bdval = Numbers.toBigDecimal(rval.firstReturnValue().getValue(), getName());
             }
             double bdh = bdval.doubleValue();
-            bdval = BigDecimal.valueOf(java.lang.Math.toRadians(bdh));
+            bdval = Numbers.finite(java.lang.Math.toRadians(bdh), getName());
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);

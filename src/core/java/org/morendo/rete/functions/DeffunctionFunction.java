@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -49,17 +50,26 @@ public class DeffunctionFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector ret = new DefaultReturnVector();
         Boolean add = Boolean.FALSE;
-        if (engine.findFunction(this.name) == null) {
+        Function existing = engine.findFunction(this.name);
+        if (existing != null && !(existing instanceof InterpretedFunction)) {
+            engine.writeMessage(
+                    "Cannot redefine the built-in function " + this.name + Constants.LINEBREAK,
+                    Constants.DEFAULT_OUTPUT);
+        } else {
+            // a new definition replaces an earlier deffunction of the same name
             // first we get the actual function from the shell function
             Function[] functions = new Function[this.functions.size()];
             Parameter[][] parameters = new Parameter[this.functions.size()][];
+            String[] names = new String[this.functions.size()];
             for (int i = 0; i < functions.length; ++i) {
                 ShellFunction sf = (ShellFunction) this.functions.get(i);
                 functions[i] = engine.findFunction(sf.getName());
                 parameters[i] = sf.getParameters();
+                names[i] = sf.getName();
             }
             InterpretedFunction intrfunc =
                     new InterpretedFunction(this.name, this.parameters, functions, parameters);
+            intrfunc.setFunctionNames(names);
             intrfunc.configureFunction(engine);
             engine.declareFunction(intrfunc);
             add = Boolean.TRUE;

@@ -27,7 +27,6 @@ import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 /**
  * @author Peter Lin
@@ -52,31 +51,24 @@ public class Divide implements Function {
      * repeating sequences like 1/3
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        BigDecimal bdval = null;
-        if (params != null) {
-            if (params[0] instanceof ValueParam) {
-                bdval = params[0].getBigDecimalValue();
-            } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
+        if (params == null || params.length == 0) {
+            throw new IllegalArgumentException("/: expected numbers");
+        }
+        BigDecimal bdval = Numbers.of(engine, params[0], getName());
+        for (int idx = 1; idx < params.length; idx++) {
+            BigDecimal bd = Numbers.of(engine, params[idx], getName());
+            if (bd.signum() == 0) {
+                throw new IllegalArgumentException("/: division by zero");
             }
-            for (int idx = 1; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    BigDecimal bd = n.getBigDecimalValue();
-                    bdval = bdval.divide(bd, 20, RoundingMode.DOWN);
-                } else {
-                    BigDecimal bd =
-                            new BigDecimal(
-                                    params[idx].getValue(engine, ValueType.BIG_DECIMAL).toString());
-                    bdval = bdval.divide(bd, 20, RoundingMode.DOWN);
-                }
-            }
+            bdval = bdval.divide(bd, java.math.MathContext.DECIMAL64);
+        }
+        // a float, as in CLIPS: (/ 7 2) is 3.5 and (/ 4 2) 2.0 (it used to keep 20 decimals)
+        bdval = bdval.stripTrailingZeros();
+        if (bdval.scale() < 1) {
+            bdval = bdval.setScale(1);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.DOUBLE_PRIM, bdval);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval));
         return ret;
     }
 

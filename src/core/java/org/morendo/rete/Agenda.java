@@ -84,9 +84,16 @@ public class Agenda {
      * @param actv
      */
     public void addActivation(Activation actv) {
-        if (!this.startReset) {
+        // activations made while a reset retracts facts are queued like any other: their
+        // terminal node has already recorded them, and the reset's retracts take them off
+        // again (skipping them here left entries the list then failed to remove)
+        {
             // the implementation should get the current focus from Rete
             // and then add the activation to the Module.
+            if (actv instanceof LinkedActivation la) {
+                // the change that made it and its place among that change's activations
+                la.stamp(engine.changeClock(), engine.nextActivationSequence());
+            }
             if (watch) {
                 engine.writeMessage("=> " + actv.toPPString() + Constants.LINEBREAK, "t");
             }

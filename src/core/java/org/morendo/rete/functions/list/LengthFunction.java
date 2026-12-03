@@ -1,6 +1,6 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -9,8 +9,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.util.List;
 
 /**
  * Function for creating a multislot with 1 or more literals
@@ -27,30 +25,24 @@ public class LengthFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        int size = 0;
-        Object val = null;
-        if (params != null && params.length == 1) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[0] instanceof ValueParam) {
-                val = params[0].getValue();
-            } else {
-                val = params[0].getValue(engine, ValueType.ARRAY);
-            }
-            if (val.getClass().isArray()) {
-                Object[] ary = (Object[]) val;
-                size = ary.length;
-            }
-            if (val instanceof List<?>) {
-                size = ((List<?>) val).size();
-            }
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one argument");
         }
-        DefaultReturnValue rv =
-                new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(size));
-        ret.addReturnValue(rv);
+        // the number of elements of a list; the number of characters of a string or symbol, as
+        // in CLIPS (it used to be 0)
+        Object val = params[0].getValue(engine, ValueType.OBJECT);
+        int size;
+        if (val instanceof Object[] ary) {
+            size = ary.length;
+        } else if (val instanceof java.util.List<?> list) {
+            size = list.size();
+        } else if (val == null || Constants.NIL_SYMBOL.equals(val)) {
+            size = 0;
+        } else {
+            size = val.toString().length();
+        }
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.INTEGER_OBJECT, Integer.valueOf(size)));
         return ret;
     }
 

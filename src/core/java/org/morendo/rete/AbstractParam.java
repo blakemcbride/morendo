@@ -48,83 +48,76 @@ public abstract sealed class AbstractParam implements Parameter
     }
 
     /**
+     * The value the typed getters below read, computed once per call: {@link #getValue()}, or for a
+     * function call the first value it returns (see {@link FunctionParam2}).
+     */
+    protected Object scalarValue() {
+        return getValue();
+    }
+
+    /**
      * the implementation will check if the value is a String. if it is, it casts the object to a
      * String, otherwise it calls the object's toString() method.
      */
     public String getStringValue() {
-        Object value = getValue();
-        if (value != null) {
-            return getValue().toString();
-        } else {
-            return "";
-        }
+        Object value = scalarValue();
+        return value != null ? value.toString() : "";
     }
 
     // --- methods for getting the value --- //
 
     /** */
     public boolean getBooleanValue() throws ClassCastException {
-        if (getValue() != null && !(getValue() instanceof Boolean)) {
-            Boolean b = Boolean.valueOf((getStringValue()));
-            return b.booleanValue();
+        Object value = scalarValue();
+        if (value != null && !(value instanceof Boolean)) {
+            return Boolean.parseBoolean(value.toString());
         } else {
-            return ((Boolean) getValue()).booleanValue();
+            return ((Boolean) value).booleanValue();
         }
+    }
+
+    private static Number number(Object value) throws NumberFormatException {
+        if (value != null && !(value instanceof Number)) {
+            throw new NumberFormatException("Value is not a number");
+        }
+        return (Number) value;
     }
 
     public int getIntValue() throws NumberFormatException {
-        if (getValue() != null && !(getValue() instanceof Number)) {
-            throw new NumberFormatException("Value is not a number");
-        } else {
-            return ((Number) getValue()).intValue();
-        }
+        return number(scalarValue()).intValue();
     }
 
     public short getShortValue() throws NumberFormatException {
-        if (getValue() != null && !(getValue() instanceof Number)) {
-            throw new NumberFormatException("Value is not a number");
-        } else {
-            return ((Number) getValue()).shortValue();
-        }
+        return number(scalarValue()).shortValue();
     }
 
     public long getLongValue() throws NumberFormatException {
-        if (getValue() != null && !(getValue() instanceof Number)) {
-            throw new NumberFormatException("Value is not a number");
-        } else {
-            return ((Number) getValue()).longValue();
-        }
+        return number(scalarValue()).longValue();
     }
 
     public float getFloatValue() throws NumberFormatException {
-        if (getValue() != null && !(getValue() instanceof Number)) {
-            throw new NumberFormatException("Value is not a number");
-        } else {
-            return ((Number) getValue()).floatValue();
-        }
+        return number(scalarValue()).floatValue();
     }
 
     public double getDoubleValue() throws NumberFormatException {
-        if (getValue() != null && !(getValue() instanceof Number)) {
-            throw new NumberFormatException("Value is not a number");
-        } else {
-            return ((Number) getValue()).doubleValue();
-        }
+        return number(scalarValue()).doubleValue();
     }
 
     public BigInteger getBigIntegerValue() throws NumberFormatException {
-        if (getValue() != null && (getValue() instanceof BigInteger)) {
-            return (BigInteger) getValue();
+        Object value = scalarValue();
+        if (value instanceof BigInteger big) {
+            return big;
         } else {
-            return new BigInteger(getValue().toString());
+            return new BigInteger(value.toString());
         }
     }
 
     public BigDecimal getBigDecimalValue() throws NumberFormatException {
-        if (getValue() != null && (getValue() instanceof BigDecimal)) {
-            return (BigDecimal) getValue();
+        Object value = scalarValue();
+        if (value instanceof BigDecimal big) {
+            return big;
         } else {
-            return new BigDecimal(getValue().toString());
+            return new BigDecimal(value.toString());
         }
     }
 }

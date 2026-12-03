@@ -126,10 +126,13 @@ public class FunctionAction implements Action {
         }
         // in the case of Assert, we do further compilation
         if (this.faction instanceof AssertFunction) {
-            Deftemplate tmpl =
-                    (Deftemplate)
-                            engine.getCurrentFocus()
-                                    .getTemplate(this.parameters[0].getStringValue());
+            // MODULE::name, the module in focus, MAIN, then any module: a rule of one module may
+            // assert a template of MAIN
+            String name = this.parameters[0].getStringValue();
+            Deftemplate tmpl = (Deftemplate) engine.findTemplate(name);
+            if (tmpl == null) {
+                throw new IllegalArgumentException("assert: no template named " + name);
+            }
             Deffact fact = (Deffact) tmpl.createFact((Object[]) this.parameters[1].getValue(), -1);
             fact.compileBinding(util);
             this.parameters = new ValueParam[1];

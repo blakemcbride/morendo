@@ -41,6 +41,8 @@ import org.morendo.rule.Action;
 import org.morendo.rule.AndCondition;
 import org.morendo.rule.AndLiteralConstraint;
 import org.morendo.rule.BoundConstraint;
+import org.morendo.rule.Constraint;
+import org.morendo.rule.MultifieldConstraint;
 import org.morendo.rule.Condition;
 import org.morendo.rule.Constraint;
 import org.morendo.rule.Defrule;
@@ -94,6 +96,7 @@ public class CLIPSParser {
                 return getToken(i + 1).kind == LBRACE
                         && (getToken(i + 2).kind == AND1 || startsConditionalElement(i + 2));
             case OR1:
+            case AND1:
                 return getToken(i + 1).kind == LBRACE && startsConditionalElement(i + 2);
             case TEST:
             case EXISTS:
@@ -106,6 +109,104 @@ public class CLIPSParser {
             default:
                 return false;
         }
+    }
+
+    /**
+     * Lowers an &amp; chain on one slot, (age ?a&amp;~0), (x 5&amp;?v), (x ~?a&amp;~?b): the first
+     * positive variable binds the slot and the other variables compare with it (intra-fact or,
+     * when another pattern bound them, joins); every literal is a literal constraint of its own.
+     * A chain of literals only stays an AndLiteralConstraint.
+     */
+    private void addAndChain(List<Object> list, String slot, Object head, boolean headNegated,
+            List<Object> rest) {
+        List<Object> all = new ArrayList<Object>();
+        if (head instanceof String && ((String) head).startsWith("?")) {
+            BoundConstraint hb = new BoundConstraint();
+            hb.setValue(((String) head).substring(1));
+            hb.setNegated(headNegated);
+            all.add(hb);
+        } else {
+            all.add(new MultiValue(head, headNegated));
+        }
+        all.addAll(rest);
+        boolean anyVariable = false;
+        for (Object o : all) {
+            anyVariable |= o instanceof BoundConstraint;
+        }
+        if (!anyVariable) {
+            AndLiteralConstraint andc = new AndLiteralConstraint();
+            andc.setName(slot);
+            for (Object o : all) {
+                andc.addValue((MultiValue) o);
+            }
+            list.add(andc);
+            return;
+        }
+        BoundConstraint binder = null;
+        List<Object> others = new ArrayList<Object>();
+        for (Object o : all) {
+            if (o instanceof BoundConstraint) {
+                BoundConstraint bc = (BoundConstraint) o;
+                if (binder == null && !bc.getNegated()) {
+                    binder = bc;
+                } else {
+                    others.add(bc);
+                }
+            } else {
+                MultiValue mv = (MultiValue) o;
+                LiteralConstraint vc = new LiteralConstraint();
+                vc.setName(slot);
+                vc.setValue(mv.getValue());
+                vc.setNegated(mv.getNegated());
+                list.add(vc);
+            }
+        }
+        if (binder == null) {
+            // only negated variables: the slot gets a variable of its own to compare with
+            binder = new BoundConstraint();
+            binder.setValue("_c" + (++returnValueCounter));
+        }
+        binder.setName(slot);
+        if (!others.isEmpty()) {
+            binder.setIntraFactJoin(true);
+            binder.addIntrFactJoin(others);
+        }
+        list.add(binder);
+    }
+
+    /**
+     * The constraints of one slot of a pattern: a single constraint as it was parsed, or a
+     * sequence of fields (two or more, none, or a wildcard) as a MultifieldConstraint, which the
+     * rule compiler matches against a multislot's list.
+     */
+    private static void addSlotPattern(List<Object> list, String slot,
+            List<List<Object>> elements, List<Boolean> multi, Token first, Token end) {
+        if (elements.size() == 1 && !elements.get(0).isEmpty()) {
+            list.addAll(elements.get(0));
+            return;
+        }
+        MultifieldConstraint mc = new MultifieldConstraint();
+        mc.setName(slot);
+        for (int idx = 0; idx < elements.size(); idx++) {
+            List<Constraint> field = new ArrayList<Constraint>();
+            for (Object c : elements.get(idx)) {
+                field.add((Constraint) c);
+            }
+            mc.addElement(multi.get(idx).booleanValue(), field);
+        }
+        // the elements as written: tokens that touch stay together, ?x&:(> ?x 3)
+        StringBuilder text = new StringBuilder();
+        Token previous = null;
+        for (Token t = first; t != null && t != end; t = t.next) {
+            if (previous != null && !(t.beginLine == previous.endLine
+                    && t.beginColumn == previous.endColumn + 1)) {
+                text.append(' ');
+            }
+            text.append(t.image);
+            previous = t;
+        }
+        mc.setText(text.toString());
+        list.add(mc);
     }
 
     /** A (not (and ...)) group from its parsed elements: patterns, tests and nested groups. */
@@ -186,9 +287,9 @@ TOKEN :
 | < INTEGER_LITERAL: ("-")? ["0"-"9"] (["0"-"9"])* >
 |
   < FLOATING_POINT_LITERAL:
-        (("-")? ["0"-"9"])+ "." (["0"-"9"])* (<EXPONENT>)?
+        ("-")? (["0"-"9"])+ "." (["0"-"9"])* (<EXPONENT>)?
       |("-")? "." (["0"-"9"])+ (<EXPONENT>)?
-      | (("-")? ["0"-"9"])+ <EXPONENT>
+      | ("-")? (["0"-"9"])+ <EXPONENT>
   >
 | < #EXPONENT: ["e","E"] (["+","-"])? (["0"-"9"])+ >
 |
@@ -200,6 +301,8 @@ TOKEN :
 | < BIND2: ("?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*"&:") >
 | < BIND3: ("?*"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*"*") >
 | < BIND4: ("$?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*) >
+| < WILD: "?" >
+| < MWILD: "$?" >
 | < BINDING: "bind" >
 | < BOOLEAN: "BOOLEAN" >
 | < AGGREGATE: "aggregate" >
@@ -268,6 +371,7 @@ TOKEN :
 | < SEMICOLON: ";" >
 | < PLUS: "+" >
 | < MINUS: "-" >
+| < POWER: "**" >
 | < MULTIPLY: "*" >
 | < DIVIDE: "/" >
 | < GT1: ">" >
@@ -475,7 +579,7 @@ Object expr() :
 }
 {
   exp = <ASSERT> <LBRACE> exp2 = <IDENTIFIER>
-  (assertContents(list))+ <RBRACE>
+  (assertContents(list))* <RBRACE>
   {
     func = new ShellFunction();
     func.setName(exp.image);
@@ -488,7 +592,7 @@ Object expr() :
   }
 |
   exp = <ASSERTTEMPORAL> <LBRACE> exp2 = <IDENTIFIER>
-  (assertContents(list))+ <RBRACE>
+  (assertContents(list))* <RBRACE>
   {
     func = new ShellFunction();
     func.setName(exp.image);
@@ -671,6 +775,7 @@ Object expr() :
   (exp = <PLUS>|
    exp = <MINUS>|
    exp = <MULTIPLY>|
+   exp = <POWER>|
    exp = <DIVIDE>|
    exp = <GT1>|
    exp = <LT1>|
@@ -752,6 +857,14 @@ void valueParams(List<Object> list) :
     } else {
       vp.setValue(exp);
     }
+    list.add(vp);
+  }
+|
+  tok = keywordSymbol()
+  {
+    vp = new ValueParam();
+    vp.setValueType(ValueType.STRING);
+    vp.setValue(tok.image);
     list.add(vp);
   }
 |
@@ -870,7 +983,7 @@ ValueParam[] assertBody() :
   ValueParam[] param = null;
 }
 {
-  <LBRACE> exp = <IDENTIFIER> (assertContents(tokens))+ <RBRACE>
+  <LBRACE> exp = <IDENTIFIER> (assertContents(tokens))* <RBRACE>
   {
     param = new ValueParam[2];
     param[0] = new ValueParam(ValueType.STRING,exp.image);
@@ -912,32 +1025,8 @@ Object checkMultiSlot() :
   ArrayList<Object> artokens = new ArrayList<Object>();
 }
 {
-  LOOKAHEAD(<IDENTIFIER><IDENTIFIER>) (arrayType(artokens))+
-  {
-    return artokens.toArray();
-  }
-|
-  LOOKAHEAD(<STRING_LITERAL><STRING_LITERAL>) (arrayType(artokens))+
-  {
-    return artokens.toArray();
-  }
-|
-  LOOKAHEAD(<INTEGER_LITERAL><INTEGER_LITERAL>) (arrayType(artokens))+
-  {
-    return artokens.toArray();
-  }
-|
-  LOOKAHEAD(<FLOATING_POINT_LITERAL><FLOATING_POINT_LITERAL>) (arrayType(artokens))+
-  {
-    return artokens.toArray();
-  }
-|
-  LOOKAHEAD(<BIND><BIND>) (arrayType(artokens))+
-  {
-    return artokens.toArray();
-  }
-|
-  LOOKAHEAD(<BIND3><BIND3>) (arrayType(artokens))+
+  // two or more values make a list, of any mix of types: (m a 1 "b")
+  LOOKAHEAD(arrayType(artokens) arrayType(artokens)) (arrayType(artokens))+
   {
     return artokens.toArray();
   }
@@ -977,7 +1066,8 @@ Object slotValueType() :
       return engine.getDefglobalValue(btoken.image);
     } else {
       BoundParam bp = new BoundParam();
-      bp.setVariableName(btoken.image);
+      // $?x is the variable x (it used to be looked up as "$?x" and give nil)
+      bp.setVariableName(btoken.kind == BIND4 ? btoken.image.substring(1) : btoken.image);
       return bp;
     }
   }
@@ -995,6 +1085,32 @@ Object slotValueType() :
   btoken = <IDENTIFIER>
   {
     return btoken.image;
+  }
+|
+  btoken = keywordSymbol()
+  {
+    return btoken.image;
+  }
+|
+  // (slot nil): the slot holds nil, not its default
+  <NIL>
+  {
+    return Constants.NIL_SYMBOL;
+  }
+}
+
+// words the grammar reserves that are ordinary symbols where a value is expected
+Token keywordSymbol() :
+{
+  Token t;
+}
+{
+  ( t = <TEST> | t = <SLOT> | t = <TYPEDEF> | t = <SEND> | t = <SYMBOL> | t = <STRING>
+  | t = <INTEGER> | t = <FLOAT> | t = <DOUBLE> | t = <LONG> | t = <SHORT> | t = <NUMBER>
+  | t = <BOOLEAN> | t = <COMMAND> | t = <AGGREGATE> | t = <LOGICAL> | t = <DEFAULTVALUE>
+  | t = <MULTISLOT> | t = <SALIENCE> | t = <DECLARE> | t = <TEMPORAL> | t = <DEFFACTS> )
+  {
+    return t;
   }
 }
 
@@ -1028,9 +1144,32 @@ void arrayType(List<Object> tokens) :
     }
   }
 |
+  // $?x among other values: its fields take its place, (items ?n $?x)
+  tval = <BIND4>
+  {
+    BoundParam mbp = new BoundParam();
+    mbp.setVariableName(tval.image.substring(1));
+    tokens.add(mbp);
+  }
+|
   val = typeExpr()
   {
     tokens.add(val);
+  }
+|
+  tval = keywordSymbol()
+  {
+    tokens.add(tval.image);
+  }
+|
+  val = trueFalse()
+  {
+    tokens.add(val);
+  }
+|
+  <NIL>
+  {
+    tokens.add(Constants.NIL_SYMBOL);
   }
 }
 
@@ -1262,7 +1401,11 @@ void ruleProperty(List<Object> list) :
     LOOKAHEAD(<LBRACE><SALIENCE>) exp = salience()
     {
       if (exp != null) {
-        Long intsal = Long.valueOf(((Token)exp).image);
+        java.math.BigInteger intsal = new java.math.BigInteger(((Token)exp).image);
+        // a salience past the int range used to wrap around to a different number
+        if (intsal.bitLength() > 31) {
+          throw new ParseException("salience out of range: " + intsal);
+        }
         list.add(new RuleProperty(RuleProperty.SALIENCE, intsal.intValue()));
       }
     }
@@ -1474,7 +1617,6 @@ void CEType(List<Object> list) :
   CubeQueryCondition cubec = null;
   // TemporalCondition tmpc = null;
   // List<Object> params = new ArrayList<Object>();
-  AndCondition andcond = new AndCondition();
   Token orTok = null;
   Token altStart = null;
   Token altEnd = null;
@@ -1527,8 +1669,8 @@ void CEType(List<Object> list) :
     farest.clear();
   }
 |
-  // (not (path (id ?seatID) (name ?g2) ) )
-  LOOKAHEAD(<NOTCE><LBRACE><IDENTIFIER><LBRACE>)
+  // (not (path (id ?seatID) (name ?g2) ) ), or (not (path)) for no fact of the template
+  LOOKAHEAD(<NOTCE><LBRACE><IDENTIFIER>(<LBRACE>|<RBRACE>))
   <NOTCE> <LBRACE> exp = <IDENTIFIER> ((templatePatterns(alpha))+)? <RBRACE>
   {
     oc = new ObjectCondition();
@@ -1591,9 +1733,9 @@ void CEType(List<Object> list) :
     list.add(tc1);
   }
 |
-  <AND1> (<LBRACE> nestedCE(andcond) <RBRACE>)+
+  // (and A B ...) is A B ...: its members, whatever they are, go into the list
+  <AND1> (<LBRACE> nestedCE(list) <RBRACE>)+
   {
-    list.add(andcond);
   }
 |
   // existential CE is from first order logic
@@ -1601,10 +1743,12 @@ void CEType(List<Object> list) :
   {
     ExistCondition exc = null;
     if (alpha.size() > 1) {
-      for (int iz=0; iz < alpha.size(); iz++) {
-        exc = ExistCondition.newExistCondition((ObjectCondition)alpha.get(iz));
-        list.add(exc);
-      }
+      // (exists A B ...) is (not (not (and A B ...))): some combination matches; the group's
+      // variables stay inside it (it used to be one exists per pattern, which broke on a
+      // variable they share)
+      List<Object> inner = new ArrayList<Object>();
+      inner.add(notAndCondition(alpha));
+      list.add(notAndCondition(inner));
     } else {
       exc = ExistCondition.newExistCondition((ObjectCondition)alpha.get(0));
       list.add(exc);
@@ -1656,17 +1800,13 @@ void CEType(List<Object> list) :
   }
 }
 
-void nestedCE(AndCondition andcond) :
+// a member of (and ...): any conditional element, or a call taken as a test
+void nestedCE(List<Object> list) :
 {
   Object nested = null;
-  List<Object> nestedCE = new ArrayList<Object>();
 }
 {
-  LOOKAHEAD(<IDENTIFIER> <LBRACE>) CEType(nestedCE)
-  {
-    andcond.addAll(nestedCE);
-    nestedCE.clear();
-  }
+  LOOKAHEAD({ startsConditionalElement(1) }) CEType(list)
 |
   nested = expr()
   {
@@ -1674,7 +1814,7 @@ void nestedCE(AndCondition andcond) :
     if (nested instanceof Function) {
       tc.setFunction((Function)nested);
     }
-    andcond.addNestedConditionElement(tc);
+    list.add(tc);
   }
 }
 
@@ -1751,12 +1891,30 @@ void temporalDeclaration(TemporalCondition tmpc) :
 void templatePatterns(List<Object> list) :
 {
   Token exp = null;
+  Token first = null;
+  Token end = null;
+  List<List<Object>> elements = new ArrayList<List<Object>>();
+  List<Boolean> multi = new ArrayList<Boolean>();
+  List<Object> one = null;
 }
 {
-  // (template (slot value) )
-  <LBRACE> exp = <IDENTIFIER> propertyType(list,exp) <RBRACE>
+  // (slot value), or a sequence of fields in a multislot: (slot $?a b ?c ? $?)
+  <LBRACE> exp = <IDENTIFIER> { first = getToken(1); }
+  (
+    <WILD> { elements.add(new ArrayList<Object>()); multi.add(Boolean.FALSE); }
+  |
+    <MWILD> { elements.add(new ArrayList<Object>()); multi.add(Boolean.TRUE); }
+  |
+    { one = new ArrayList<Object>(); } propertyType(one, exp)
+    {
+      elements.add(one);
+      multi.add(Boolean.valueOf(one.size() == 1 && one.get(0) instanceof BoundConstraint
+          && ((BoundConstraint) one.get(0)).isMultislot()));
+    }
+  )*
+  end = <RBRACE>
   {
-    exp = null;
+    addSlotPattern(list, exp.image, elements, multi, first, end);
   }
 }
 
@@ -1817,8 +1975,9 @@ void propertyType(List<Object> list, Token identifier) :
     }
   }
 |
-  // (slot ?binding)
-  LOOKAHEAD(<BIND><RBRACE>) body2 = <BIND>
+  // (slot ?binding), also one field of a sequence
+  LOOKAHEAD({getToken(1).kind == BIND && getToken(2).kind != AND2 && getToken(2).kind != OR2})
+  body2 = <BIND>
   {
     if (body2 != null) {
       bc = new BoundConstraint();
@@ -1829,7 +1988,9 @@ void propertyType(List<Object> list, Token identifier) :
   }
 |
   // (slot ~?binding)
-  LOOKAHEAD(<TILDA><BIND><RBRACE>) <TILDA> body2 = <BIND>
+  LOOKAHEAD({getToken(1).kind == TILDA && getToken(2).kind == BIND
+      && getToken(3).kind != AND2 && getToken(3).kind != OR2})
+  <TILDA> body2 = <BIND>
   {
     if (body2 != null) {
       bc = new BoundConstraint();
@@ -1840,7 +2001,7 @@ void propertyType(List<Object> list, Token identifier) :
     }
   }
 |
-  LOOKAHEAD((<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>)<OR2>) body = typeExpr() 
+  LOOKAHEAD((<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>|<IDENTIFIER>)<OR2>) body = literalValue()
     (<OR2> orType(andor))+
   {
     if (body != null) {
@@ -1853,7 +2014,7 @@ void propertyType(List<Object> list, Token identifier) :
     }
   }
 |
-  LOOKAHEAD(<TILDA>(<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>)<OR2>) <TILDA> body = typeExpr() 
+  LOOKAHEAD(<TILDA>(<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>|<IDENTIFIER>)<OR2>) <TILDA> body = literalValue()
     (<OR2> orType(andor))+
   {
     if (body != null) {
@@ -1868,40 +2029,16 @@ void propertyType(List<Object> list, Token identifier) :
   }
 |
   // also handles intrafact comparison of bindings
-  LOOKAHEAD((<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>|<BIND>)<AND2>) body = bindTypeExpr() 
+  LOOKAHEAD((<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>|<BIND>|<IDENTIFIER>)<AND2>) body = bindTypeExpr()
     (<AND2> andType(andor))+
   {
-    if (body != null) {
-      if (body instanceof String && ((String)body).startsWith("?") ) {
-        bc = new BoundConstraint();
-        bc.setName(identifier.image);
-        bc.setValue( ((String)body).substring(1) );
-        bc.setIntraFactJoin(true);
-        bc.addIntrFactJoin(andor);
-        list.add(bc);
-      } else {
-        andc = new AndLiteralConstraint();
-        andc.setName(identifier.image);
-        mv = new MultiValue(body);
-        andc.addValue(mv);
-        andc.addValues(andor);
-        list.add(andc);
-      }
-    }
+    addAndChain(list, identifier.image, body, false, andor);
   }
 |
-  LOOKAHEAD(<TILDA>(<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>)<AND2>) <TILDA> body = typeExpr() 
+  LOOKAHEAD(<TILDA>(<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>|<BIND>|<IDENTIFIER>)<AND2>) <TILDA> body = bindTypeExpr()
     (<AND2> andType(andor))+
   {
-    if (body != null) {
-      andc = new AndLiteralConstraint();
-      andc.setName(identifier.image);
-      mv = new MultiValue(body);
-      mv.setNegated(true);
-      andc.addValue(mv);
-      andc.addValues(andor);
-      list.add(andc);
-    }
+    addAndChain(list, identifier.image, body, true, andor);
   }
 |
   LOOKAHEAD(<TILDA>(<STRING_LITERAL>|<INTEGER_LITERAL>|<FLOATING_POINT_LITERAL>)) <TILDA> body = typeExpr()
@@ -1929,6 +2066,14 @@ void propertyType(List<Object> list, Token identifier) :
       }
       list.add(vc);
     }
+  }
+|
+  id = keywordSymbol()
+  {
+    vc = new LiteralConstraint();
+    vc.setName(identifier.image);
+    vc.setValue(id.image);
+    list.add(vc);
   }
 |
   LOOKAHEAD(<TILDA><IDENTIFIER>) <TILDA> id = <IDENTIFIER>
@@ -1994,6 +2139,29 @@ Object bindTypeExpr() :
   {
     return value;
   }
+|
+  body = <IDENTIFIER>
+  {
+    return body.image;
+  }
+}
+
+// a literal in a constraint: a number, a string or a symbol
+Object literalValue() :
+{
+  Token body = null;
+  Object value = null;
+}
+{
+  body = <IDENTIFIER>
+  {
+    return body.image;
+  }
+|
+  value = typeExpr()
+  {
+    return value;
+  }
 }
 
 // need to enhance to handling bindings
@@ -2019,6 +2187,12 @@ void andType(List<Object> list) :
       mv = new MultiValue(val,true);
       list.add(mv);
     }
+  }
+|
+  LOOKAHEAD(<TILDA><IDENTIFIER>) <TILDA> body = <IDENTIFIER>
+  {
+    mv = new MultiValue(body.image,true);
+    list.add(mv);
   }
 |
   // a binding ?bind
@@ -2070,6 +2244,12 @@ void orType(List<Object> list) :
     }
   }
 |
+  LOOKAHEAD(<TILDA><IDENTIFIER>) <TILDA> body = <IDENTIFIER>
+  {
+    mv = new MultiValue(body.image,true);
+    list.add(mv);
+  }
+|
   val = typeExpr()
   {
     if (val != null) {
@@ -2113,6 +2293,7 @@ String functionName() :
   (fname = <PLUS>|
    fname = <MINUS>|
    fname = <MULTIPLY>|
+   fname = <POWER>|
    fname = <DIVIDE>|
    fname = <GT1>|
    fname = <LT1>|

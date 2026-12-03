@@ -18,6 +18,7 @@ package org.morendo.rete.functions.io;
 
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
@@ -78,8 +79,8 @@ public class LoadFactsFunction implements Function {
                 if (input.indexOf(":") < 0 && !input.startsWith("/") && !input.startsWith("./")) {
                     input = "./" + input;
                 }
-                try {
-                    InputStream inStream = getInputStream(input);
+                // closed however the load ends (it was never closed)
+                try (InputStream inStream = getInputStream(input)) {
                     CLIPSParser parser = new CLIPSParser(inStream);
                     List<?> data = parser.loadExpr();
                     for (Object val : data) {
@@ -96,7 +97,7 @@ public class LoadFactsFunction implements Function {
                     loaded = Boolean.FALSE;
                     engine.writeMessage(
                             e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
-                } catch (ParseException e) {
+                } catch (ParseException | TokenMgrError e) {
                     loaded = Boolean.FALSE;
                     engine.writeMessage(
                             e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);

@@ -25,28 +25,36 @@ public class EqHashIndex implements HashIndex {
     /** */
     private Object[] values = null;
 
+    /** The values as compared ({@link Evaluate#key}): 1 and 1.0, nil and null are one key. */
+    private Object[] keys = null;
+
     private int hashCode;
 
     /** */
     public EqHashIndex(Object[] thevalues) {
         super();
         this.values = thevalues;
+        if (thevalues != null) {
+            this.keys = new Object[thevalues.length];
+            for (int idx = 0; idx < thevalues.length; idx++) {
+                this.keys[idx] = Evaluate.key(thevalues[idx]);
+            }
+        }
         calculateHash();
     }
 
     /** This is a very simple implementation that gets the slot hash from the deffact. */
     private void calculateHash() {
-        if (this.values != null && this.values.length > 0) {
-            for (int idx = 0; idx < values.length; idx++) {
-                if (values[idx] != null) {
-                    this.hashCode += values[idx].hashCode();
-                }
+        if (this.keys != null) {
+            for (int idx = 0; idx < keys.length; idx++) {
+                this.hashCode += keys[idx].hashCode();
             }
         }
     }
 
     public void clear() {
         this.values = null;
+        this.keys = null;
     }
 
     /** The method returns true if all values are equal */
@@ -54,10 +62,12 @@ public class EqHashIndex implements HashIndex {
         if (this == val) {
             return true;
         }
-        EqHashIndex eval = (EqHashIndex) val;
+        if (!(val instanceof EqHashIndex eval)) {
+            return false;
+        }
         boolean eq = true;
-        for (int idx = 0; idx < values.length; idx++) {
-            if (!eval.values[idx].equals(this.values[idx])) {
+        for (int idx = 0; idx < keys.length; idx++) {
+            if (!eval.keys[idx].equals(this.keys[idx])) {
                 eq = false;
                 break;
             }
@@ -94,7 +104,7 @@ public class EqHashIndex implements HashIndex {
     public String toPPString() {
         StringBuilder buf = new StringBuilder();
         for (int i = 0; i < values.length; i++) {
-            buf.append(values[i].toString());
+            buf.append(String.valueOf(values[i]));
         }
         return buf.toString();
     }

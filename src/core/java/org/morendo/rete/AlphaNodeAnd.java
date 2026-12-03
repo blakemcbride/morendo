@@ -119,7 +119,7 @@ public class AlphaNodeAnd extends BaseAlpha2 {
         Object fval = factInstance.getSlotValue(this.slot.getId());
         while (itr.hasNext()) {
             Object mv = itr.next();
-            if (!mv.equals(fval)) {
+            if (!Evaluate.evaluateEqual(mv, fval)) {
                 equal = false;
                 break;
             }
@@ -128,7 +128,7 @@ public class AlphaNodeAnd extends BaseAlpha2 {
             itr = this.slot.getNotEqualList().iterator();
             while (itr.hasNext()) {
                 Object mv = itr.next();
-                if (mv.equals(fval)) {
+                if (Evaluate.evaluateEqual(mv, fval)) {
                     equal = false;
                     break;
                 }

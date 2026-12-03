@@ -40,6 +40,37 @@ public class LinkedActivation implements Activation {
 
     private long aggreTime = -1;
 
+    /** The change that made the activation (Rete.changeClock()) and its arrival order. */
+    private long change = 0;
+
+    private long sequence = 0;
+
+    /** The recency of its facts, in pattern order. */
+    private long[] recency = new long[0];
+
+    public void stamp(long change, long sequence) {
+        this.change = change;
+        this.sequence = sequence;
+        Fact[] facts = this.index.getFacts();
+        long[] tags = new long[facts.length];
+        for (int idx = 0; idx < facts.length; idx++) {
+            tags[idx] = facts[idx].getRecency();
+        }
+        this.recency = tags;
+    }
+
+    public long[] getRecency() {
+        return this.recency;
+    }
+
+    public long getChange() {
+        return this.change;
+    }
+
+    public long getSequence() {
+        return this.sequence;
+    }
+
     private TerminalNode2 tnode = null;
 
     /** Set when the activation has fired; the terminal node keeps it as a record of the match. */

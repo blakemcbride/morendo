@@ -186,8 +186,21 @@ public class ObjectTypeNode extends BaseAlpha {
      * @param fact
      * @param engine
      */
+    /**
+     * Whether facts of this node's template reach it: facts of the template itself and of its
+     * subclasses (a parent's node receives its subclasses' facts, so it must retract them too).
+     */
+    private boolean covers(Fact fact) {
+        for (Template t = fact.getDeftemplate(); t != null; t = t.getParent()) {
+            if (t == this.deftemplate) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void retractFact(Fact fact, Rete engine, WorkingMemory mem) throws RetractException {
-        if (fact.getDeftemplate() == this.deftemplate) {
+        if (covers(fact)) {
             mem.<AlphaMemory>getAlphaMemory(this).removePartialMatch(fact);
             for (int idx = 0; idx < this.successorNodes.length; idx++) {
                 Object node = this.successorNodes[idx];
@@ -253,7 +266,9 @@ public class ObjectTypeNode extends BaseAlpha {
         if (node instanceof LIANode lia) {
             lia.setParent(this);
         }
-        if (node instanceof AlphaNode alphaNode && alphaNode.getOperator() == Operator.EQUAL) {
+        if (node instanceof AlphaNode alphaNode
+                && alphaNode.getOperator() == Operator.EQUAL
+                && !nodeHashMap.containsKey(alphaNode.getHashIndex())) {
             // an equality test is found by hashing the slot value
             nodeHashMap.put(alphaNode.getHashIndex(), alphaNode);
             // increment the slot use count
@@ -293,8 +308,9 @@ public class ObjectTypeNode extends BaseAlpha {
     public boolean removeNode(BaseNode n) {
         boolean rem = super.removeNode(n);
         this.nonHashNodes = ConversionUtils.remove(this.nonHashNodes, n);
-        if (n instanceof AlphaNode alphaNodeValue) {
-            this.nodeHashMap.remove((alphaNodeValue).getHashIndex());
+        if (n instanceof AlphaNode alphaNodeValue
+                && this.nodeHashMap.get(alphaNodeValue.getHashIndex()) == n) {
+            this.nodeHashMap.remove(alphaNodeValue.getHashIndex());
         }
         return rem;
     }

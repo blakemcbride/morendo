@@ -28,6 +28,20 @@ import org.morendo.rete.Constants;
  */
 public final class LiteralConstraint implements Constraint {
 
+    /**
+     * The column the constraint tests: -1 for its slot, else a field of a multislot pattern, which
+     * {@link MultifieldConstraint} places after the template's slots.
+     */
+    private int column = -1;
+
+    public int getColumn() {
+        return this.column;
+    }
+
+    public void setColumn(int column) {
+        this.column = column;
+    }
+
     /** */
     protected String name;
 

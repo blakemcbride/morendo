@@ -47,29 +47,18 @@ public class Mod implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        BigDecimal right = new BigDecimal(0);
-        BigDecimal bdval = new BigDecimal(0);
-        if (params.length == 2) {
-            if (params[0] instanceof ValueParam) {
-                bdval = params[0].getBigDecimalValue();
-            } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
-            }
-            if (params[1] instanceof ValueParam) {
-                right = params[1].getBigDecimalValue();
-            } else {
-                right =
-                        new BigDecimal(
-                                params[1].getValue(engine, ValueType.BIG_DECIMAL).toString());
-            }
-            bdval = bdval.remainder(right);
-            bdval = bdval.abs();
+        if (params == null || params.length != 2) {
+            throw new IllegalArgumentException("mod: expected two numbers");
         }
+        BigDecimal left = Numbers.of(engine, params[0], getName());
+        BigDecimal right = Numbers.of(engine, params[1], getName());
+        if (right.signum() == 0) {
+            throw new IllegalArgumentException("mod: division by zero");
+        }
+        // the remainder takes the sign of the dividend, as in CLIPS: (mod -7 3) is -1
+        BigDecimal result = left.remainder(right);
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, result));
         return ret;
     }
 

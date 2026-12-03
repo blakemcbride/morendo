@@ -66,6 +66,9 @@ public interface RuleApplication extends Configuration {
      */
     boolean reloadInitialData(org.morendo.rete.Rete engine);
 
+    /** Asserts the initial data into an engine. */
+    boolean loadInitialData(org.morendo.rete.Rete engine);
+
     /**
      * The engine should be initialized in the following order. 1. models 2. functions 3. rules 4.
      * initial data

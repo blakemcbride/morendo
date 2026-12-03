@@ -47,24 +47,18 @@ public class Evenp implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        BigDecimal bdval = new BigDecimal(0);
-        Boolean eval = Boolean.FALSE;
-        if (params.length == 1) {
-            if (params[0] instanceof ValueParam) {
-                bdval = (BigDecimal) params[0].getValue(engine, ValueType.BIG_DECIMAL);
-            } else {
-                bdval =
-                        new BigDecimal(
-                                params[0].getValue(engine, ValueType.BIG_DECIMAL).toString());
-            }
-            double bdh = bdval.doubleValue();
-            if (bdh % 2 == 0) {
-                eval = Boolean.TRUE;
-            }
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one number");
         }
+        BigDecimal value = Numbers.of(engine, params[0], getName());
+        // an integer is even by its remainder, whatever its sign: (oddp -3) is TRUE
+        BigDecimal result = value.remainder(BigDecimal.valueOf(2));
+        Boolean eval =
+                value.stripTrailingZeros().scale() <= 0 && result.signum() == 0
+                        ? Boolean.TRUE
+                        : Boolean.FALSE;
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eval);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eval));
         return ret;
     }
 

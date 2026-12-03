@@ -140,15 +140,12 @@ public final class TemplatesPanel extends AbstractJamochaPanel
                 new MouseAdapter() {
                     public void mouseReleased(MouseEvent event) {
                         int[] selCols = templatesTable.getSelectedRows();
+                        // through the router thread, which owns the engine (not on the EDT);
+                        // undeftemplate also refuses a template in use
                         for (int i = 0; i < selCols.length; ++i) {
                             String modName = (String) dataModel.getValueAt(selCols[i], 0);
-                            gui.getEngine()
-                                    .getWorkingMemory()
-                                    .findModule(modName)
-                                    .removeTemplate(
-                                            dataModel.getRow(selCols[i]).getTemplate(),
-                                            gui.getEngine(),
-                                            gui.getEngine().getWorkingMemory());
+                            String name = dataModel.getRow(selCols[i]).getTemplate().getName();
+                            runCommand("(undeftemplate " + modName + "::" + name + ")");
                         }
                         initTemplatesList();
                     }

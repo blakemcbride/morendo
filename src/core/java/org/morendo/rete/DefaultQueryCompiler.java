@@ -37,7 +37,6 @@ import org.morendo.rule.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -102,6 +101,18 @@ public class DefaultQueryCompiler implements QueryCompiler {
      * don't the next rule won't compile correctly.
      */
     public boolean addQuery(Query query) {
+        for (Condition con : query.getConditions()) {
+            if (con instanceof ExistCondition
+                    || con instanceof OnlyCondition
+                    || con instanceof MultipleCondition) {
+                // the query side of these elements was never wired up; refuse them rather than
+                // answer as if they were plain patterns
+                throw new IllegalArgumentException(
+                        "defquery "
+                                + query.getName()
+                                + ": exists, only and multiple are not supported in queries");
+            }
+        }
         query.resolveTemplates(engine);
         this.currentQuery = (Defquery) query;
         QueryRootNode queryRoot = engine.getRootNode().createQueryRoot(engine);
@@ -109,14 +120,10 @@ public class DefaultQueryCompiler implements QueryCompiler {
         if (query.getConditions() != null && query.getConditions().length > 0) {
             try {
                 Condition[] conds = this.getRuleConditions(query);
-                int counter = 0;
+                int[] rows = queryRows(conds);
                 for (int idx = 0; idx < conds.length; idx++) {
                     Condition con = conds[idx];
-                    con.getCompiler(this).compile(con, counter, query);
-                    if ((con instanceof ObjectCondition)
-                            && (!((ObjectCondition) con).getNegated())) {
-                        counter++;
-                    }
+                    con.getCompiler(this).compile(con, rows[idx], query);
                 }
                 compileJoins(query, conds);
                 BaseNode last = query.getLastNode();
@@ -396,25 +403,11 @@ public class DefaultQueryCompiler implements QueryCompiler {
      * True when the predicate refers to a variable that an earlier pattern bound and that is not a
      * query parameter; such a predicate compares two facts and belongs in the join.
      */
-    private boolean joinsEarlierPattern(PredicateConstraint cnstr, Query query) {
-        for (Object param : cnstr.getParameters()) {
-            if (param instanceof BoundParam bp) {
-                String var = bp.getVariableName();
-                if (!var.equals(cnstr.getVariableName())
-                        && !((Defquery) query).isQueryParameter(var)
-                        && query.getBinding(var) != null) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     public QueryBaseAlpha compileConstraint(
             PredicateConstraint cnstr, Template templ, Query query, int position) {
         QueryBaseAlphaCondition current = null;
 
-        if (joinsEarlierPattern(cnstr, query)) {
+        if (cnstr.isPredicateJoin()) {
             // the predicate relates this pattern to an earlier one: it is evaluated by the
             // join (see getBindings), not by an alpha node
             Binding bind = new Binding();
@@ -432,55 +425,35 @@ public class DefaultQueryCompiler implements QueryCompiler {
 
         if (ConversionUtils.isPredicateOperatorCode(cnstr.getFunctionName())
                 && cnstr.isSimpleOperator()) {
+            // the slot's variable against a literal, (> ?x 5): an operator node holding the
+            // value (every parameter used to be cast to a variable)
             Operator oprCode = ConversionUtils.getOperatorCode(cnstr.getFunctionName());
             if (cnstr.reverseOperator()) {
                 oprCode = ConversionUtils.getOppositeOperatorCode(oprCode);
             }
             Slot sl = (Slot) templ.getSlot(cnstr.getName()).clone();
-            QueryParameterNode node = new QueryParameterNode(engine.nextNodeId());
-            current = node;
+            sl.value = ConversionUtils.convert(sl.getValueType(), cnstr.getValue());
+            QueryAlphaNode node = new QueryAlphaNode(engine.nextNodeId());
             node.setSlot(sl);
             node.setOperator(oprCode);
-            // get the Parameter that is the variable declared for the query
-            String variable = null;
-            List<?> params = cnstr.getParameters();
-            for (int i = 0; i < params.size(); i++) {
-                BoundParam p = (BoundParam) params.get(i);
-                String var = p.getVariableName();
-                if (((Defquery) query).isQueryParameter(var)) {
-                    variable = var;
-                    break;
-                }
-            }
-            node.setParameterName(variable);
-            ((Defquery) query).addQueryParameterNode(node);
+            node.incrementUseCount();
+            current = node;
         } else {
             Function f = engine.findFunction(cnstr.getFunctionName());
             if (f != null) {
-                // we create the alphaNode if a function is found and
-                // the return type is either boolean primitive or object
-                if (f.getReturnType() == ValueType.BOOLEAN_PRIM
-                        || f.getReturnType() == ValueType.BOOLEAN_OBJECT) {
+                // any function may test the slot (CLIPS truth), as in a rule
+                Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
+                parameters = cnstr.getParameters().toArray(parameters);
+                // configure the parameters
+                compileParameters(parameters, cnstr, engine, templ, query);
+                Slot pslot = (Slot) templ.getSlot(cnstr.getName());
 
-                    Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
-                    parameters = cnstr.getParameters().toArray(parameters);
-                    // configure the parameters
-                    compileParameters(parameters, cnstr, engine, templ, query);
-                    Slot pslot = (Slot) templ.getSlot(cnstr.getName());
-
-                    QueryFuncAlphaNode node =
-                            new QueryFuncAlphaNode(engine.nextNodeId(), f, parameters, pslot);
-                    node.incrementUseCount();
-                    node.setParameterName(cnstr.getVariableName());
-                    ((Defquery) query).addQueryFuncNode(node);
-                    current = node;
-                } else {
-                    // the function doesn't return boolean, so we have to notify
-                    // the listeners the condition is not valid
-                    CompileEvent ce = new CompileEvent(this, CompileEvent.Kind.FUNCTION_INVALID);
-                    ce.setMessage(INVALID_FUNCTION + " " + f.getReturnType()); // $NON-NLS-1$
-                    this.notifyListener(ce);
-                }
+                QueryFuncAlphaNode node =
+                        new QueryFuncAlphaNode(engine.nextNodeId(), f, parameters, pslot);
+                node.incrementUseCount();
+                node.setParameterName(cnstr.getVariableName());
+                ((Defquery) query).addQueryFuncNode(node);
+                current = node;
             } else {
                 // we need to notify listeners the function wasn't found
                 CompileEvent ce = new CompileEvent(this, CompileEvent.Kind.FUNCTION_NOT_FOUND);
@@ -513,6 +486,20 @@ public class DefaultQueryCompiler implements QueryCompiler {
             }
         }
         constraint.bindOwnVariable(parameters, template.getSlot(constraint.getName()).getId());
+        constraint.bindLocalVariables(parameters);
+    }
+
+    /** The row each condition's fact takes in the query's tuples: positive patterns add one. */
+    static int[] queryRows(Condition[] conds) {
+        int[] rows = new int[conds.length];
+        int counter = 0;
+        for (int idx = 0; idx < conds.length; idx++) {
+            rows[idx] = counter;
+            if (conds[idx] instanceof ObjectCondition oc && !oc.getNegated()) {
+                counter++;
+            }
+        }
+        return rows;
     }
 
     public void compileJoins(Query query, Condition[] conds) throws AssertException {
@@ -523,6 +510,7 @@ public class DefaultQueryCompiler implements QueryCompiler {
         // create the join nodes. A rule with just 1 condition has
         // no joins
         if (conds.length > 1) {
+            int[] rows = queryRows(conds);
             // previous Condition
             prevCE = conds[0];
             // this.compileFirstJoin(engine, memory); moved to the
@@ -533,7 +521,8 @@ public class DefaultQueryCompiler implements QueryCompiler {
             for (int idx = 1; idx < conds.length; idx++) {
                 Condition cdt = conds[idx];
 
-                joinNode = cdt.getCompiler(this).compileJoin(cdt, idx, query, prevCE);
+                // the condition's row in the tuple, not its index
+                joinNode = cdt.getCompiler(this).compileJoin(cdt, rows[idx], query, prevCE);
                 cdt.getCompiler(this).connectJoinNode(prevCE, cdt, prevJoinNode, joinNode);
 
                 // now we set the previous node to current

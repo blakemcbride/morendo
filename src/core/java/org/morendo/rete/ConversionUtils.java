@@ -121,13 +121,23 @@ public class ConversionUtils {
     }
 
     public static Object convert(ValueType type, Object val) {
+        // an integral slot takes a number exactly: 3000000000 or 30.5 stay as they are (and
+        // compare numerically) instead of being truncated to a different number
         if (type == ValueType.INT_PRIM || type == ValueType.INTEGER_OBJECT) {
             if (val instanceof BigDecimal bigDecimal) {
-                return Integer.valueOf((bigDecimal).intValue());
+                try {
+                    return Integer.valueOf(bigDecimal.intValueExact());
+                } catch (ArithmeticException e) {
+                    return val;
+                }
             }
         } else if (type == ValueType.SHORT_PRIM || type == ValueType.SHORT_OBJECT) {
             if (val instanceof BigDecimal bigDecimalValue) {
-                return Short.valueOf((bigDecimalValue).shortValue());
+                try {
+                    return Short.valueOf(bigDecimalValue.shortValueExact());
+                } catch (ArithmeticException e) {
+                    return val;
+                }
             }
         } else if (type == ValueType.FLOAT_PRIM || type == ValueType.FLOAT_OBJECT) {
             if (val instanceof BigDecimal) {
@@ -135,7 +145,11 @@ public class ConversionUtils {
             }
         } else if (type == ValueType.LONG_PRIM || type == ValueType.LONG_OBJECT) {
             if (val instanceof BigDecimal) {
-                return Long.valueOf(((BigDecimal) val).longValue());
+                try {
+                    return Long.valueOf(((BigDecimal) val).longValueExact());
+                } catch (ArithmeticException e) {
+                    return val;
+                }
             }
         } else if (type == ValueType.DOUBLE_PRIM || type == ValueType.DOUBLE_OBJECT) {
             if (val instanceof BigDecimal) {
@@ -341,14 +355,18 @@ public class ConversionUtils {
         }
     }
 
+    /**
+     * The operator with its operands swapped: (> 3 ?y) is ?y &lt; 3. Equality and inequality are
+     * symmetric, so they stay as they are (they used to be inverted).
+     */
     public static Operator getOppositeOperatorCode(Operator op) {
         Operator rvop = Operator.EQUAL;
         switch (op) {
             case EQUAL:
-                rvop = Operator.NOTEQUAL;
+                rvop = Operator.EQUAL;
                 break;
             case NOTEQUAL:
-                rvop = Operator.EQUAL;
+                rvop = Operator.NOTEQUAL;
                 break;
             case GREATER:
                 rvop = Operator.LESS;
@@ -423,7 +441,7 @@ public class ConversionUtils {
                 return "\"" + s.toString() + "\"";
             } else if (s.getClass() != null && s.getClass().isArray()) {
                 StringBuilder buf = new StringBuilder();
-                Object[] ary = (Object[]) s;
+                Object[] ary = (Object[]) Defclass.boxArray(s);
                 for (int idx = 0; idx < ary.length; idx++) {
                     if (idx > 0) {
                         buf.append(" ");

@@ -16,15 +16,18 @@
  */
 package org.morendo.rete.functions;
 
+import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffact;
 import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Function;
+import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.Slot;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.exception.AssertException;
@@ -55,9 +58,27 @@ public class AssertTemporalFunction implements Function {
                 fact = (Deffact) params[0].getValue();
             } else {
                 Deftemplate tmpl = (Deftemplate) engine.findTemplate(params[0].getStringValue());
+                if (tmpl == null) {
+                    throw new IllegalArgumentException(
+                            "assert-temporal: no template named " + params[0].getStringValue());
+                }
+                // the slot values are evaluated now, in the current scope (a rule's variables,
+                // a deffunction's, the shell's); they used to be stored as variable objects
+                Object[] slots = (Object[]) params[1].getValue();
+                Object[] values = new Object[slots.length];
+                for (int idx = 0; idx < slots.length; idx++) {
+                    Slot s = (Slot) ((Slot) slots[idx]).clone();
+                    if (s.getValue() instanceof BoundParam bp) {
+                        s.setValue(bp.getValue(engine, ValueType.OBJECT));
+                    } else if (s.getValue() instanceof FunctionParam2 call) {
+                        call.setEngine(engine);
+                        s.setValue(call.getValue(engine, ValueType.OBJECT));
+                    }
+                    values[idx] = s;
+                }
                 // before we create the fact, we need to remove the four
                 // slots for temporal facts
-                fact = (Deffact) tmpl.createTemporalFact((Object[]) params[1].getValue(), -1);
+                fact = (Deffact) tmpl.createTemporalFact(values, -1);
             }
             if (fact.hasBinding()) {
                 fact.resolveValues(engine, this.triggerFacts);

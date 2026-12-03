@@ -195,13 +195,31 @@ public final class Defclass {
      * @param data
      * @return
      */
+    /**
+     * A primitive array property (int[], double[], ...) as an Object[] of its boxed values, so it
+     * is a multislot value like any other (it threw ClassCastException where it was printed).
+     */
+    static Object boxArray(Object value) {
+        if (value != null
+                && value.getClass().isArray()
+                && value.getClass().getComponentType().isPrimitive()) {
+            int n = java.lang.reflect.Array.getLength(value);
+            Object[] boxed = new Object[n];
+            for (int i = 0; i < n; i++) {
+                boxed[i] = java.lang.reflect.Array.get(value, i);
+            }
+            return boxed;
+        }
+        return value;
+    }
+
     public Object getSlotValue(int col, Object data) {
         if (useMacros) {
-            return macros[col].getReadMacro().getProperty(data);
+            return boxArray(macros[col].getReadMacro().getProperty(data));
         } else {
             try {
                 if (this.PROPS[col].getReadMethod() != null) {
-                    return this.PROPS[col].getReadMethod().invoke(data, new Object[0]);
+                    return boxArray(this.PROPS[col].getReadMethod().invoke(data, new Object[0]));
                 }
                 return null;
             } catch (IllegalAccessException e) {

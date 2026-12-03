@@ -357,7 +357,7 @@ public class GraphQueryCompiler implements QueryCompiler {
      */
     public QueryBaseAlpha compileConstraint(
             BoundConstraint cnstr, Template templ, Query query, int position) {
-        QueryBaseAlphaCondition current = new QueryParameterNode(engine.nextNodeId());
+        QueryBaseAlpha current = null;
         if (query.getBinding(cnstr.getVariableName()) == null) {
             // if the HashMap doesn't already contain the binding, we create
             // a new one
@@ -394,12 +394,17 @@ public class GraphQueryCompiler implements QueryCompiler {
                 ifnode.setOperator(Operator.EQUAL);
             }
             current = ifnode;
-        } else {
-            QueryParameterNode qpn = (QueryParameterNode) current;
+        } else if (((Defquery) query).isQueryParameter(cnstr.getVariableName())) {
+            // a declared parameter filters on the value given to the query; any other variable
+            // is a plain binding and makes no node (a node for it, first in the pattern, used to
+            // cut the pattern's other tests off)
+            QueryParameterNode qpn = new QueryParameterNode(engine.nextNodeId());
             qpn.setParameterName(cnstr.getVariableName());
-            Slot slot = (Slot) templ.getSlot(cnstr.getName());
+            // a copy: setting the parameter value must not change the template's default
+            Slot slot = (Slot) templ.getSlot(cnstr.getName()).clone();
             qpn.setSlot(slot);
             ((Defquery) query).addQueryParameterNode(qpn);
+            current = qpn;
         }
         return current;
     }

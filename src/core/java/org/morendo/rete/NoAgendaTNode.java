@@ -55,8 +55,8 @@ public class NoAgendaTNode extends TerminalNode2 {
         }
         LinkedActivation act = new LinkedActivation(this.theRule, inx);
         act.setTerminalNode(this);
-        // fire the activation immediately
-        engine.fireActivation(act);
+        // fire as soon as the assertion has finished propagating
+        engine.fireAfterPropagation(act);
     }
 
     /**

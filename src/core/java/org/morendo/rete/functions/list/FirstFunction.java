@@ -1,7 +1,7 @@
 /** */
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -25,31 +25,14 @@ public class FirstFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        Object val = null;
-        if (params != null && params.length == 1) {
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            Object list = null;
-
-            if (params[0] instanceof ValueParam) {
-                list = ((ValueParam) params[0]).getValue();
-            } else {
-                list = params[0].getValue(engine, ValueType.OBJECT);
-                if (list == null) // Oh, Let's try an array instead...
-                    // Could also do this... list = (Object)params[0].getValue();
-                    list = params[0].getValue(engine, ValueType.ARRAY);
-            }
-            if (list.getClass().isArray()) {
-                Object[] lval = (Object[]) list;
-                if (lval.length > 0) val = lval[0];
-                else val = ""; // Should never get here!
-            } else val = list; // Last item
+        if (params == null || params.length != 1) {
+            throw new IllegalArgumentException(getName() + ": expected one argument");
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, val);
-        ret.addReturnValue(rv);
+        // the first element (nil for an empty list)
+        Object[] list = Lists.list(engine, params[0]);
+        Object first = list.length > 0 ? list[0] : Constants.NIL_SYMBOL;
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, first));
         return ret;
     }
 

@@ -154,11 +154,10 @@ public class QueryRootNode {
             while (iterator.hasNext()) {
                 Template template = iterator.next();
                 QueryObjTypeNode qotn = this.queryObjTypeNodeMap.get(template);
+                // once per template: a parent's memory already holds its children's facts, so
+                // asserting the parents again counted them twice or more
                 if (qotn != null) {
                     qotn.assertFact(null, engine, mem);
-                }
-                if (template.getParent() != null) {
-                    assertObjectParent(template.getParent(), engine, mem);
                 }
             }
         }

@@ -119,6 +119,17 @@ public class NSFact implements Fact, Serializable {
     }
 
     /** the implementation returns nano time */
+    /** The change that last asserted the fact; not serialized state worth keeping. */
+    private transient long recency = 0;
+
+    public long getRecency() {
+        return this.recency;
+    }
+
+    public void setRecency(long recency) {
+        this.recency = recency;
+    }
+
     public long timeStamp() {
         return this.timeStamp;
     }
@@ -132,12 +143,19 @@ public class NSFact implements Fact, Serializable {
     }
 
     /** non shadow fact does not implement the method, since it doesn't apply. */
+    /** The object's identity (it was null, so every object after the first was a duplicate). */
+    private transient EqualityIndex eindex = null;
+
     public EqualityIndex equalityIndex() {
-        return null;
+        if (this.eindex == null) {
+            this.eindex = new EqualityIndex(this);
+        }
+        return this.eindex;
     }
 
     public int slotHash() {
-        return this.objInstance.hashCode();
+        // identity, consistent with slotEquals
+        return System.identityHashCode(this.objInstance);
     }
 
     public void resetID(Fact fact) {

@@ -20,7 +20,6 @@ import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
-import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -49,20 +48,8 @@ public class NotFunction implements Function {
         Boolean boolVal = Boolean.TRUE;
         if (params != null) {
             if (params.length == 1) {
-                if (params[0] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[0];
-                    boolVal = n.getBooleanValue();
-                } else if (params[0] instanceof BoundParam) {
-                    BoundParam bp = (BoundParam) params[0];
-                    boolVal = (Boolean) engine.getBinding(bp.getVariableName());
-                } else if (params[0] instanceof FunctionParam2) {
-                    FunctionParam2 n = (FunctionParam2) params[0];
-                    n.setEngine(engine);
-                    n.lookUpFunction();
-                    ReturnVector rval = (ReturnVector) n.getValue();
-                    boolVal = rval.firstReturnValue().getBooleanValue();
-                }
-                boolVal = (boolVal == false);
+                // anything but FALSE is true, so (not x) is true only for FALSE
+                boolVal = !Truth.isTrue(engine, params[0]);
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

@@ -18,6 +18,7 @@ package org.morendo.rete.functions.io;
 
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
@@ -62,12 +63,10 @@ public class BatchFunction implements Function {
         DefaultReturnVector rv = new DefaultReturnVector();
         if (params != null && params.length > 0) {
             for (int idx = 0; idx < params.length; idx++) {
-                try {
-                    String input = params[idx].getStringValue();
-                    InputStream inStream;
-                    inStream = IOUtilities.open(input);
-                    this.parse(engine, inStream, rv);
-                    inStream.close();
+                String input = String.valueOf(params[idx].getValue(engine, ValueType.OBJECT));
+                // closed however the parse ends
+                try (InputStream inStream = IOUtilities.open(input)) {
+                    this.parse(engine, inStream, rv, true);
                 } catch (FileNotFoundException e) {
                     // we should report the error
                     rv.addReturnValue(
@@ -92,23 +91,60 @@ public class BatchFunction implements Function {
      * @param ins
      * @param rv
      */
+    /** The innermost message of an error, else its class name. */
+    static String errorMessage(Throwable error) {
+        String text = null;
+        for (Throwable t = error; t != null && t.getCause() != t; t = t.getCause()) {
+            if (t.getMessage() != null && !t.getMessage().isBlank()) {
+                text = t.getMessage();
+            }
+        }
+        return text != null ? text.strip() : error.getClass().getSimpleName();
+    }
+
+    /** Parses and runs a stream; a runtime error is thrown to the caller (the Java API). */
     public void parse(Rete engine, InputStream ins, DefaultReturnVector rv) {
+        parse(engine, ins, rv, false);
+    }
+
+    /**
+     * Parses and runs a stream. With {@code continueOnError} (the batch command), a runtime error
+     * is reported and the next expression runs, as in CLIPS; otherwise it is thrown.
+     */
+    public void parse(
+            Rete engine, InputStream ins, DefaultReturnVector rv, boolean continueOnError) {
         try {
             CLIPSParser parser = new CLIPSParser(engine, ins);
             Object expr = null;
             while ((expr = parser.basicExpr()) != null) {
-                if (expr instanceof Defrule rl) {
-                    engine.getRuleCompiler().addRule(rl);
-                } else if (expr instanceof Deftemplate dft) {
-                    engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
-                } else if (expr instanceof Function fnc) {
-                    fnc.executeFunction(engine, null);
+                // a runtime error ends this expression only: it is reported and the file goes
+                // on, as CLIPS does (it used to end the batch with a stack trace)
+                try {
+                    if (expr instanceof Defrule rl) {
+                        engine.getRuleCompiler().addRule(rl);
+                    } else if (expr instanceof Deftemplate dft) {
+                        engine.getCurrentFocus()
+                                .addTemplate(dft, engine, engine.getWorkingMemory());
+                    } else if (expr instanceof Function fnc) {
+                        fnc.executeFunction(engine, null);
+                    }
+                } catch (RuntimeException e) {
+                    if (!continueOnError || engine.isClosed()) {
+                        throw e;
+                    }
+                    engine.writeMessage(
+                            "[ERROR] " + errorMessage(e) + Constants.LINEBREAK,
+                            Constants.DEFAULT_OUTPUT);
+                }
+                if (engine.isClosed()) {
+                    // (exit) in the file
+                    break;
                 }
             }
             if (rv != null) {
                 rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
             }
-        } catch (ParseException e) {
+        } catch (ParseException | TokenMgrError e) {
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
         }
     }
