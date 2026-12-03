@@ -616,4 +616,23 @@ public class Bugs02Test {
                           (length$ (run-query q6 4)) crlf)
                         """));
     }
+
+    // ---- 6.3: a negated literal in a defquery or defgraphquery
+
+    @Test
+    public void negatedLiteralInQueries() {
+        assertEquals(
+                "0 1|2",
+                run(
+                        """
+                        (deftemplate pet (slot kind) (slot owner))
+                        (assert (pet (kind dog) (owner ann)))
+                        (assert (pet (kind cat) (owner bob)))
+                        (defquery q3 (declare (variables ?o)) (pet (kind ~dog) (owner ?o)))
+                        (printout t (length$ (run-query q3 ann)) " " (length$ (run-query q3 bob)) crlf)
+                        (defgraphquery g (declare (variables ?l)) (Node (nodeType ~noun) (label ?x)))
+                        (bind ?g (load-graph ./samples/graphquery/graphdata.clp))
+                        (printout t (length$ (run-graph-query ?g g x)) crlf)
+                        """));
+    }
 }

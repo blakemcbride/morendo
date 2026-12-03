@@ -292,7 +292,8 @@ public class GraphQueryCompiler implements QueryCompiler {
             current = new QueryAlphaNode(engine.nextNodeId());
 
             current.setSlot(sl);
-            current.setOperator(Operator.EQUAL);
+            // ~v is a test of inequality (the negation was never read)
+            current.setOperator(cnstr.getNegated() ? Operator.NOTEQUAL : Operator.EQUAL);
             current.incrementUseCount();
             // we increment the node use count when when create a new
             // AlphaNode for the LiteralConstraint
