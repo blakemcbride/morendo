@@ -77,13 +77,12 @@ short and must not assume any particular order relative to the agenda.
 \end{lstlisting}
 
 Asserting an \fn{order} and firing prints only \fn{live fired}. A rule
-with an expiration date is given a terminal node that checks the clock: a
-match is put on the agenda only if the current time is after the
-effective date and before the expiration date. Matches outside the window
-are dropped, and they are not reconsidered when the window opens later;
-the fact has to be asserted or modified again. Retractions are always
-honoured. A rule with only an effective date and no expiration date is
-not time-checked at all.
+with either date is given a terminal node that checks the clock: a match
+is put on the agenda only if the current time is after the effective date
+(when there is one) and before the expiration date (when there is one).
+Matches outside the window are dropped, and they are not reconsidered
+when the window opens later; the fact has to be asserted or modified
+again. Retractions are always honoured.
 
 Dates are written \fn{MM/dd/yyyy HH:mm} (month, day, year, hour and
 minute, 24-hour clock) and interpreted in the JVM's default time zone.

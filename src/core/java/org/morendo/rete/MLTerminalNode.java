@@ -38,9 +38,10 @@ public class MLTerminalNode extends TerminalNode2 {
     }
 
     /**
-     * The implementation checks to see if the rule is active before it tries to assert the fact. It
-     * checks in the following order. 1. is the expiration date greater than zero 2. is the current
-     * time > the effective date 3. is the current time < the expiration date
+     * Activates the rule for a match when the current time is within the rule's effective and
+     * expiration dates, each of which may be unset (0). The match is recorded in the terminal
+     * memory, and stays there once it has fired: that record is what the modification actions are
+     * run for when the match goes.
      *
      * @param facts
      * @param engine
@@ -50,65 +51,56 @@ public class MLTerminalNode extends TerminalNode2 {
             return;
         }
         long time = System.currentTimeMillis();
-        boolean add = true;
-        // if the time is less than effective date or greater than expiration date
-        // it is not currently effective, so we don't add the activation to the agenda
-        if (this.theRule.getEffectiveDate() > 0 && this.theRule.getExpirationDate() > 0) {
-            if (time < this.theRule.getEffectiveDate() || time > this.theRule.getExpirationDate()) {
-                add = false;
-            }
+        long effective = this.theRule.getEffectiveDate();
+        long expiration = this.theRule.getExpirationDate();
+        // either date alone counts too (an effective date alone used to be ignored)
+        if ((effective > 0 && time < effective) || (expiration > 0 && time > expiration)) {
+            return;
         }
-        if (add) {
-            LinkedActivation act = new LinkedActivation(this.theRule, inx);
-            if (!this.noAgenda) {
-                act.setTerminalNode(this);
-                Map<Index, Activation> tmem = mem.getTerminalMemory(this);
-                tmem.put(act.getIndex(), act);
-                // add the activation to the current module's activation list.
-                engine.getAgenda().addActivation(act);
-            } else {
-                // once the assertion has finished propagating, as NoAgendaTNode
-                act.setTerminalNode(this);
-                engine.fireAfterPropagation(act);
-            }
+        LinkedActivation act = new LinkedActivation(this.theRule, inx);
+        act.setTerminalNode(this);
+        Map<Index, Activation> tmem = mem.getTerminalMemory(this);
+        tmem.put(act.getIndex(), act);
+        if (!this.noAgenda) {
+            // add the activation to the current module's activation list.
+            engine.getAgenda().addActivation(act);
+        } else {
+            // once the assertion has finished propagating, as NoAgendaTNode
+            engine.fireAfterPropagation(act);
         }
     }
 
     /**
-     * The implementation is similar to TerminalNode3 and checks the effective and expiration date.
-     * If the activation is not null, it means it is still in the agenda and hasn't been executed
-     * yet. In that case, we remove the activation. If it isn't in the agenda, it means it already
-     * fired. that means we need to add ModificationActivation, which executes the corrective action
-     * defined by the rule.
+     * The match is gone. If its activation has not fired, it is taken off the agenda (or out of the
+     * no-agenda queue); if it fired, a ModificationActivation runs the rule's corrective actions. A
+     * match this node never activated (a join may pass on the retract of a tuple it never passed
+     * on, and a match outside the rule's dates is not recorded) has nothing to undo: reading a
+     * missing entry as "already fired" ran the actions for matches that never fired.
      *
      * @param facts
      * @param engine
      */
     public void retractFacts(Index inx, Rete engine, WorkingMemory mem) {
-        // long time = System.currentTimeMillis();
         Map<Index, Activation> tmem = mem.getTerminalMemory(this);
-        if (this.noAgenda && engine.cancelPendingFiring(this, inx)) {
-            // it never fired: nothing to undo
+        LinkedActivation act = (LinkedActivation) tmem.remove(inx);
+        if (act == null) {
             return;
         }
-        LinkedActivation act = (LinkedActivation) tmem.remove(inx);
-        if (act != null) {
-            engine.getAgenda().removeActivation(act);
-        } else {
-            // we add a new ModificationActivation to the agenda
-            ModificationActivation modact = new ModificationActivation(this.theRule, inx);
-            modact.setTerminalNode(this);
-            tmem.put(modact.getIndex(), modact);
-            engine.getAgenda().addActivation(modact);
+        if (!act.isFired()) {
+            if (this.noAgenda) {
+                engine.cancelPendingFiring(this, inx);
+            } else {
+                engine.getAgenda().removeActivation(act);
+            }
+            return;
         }
+        ModificationActivation modact = new ModificationActivation(this.theRule, inx);
+        engine.getAgenda().addActivation(modact);
     }
 
-    /**
-     * A fired match must leave the memory here: retractFacts reads a missing entry as "already
-     * fired" and queues the modification actions.
-     */
+    /** A fired match stays in the memory, marked fired; see {@link #retractFacts}. */
     public void removeActivation(WorkingMemory mem, LinkedActivation activation) {
-        mem.getTerminalMemory(this).remove(activation.getIndex());
+        activation.setFired(true);
     }
 
     public void setNoAgenda(boolean noAgenda) {

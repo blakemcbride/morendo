@@ -493,4 +493,40 @@ public class Bugs02Test {
                         (assert (b (v 1)))
                         """));
     }
+
+    // ---- 2.5: <<= runs only for matches that fired, and honours an effective date alone
+
+    @Test
+    public void modificationActionsRunOnlyForFiredMatches() {
+        assertEquals(
+                "add b|remove b",
+                run(
+                        """
+                        (deftemplate item (slot name))
+                        (deftemplate block (slot name))
+                        (defrule track (item (name ?n)) (not (block (name ?n)))
+                          => (printout t "add " ?n crlf) <<= (printout t "remove " ?n crlf))
+                        (assert (block (name a)))
+                        (bind ?i (assert (item (name a))))
+                        (fire)
+                        (retract ?i)
+                        (fire)
+                        (bind ?j (assert (item (name b))))
+                        (fire)
+                        (retract ?j)
+                        (fire)
+                        """));
+        assertEquals(
+                "",
+                run(
+                        """
+                        (deftemplate a (slot v))
+                        (defrule later (declare (effective-date "01/01/2099 00:00")) (a (v ?x))
+                          => (printout t "fired " ?x crlf) <<= (printout t "undo" crlf))
+                        (assert (a (v 1)))
+                        (fire)
+                        (retract 2)
+                        (fire)
+                        """));
+    }
 }
