@@ -26,6 +26,13 @@ public class UseMacroFunction implements Function {
                 if (params[idx] instanceof ValueParam) {
                     String classname = ((ValueParam) params[idx]).getStringValue();
                     Defclass defclass = engine.findDefclassByName(classname);
+                    if (defclass == null) {
+                        // it threw NullPointerException
+                        throw new IllegalArgumentException(
+                                "use-macro: no class "
+                                        + classname
+                                        + " is declared (defclass it first)");
+                    }
                     defclass.loadMacros(engine.getCurrentFocus().getModuleClassLoader());
                 }
             }

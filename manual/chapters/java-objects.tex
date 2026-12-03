@@ -203,8 +203,9 @@ public class ReadFirst implements ReadMacro {
 }
 \end{lstlisting}
 
-\fn{(use-macro classname)} loads the compiled classes from the module's
-working directory or the class path, so compile the sources first,
+\fn{(use-macro classname)} loads the compiled classes of a declared
+class (an undeclared one is an error) from the module's working
+directory or the class path, so compile the sources first,
 against the \Morendo\ core jar and the class, into that directory or into
 the application's own jar. \fn{use-macro} relies on the names the
 generator chooses, so generate the classes rather than writing them by

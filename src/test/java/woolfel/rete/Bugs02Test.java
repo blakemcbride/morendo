@@ -2,6 +2,7 @@ package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.morendo.rete.Rete;
@@ -2458,5 +2459,16 @@ public class Bugs02Test {
                                 (assert (go (n 5)))
                                 (fire)
                                 """));
+    }
+
+    // ---- 5.7: use-macro of an undeclared class
+
+    @Test
+    public void useMacroOfAnUndeclaredClass() {
+        RuntimeException e =
+                assertThrows(
+                        RuntimeException.class,
+                        () -> run("(use-macro woolfel.examples.model.Account)"));
+        assertTrue(e.getMessage().contains("no class woolfel.examples.model.Account"));
     }
 }
