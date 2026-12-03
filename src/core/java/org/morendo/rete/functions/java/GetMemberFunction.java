@@ -56,34 +56,44 @@ public class GetMemberFunction implements Function {
      * @see woolfel.engine.rete.Function#executeFunction(woolfel.engine.rete.Rete, woolfel.engine.rete.Parameter[])
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Object rtn = null;
+        if (engine == null || params == null || params.length != 2) {
+            // it used to answer no value at all, which ended the shell
+            throw new IllegalArgumentException("get-member: expects an object and a property name");
+        }
+        Object instance = params[0].getValue(engine, ValueType.OBJECT);
+        String property = params[1].getValue(engine, ValueType.STRING).toString();
+        Defclass dc = instance == null ? null : engine.findDefclass(instance);
+        if (dc == null) {
+            throw new IllegalArgumentException(
+                    "get-member: "
+                            + (instance == null ? "nil" : instance.getClass().getName())
+                            + " is not a declared class (defclass)");
+        }
+        Method getm = dc.getReadMethod(property);
+        if (getm == null) {
+            throw new IllegalArgumentException(
+                    "get-member: "
+                            + instance.getClass().getName()
+                            + " has no property "
+                            + property);
+        }
         DefaultReturnVector drv = new DefaultReturnVector();
-        DefaultReturnValue rvalue = null;
-        if (engine != null && params != null && params.length == 2) {
-            BoundParam bp = (BoundParam) params[0];
-            ValueParam slot = (ValueParam) params[1];
-            Object instance = bp.getValue(engine, ValueType.OBJECT);
-            Defclass dc = engine.findDefclass(instance);
-            // we check to make sure the Defclass exists
-            if (dc != null) {
-                Method getm = dc.getReadMethod(slot.getStringValue());
-                try {
-                    rtn = getm.invoke(instance, new Object[0]);
-                    ValueType rtype = getMethodReturnType(getm);
-                    rvalue = new DefaultReturnValue(rtype, rtn);
-                } catch (IllegalAccessException e) {
-                    rvalue =
-                            new DefaultReturnValue(
-                                    ValueType.STRING,
-                                    "IllegalAccessException: could not invoke the method due to"
-                                            + " access privledge");
-                } catch (InvocationTargetException e) {
-                    rvalue =
-                            new DefaultReturnValue(
-                                    ValueType.STRING,
-                                    "InvocationTargetException: could not invoke the method");
-                }
-            }
+        DefaultReturnValue rvalue;
+        try {
+            Object rtn = getm.invoke(instance, new Object[0]);
+            ValueType rtype = getMethodReturnType(getm);
+            rvalue = new DefaultReturnValue(rtype, rtn);
+        } catch (IllegalAccessException e) {
+            rvalue =
+                    new DefaultReturnValue(
+                            ValueType.STRING,
+                            "IllegalAccessException: could not invoke the method due to"
+                                    + " access privledge");
+        } catch (InvocationTargetException e) {
+            rvalue =
+                    new DefaultReturnValue(
+                            ValueType.STRING,
+                            "InvocationTargetException: could not invoke the method");
         }
         drv.addReturnValue(rvalue);
         return drv;

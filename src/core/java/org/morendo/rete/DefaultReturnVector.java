@@ -66,7 +66,8 @@ public class DefaultReturnVector implements ReturnVector {
         StringBuilder sb = new StringBuilder();
         while (itr.hasNext()) {
             ReturnValue rval = itr.next();
-            sb.append(rval.getStringValue()).append('\n');
+            // a function may hand back a null item; it must not end the caller's thread
+            sb.append(rval == null ? "nil" : rval.getStringValue()).append('\n');
         }
         return sb.toString();
     }

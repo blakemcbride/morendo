@@ -72,4 +72,34 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 7.1: inputs that ended the shell
+
+    @Test
+    public void aParserFailureOrANullResultIsAnErrorEvent() {
+        Rete engine = new Rete();
+        try {
+            org.morendo.messagerouter.StringChannel channel =
+                    engine.getMessageRouter().openChannel("bugs02");
+            java.util.List<org.morendo.messagerouter.MessageEvent> events =
+                    new java.util.ArrayList<>();
+            channel.executeCommand(
+                    "(defrule e2 (exists (test (> 2 1))) => (printout t hi crlf))", events::add);
+            channel.executeCommand("(get-member)", events::add);
+            channel.executeCommand("(+ 1 2)", events::add);
+            java.util.List<String> kinds = new java.util.ArrayList<>();
+            for (org.morendo.messagerouter.MessageEvent event : events) {
+                if (event.getType() != org.morendo.messagerouter.MessageEvent.Type.COMMAND) {
+                    kinds.add(event.getType().toString());
+                }
+            }
+            assertEquals(3, kinds.size(), kinds.toString());
+            assertEquals("RESULT", kinds.get(2));
+            org.morendo.rete.DefaultReturnVector rv = new org.morendo.rete.DefaultReturnVector();
+            rv.addReturnValue(null);
+            assertEquals("nil\n", rv.toString());
+        } finally {
+            engine.close();
+        }
+    }
 }

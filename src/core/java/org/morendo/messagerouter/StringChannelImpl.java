@@ -59,7 +59,18 @@ public class StringChannelImpl extends AbstractCommunicationChannel implements S
             router.postMessageEvent(
                     new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
             parser.ReInit(reader);
+        } catch (RuntimeException | StackOverflowError e) {
+            // a defect in the parser's actions must not end the caller's thread
+            router.postMessageEvent(
+                    new MessageEvent(
+                            MessageEvent.Type.PARSE_ERROR, parseFailure(e), getChannelId()));
         }
+    }
+
+    /** An unexpected error of the parser, as the exception a PARSE_ERROR event carries. */
+    static Exception parseFailure(Throwable e) {
+        String text = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        return new ParseException(text);
     }
 
     public void executeCommand(String commandString, Consumer<MessageEvent> sink) {
@@ -97,6 +108,12 @@ public class StringChannelImpl extends AbstractCommunicationChannel implements S
         } catch (TokenMgrError e) {
             sink.accept(new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
             parser.ReInit(reader);
+        } catch (RuntimeException | StackOverflowError e) {
+            // a defect in the parser's actions (a ClassCastException, ...) used to escape here
+            // and end the shell
+            sink.accept(
+                    new MessageEvent(
+                            MessageEvent.Type.PARSE_ERROR, parseFailure(e), getChannelId()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {

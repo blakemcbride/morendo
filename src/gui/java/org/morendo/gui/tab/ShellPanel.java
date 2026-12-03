@@ -365,7 +365,11 @@ public final class ShellPanel extends AbstractJamochaPanel
                                                 ReturnValue rval = rv.getItems().get(0);
                                                 // an array or a java.util.List (query
                                                 // results): the cast to Object[] threw for a List
-                                                if (rval.getValue() instanceof Object[] array) {
+                                                if (rval == null) {
+                                                    // a function that answered no value
+                                                    continue;
+                                                } else if (rval.getValue()
+                                                        instanceof Object[] array) {
                                                     buffer.append(
                                                             Arrays.deepToString(array)
                                                                     + System.getProperty(

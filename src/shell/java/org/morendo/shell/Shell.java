@@ -128,12 +128,17 @@ public class Shell {
      * showed nothing and ran out of memory.)
      */
     private void execute(String text) {
-        channel.executeCommand(text, this::print);
-        // anything that came after the last result
-        List<MessageEvent> events = new ArrayList<>();
-        channel.fillEventList(events);
-        for (MessageEvent event : events) {
-            print(event);
+        try {
+            channel.executeCommand(text, this::print);
+            // anything that came after the last result
+            List<MessageEvent> events = new ArrayList<>();
+            channel.fillEventList(events);
+            for (MessageEvent event : events) {
+                print(event);
+            }
+        } catch (RuntimeException e) {
+            // whatever goes wrong with one command, the shell goes on to the next
+            System.out.println("[ERROR] " + errorMessage(e));
         }
         System.out.flush();
     }
@@ -143,7 +148,9 @@ public class Shell {
             return;
         }
         Object message = event.getMessage();
-        if (event.getType() == MessageEvent.Type.ERROR && message instanceof Exception e) {
+        if ((event.getType() == MessageEvent.Type.ERROR
+                        || event.getType() == MessageEvent.Type.PARSE_ERROR)
+                && message instanceof Throwable e) {
             // the message of the error; the Java stack trace only on request
             // (-Dmorendo.stacktrace=true), since it says nothing to someone writing rules
             if (Boolean.getBoolean("morendo.stacktrace")) {
@@ -155,6 +162,10 @@ public class Shell {
         if (message instanceof DefaultReturnVector rv) {
             if (rv.getItems().size() > 0) {
                 ReturnValue rval = rv.getItems().get(0);
+                if (rval == null) {
+                    // a function that answered no value: it used to end the shell (NPE)
+                    return;
+                }
                 // by the value, not its declared type: a LIST result may be a java.util.List,
                 // which the Object[] cast turned into a ClassCastException that ended the shell
                 if (rval.getValue() instanceof Object[] array) {
@@ -261,7 +272,7 @@ public class Shell {
         return text.strip();
     }
 
-    private static String stackTrace(Exception exception) {
+    private static String stackTrace(Throwable exception) {
         StringBuilder res = new StringBuilder();
         for (StackTraceElement element : exception.getStackTrace()) {
             res.append(element).append(System.lineSeparator());

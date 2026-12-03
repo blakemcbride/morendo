@@ -119,6 +119,9 @@ public class CallMethodFunction implements Function {
                         new DefaultReturnValue(
                                 ValueType.STRING,
                                 "Variable " + bp.getVariableName() + " has no associated defclass");
+        } else {
+            // it used to answer no value at all, which ended the shell
+            throw new IllegalArgumentException("call: expects an object and a method name");
         }
         drv.addReturnValue(rvalue);
         return drv;
