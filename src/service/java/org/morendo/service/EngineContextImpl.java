@@ -148,9 +148,7 @@ public class EngineContextImpl implements EngineContext {
         engine.getDefglobalMap().resetValues();
         boolean changed = remaining.size() != initial.size() || !initial.containsAll(remaining);
         if (changed && pool != null) {
-            engine.clearFacts();
-            engine.clearObjects();
-            if (!pool.getApplication().loadInitialData(engine)) {
+            if (!pool.getApplication().resetFacts(engine)) {
                 LogManager.getLogger(EngineContextImpl.class)
                         .warn("the initial data did not load again into a pooled engine");
             }

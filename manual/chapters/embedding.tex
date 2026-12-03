@@ -556,9 +556,10 @@ pool is below \fn{maxPool}, and otherwise waits up to the application's
 back, returning null when none does. \fn{close()} puts the engine back
 as the application made it, so the next request starts from the same
 state: the facts and objects the request added are retracted; if the
-request retracted or modified any of the initial data, all of it is
-loaded again, otherwise the rules that fired are refreshed so they can
-fire again; and the defglobals get their defined values back. Call
+request retracted or modified any of the initial data, every fact goes
+and a fresh initial fact, the facts the rulesets asserted and the
+initial data come back, otherwise the rules that fired are refreshed so
+they can fire again; and the defglobals get their defined values back. Call
 \fn{keepFacts()} on the context first to leave everything in place.
 Each pooled engine has its own copies of the initial-data objects, and
 the application's classes come from one class loader shared by its

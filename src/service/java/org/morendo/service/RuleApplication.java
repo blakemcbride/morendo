@@ -70,6 +70,14 @@ public interface RuleApplication extends Configuration {
     boolean loadInitialData(org.morendo.rete.Rete engine);
 
     /**
+     * Puts an engine's facts back as {@link #initializeEngine} left them: every fact goes, then a
+     * fresh initial fact, the facts the rulesets asserted and the initial data come back.
+     */
+    default boolean resetFacts(org.morendo.rete.Rete engine) {
+        return RulesetFacts.reset(engine, this);
+    }
+
+    /**
      * The engine should be initialized in the following order. 1. models 2. functions 3. rules 4.
      * initial data
      *

@@ -181,6 +181,10 @@ public class RuleApplicationImpl implements RuleApplication {
                 init = this.loadRulesets(engine);
             }
             if (init) {
+                // what the rulesets asserted, for resetFacts to put back
+                RulesetFacts.record(engine);
+            }
+            if (init) {
                 step = "initial data";
                 init = this.loadInitialData(engine);
             }

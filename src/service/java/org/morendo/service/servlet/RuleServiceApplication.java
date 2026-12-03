@@ -32,6 +32,7 @@ import org.morendo.service.ObjectData;
 import org.morendo.service.ObjectModel;
 import org.morendo.service.RuleApplication;
 import org.morendo.service.Ruleset;
+import org.morendo.service.RulesetFacts;
 
 import java.io.FileReader;
 import java.io.FileWriter;
@@ -165,6 +166,10 @@ public class RuleServiceApplication implements RuleApplication {
             if (init) {
                 step = "rulesets";
                 init = this.loadRulesets(engine);
+            }
+            if (init) {
+                // what the rulesets asserted, for resetFacts to put back
+                RulesetFacts.record(engine);
             }
             if (init) {
                 step = "initial data";

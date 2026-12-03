@@ -1545,6 +1545,23 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * deffacts of every module in definition order, and finally re-asserts the Java objects that
      * were asserted. Fact numbering restarts at 1 when no objects are asserted.
      */
+    /**
+     * Retracts the initial fact and asserts a fresh one, so that the rules it alone satisfies (no
+     * patterns, a leading not or test) are activated again.
+     */
+    public void renewInitialFact() {
+        for (Fact fact : new ArrayList<>(getAllFacts())) {
+            if (fact.getDeftemplate() instanceof InitialFact) {
+                try {
+                    this.workingMem.retractFact(fact);
+                } catch (RetractException e) {
+                    log.debug(e.toString(), e);
+                }
+            }
+        }
+        assertInitialFact();
+    }
+
     public void resetAll() {
         this.profileStats.reset();
         // no rule fires while every fact goes (a not that the retracts unblock)
