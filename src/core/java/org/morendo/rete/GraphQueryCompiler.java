@@ -40,7 +40,6 @@ import org.morendo.rule.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -431,60 +430,36 @@ public class GraphQueryCompiler implements QueryCompiler {
     public QueryBaseAlpha compileConstraint(
             PredicateConstraint cnstr, Template templ, Query query, int position) {
         QueryBaseAlphaCondition current = null;
-        // Queries are different than rules in that the value will be
-        // set when the query is executed.
-
+        // as a defquery compiles it (Bugs-01 7.4 fixed that compiler only)
         if (ConversionUtils.isPredicateOperatorCode(cnstr.getFunctionName())
                 && cnstr.isSimpleOperator()) {
+            // the slot's variable against a literal, (> ?w 1): an operator node holding the
+            // value (every parameter was cast to a variable: ClassCastException)
             Operator oprCode = ConversionUtils.getOperatorCode(cnstr.getFunctionName());
             if (cnstr.reverseOperator()) {
                 oprCode = ConversionUtils.getOppositeOperatorCode(oprCode);
             }
             Slot sl = (Slot) templ.getSlot(cnstr.getName()).clone();
-            QueryParameterNode node = new QueryParameterNode(engine.nextNodeId());
-            current = node;
+            sl.value = ConversionUtils.convert(sl.getValueType(), cnstr.getValue());
+            QueryAlphaNode node = new QueryAlphaNode(engine.nextNodeId());
             node.setSlot(sl);
             node.setOperator(oprCode);
-            // get the Parameter that is the variable declared for the query
-            String variable = null;
-            List<?> params = cnstr.getParameters();
-            for (int i = 0; i < params.size(); i++) {
-                BoundParam p = (BoundParam) params.get(i);
-                String var = p.getVariableName();
-                if (((Defquery) query).isQueryParameter(var)) {
-                    variable = var;
-                    break;
-                }
-            }
-            node.setParameterName(variable);
-            ((Defquery) query).addQueryParameterNode(node);
+            node.incrementUseCount();
+            current = node;
         } else {
             Function f = engine.findFunction(cnstr.getFunctionName());
             if (f != null) {
-                // we create the alphaNode if a function is found and
-                // the return type is either boolean primitive or object
-                if (f.getReturnType() == ValueType.BOOLEAN_PRIM
-                        || f.getReturnType() == ValueType.BOOLEAN_OBJECT) {
-
-                    Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
-                    parameters = cnstr.getParameters().toArray(parameters);
-                    // configure the parameters
-                    compileParameters(parameters, cnstr, engine, templ, query);
-                    Slot pslot = (Slot) templ.getSlot(cnstr.getName());
-
-                    QueryFuncAlphaNode node =
-                            new QueryFuncAlphaNode(engine.nextNodeId(), f, parameters, pslot);
-                    node.incrementUseCount();
-                    node.setParameterName(cnstr.getVariableName());
-                    ((Defquery) query).addQueryFuncNode(node);
-                    current = node;
-                } else {
-                    // the function doesn't return boolean, so we have to notify
-                    // the listeners the condition is not valid
-                    CompileEvent ce = new CompileEvent(this, CompileEvent.Kind.FUNCTION_INVALID);
-                    ce.setMessage(INVALID_FUNCTION + " " + f.getReturnType()); // $NON-NLS-1$
-                    this.notifyListener(ce);
-                }
+                // any function may test the slot (CLIPS truth), as in a rule
+                Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
+                parameters = cnstr.getParameters().toArray(parameters);
+                compileParameters(parameters, cnstr, engine, templ, query);
+                Slot pslot = (Slot) templ.getSlot(cnstr.getName());
+                QueryFuncAlphaNode node =
+                        new QueryFuncAlphaNode(engine.nextNodeId(), f, parameters, pslot);
+                node.incrementUseCount();
+                node.setParameterName(cnstr.getVariableName());
+                ((Defquery) query).addQueryFuncNode(node);
+                current = node;
             } else {
                 // we need to notify listeners the function wasn't found
                 CompileEvent ce = new CompileEvent(this, CompileEvent.Kind.FUNCTION_NOT_FOUND);

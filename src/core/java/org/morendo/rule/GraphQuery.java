@@ -85,11 +85,19 @@ public class GraphQuery extends Defquery {
         engine.pushScope(this);
         try {
             setParameterValues(values);
-            // first assert the facts
+            // first assert the facts; each gets its id once (an id was used up on every run)
             for (int i = 0; i < this.graphData.length; i++) {
                 Fact f = this.graphData[i];
-                f.setFactId(engine);
+                if (f.getFactId() <= 0) {
+                    f.setFactId(engine);
+                }
                 this.queryRoot.assertObject(f, engine, memory);
+            }
+            // then the not joins, in definition order, as a defquery does (they never ran, so a
+            // (not ...) answered nothing)
+            for (int i = 0; i < this.notJoins.size(); i++) {
+                ((org.morendo.rete.query.QueryBaseNot) this.notJoins.get(i))
+                        .executeJoin(engine, memory);
             }
         } catch (AssertException e) {
         } finally {

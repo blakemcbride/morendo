@@ -2015,4 +2015,27 @@ public class Bugs02Test {
         assertThrows(RuntimeException.class, () -> run(q8 + "(run-query q8)"));
         assertThrows(RuntimeException.class, () -> run(q8 + "(run-query q8 1 2)"));
     }
+
+    // ---- 6.7: graph queries run their not joins and take literal predicates
+
+    @Test
+    public void graphQueries() {
+        assertEquals(
+                "1 1 0|1",
+                run(
+                        """
+                        (deftemplate x (slot n))
+                        (defgraphquery leaves (declare (variables ?t))
+                          (Node (nodeType ?t) (id ?i)) (not (Edge (source ?i))))
+                        (defgraphquery heavy (declare (variables ?t))
+                          (Node (nodeType ?t) (weight ?w&:(> ?w 1))))
+                        (bind ?g (load-graph ./samples/graphquery/graphdata.clp))
+                        (bind ?r1 (length$ (run-graph-query ?g leaves "noun")))
+                        (bind ?a (assert (x (n 1))))
+                        (bind ?r2 (length$ (run-graph-query ?g leaves "noun")))
+                        (bind ?r3 (length$ (run-graph-query ?g heavy "noun")))
+                        (bind ?b (assert (x (n 2))))
+                        (printout t ?r1 " " ?r2 " " ?r3 crlf (- ?b ?a) crlf)
+                        """));
+    }
 }
