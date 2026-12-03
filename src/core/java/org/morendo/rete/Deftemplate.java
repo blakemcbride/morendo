@@ -325,7 +325,8 @@ public class Deftemplate implements Template, Serializable {
                         MultiSlot ms = multiSlot;
                         Object[] mvals = ms.getValue();
                         for (int mdx = 0; mdx < mvals.length; mdx++) {
-                            if (mvals[mdx] instanceof BoundParam) {
+                            if (mvals[mdx] instanceof BoundParam
+                                    || mvals[mdx] instanceof FunctionParam2) {
                                 bslots.add((Slot) ms.clone());
                                 hasbinding = true;
                                 break;

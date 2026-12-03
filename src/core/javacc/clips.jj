@@ -1289,6 +1289,18 @@ void arrayType(List<Object> tokens) :
   Object val;
 }
 {
+  // a call among the values, (l ?k (+ ?k 1) end): evaluated when the fact is built, a list
+  // result spliced in
+  LOOKAHEAD(<LBRACE>) <LBRACE> val = expr() <RBRACE>
+  {
+    ShellFunction sub = (ShellFunction) val;
+    FunctionParam2 fp = new FunctionParam2();
+    fp.setFunctionName(sub.getName());
+    fp.setEngine(engine);
+    fp.setParameters(sub.getParameters());
+    tokens.add(fp);
+  }
+|
   tval = <IDENTIFIER>
   {
     tokens.add(Symbol.of(tval.image));

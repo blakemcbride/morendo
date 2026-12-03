@@ -737,4 +737,30 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.7: a call among the values of a multislot
+
+    @Test
+    public void callsInMultislotValueLists() {
+        assertEquals(
+                "f-1 (_initialFact)|f-2 (m (l 2 4) )|f-3 (t (k 10) )|f-4 (c (n 3) (items 3 2 1 a) )"
+                        + "|f-5 (m (l 10 11 end) )|f-6 (c (n 9) (items \"y1\" p q) )"
+                        + "|for a total of 6",
+                run(
+                        """
+                        (deftemplate m (multislot l))
+                        (deftemplate t (slot k))
+                        (deftemplate c (slot n) (multislot items))
+                        (assert (m (l (+ 1 1) (+ 2 2))))
+                        (defrule r (t (k ?k)) => (assert (m (l ?k (+ ?k 1) end))))
+                        (defrule bump ?f <- (c (n ?n&:(< ?n 3)) (items $?r))
+                          => (modify ?f (n (+ ?n 1)) (items (+ ?n 1) $?r)))
+                        (assert (t (k 10)))
+                        (assert (c (n 0) (items a)))
+                        (fire)
+                        (bind ?f (assert (c (n 9) (items x))))
+                        (modify ?f (items (str-cat "y" 1) (create$ p q)))
+                        (facts)
+                        """));
+    }
 }

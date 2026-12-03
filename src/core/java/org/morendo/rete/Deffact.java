@@ -110,6 +110,10 @@ public class Deffact implements Fact {
                     if (mvals[mdx] instanceof BoundParam) {
                         BoundParam bp = (BoundParam) mvals[mdx];
                         bp.setResolvedValue(engine.getBinding(bp.getVariableName()));
+                    } else if (mvals[mdx] instanceof FunctionParam2 fp2) {
+                        // a call among the values, (l ?k (+ ?k 1))
+                        fp2.setEngine(engine);
+                        fp2.setFacts(triggerFacts);
                     }
                 }
             } else if (this.boundSlots[idx].value instanceof BoundParam) {
@@ -430,8 +434,15 @@ public class Deffact implements Fact {
                 // $?rest) (it used to be stored as one field holding the list)
                 java.util.List<Object> mval = new java.util.ArrayList<>();
                 for (Object v : ((MultiSlot) this.slots[idx]).getValue()) {
-                    Object val = v instanceof BoundParam boundParam ? boundParam.getValue() : v;
-                    if (v instanceof BoundParam && val instanceof Object[] list) {
+                    Object val = v;
+                    if (v instanceof BoundParam boundParam) {
+                        val = boundParam.getValue();
+                    } else if (v instanceof FunctionParam2 fp2) {
+                        // a call among the values; a list it returns is spliced in, as in CLIPS
+                        val = callValue(this.slots[idx], fp2.evaluate());
+                    }
+                    if ((v instanceof BoundParam || v instanceof FunctionParam2)
+                            && val instanceof Object[] list) {
                         mval.addAll(java.util.Arrays.asList(list));
                     } else {
                         mval.add(val);
