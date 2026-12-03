@@ -43,7 +43,8 @@ public class Oddp implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.BIG_DECIMAL;
+        // a boolean, which it returns (BIG_DECIMAL made a defgraphquery refuse it)
+        return ValueType.BOOLEAN_OBJECT;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {

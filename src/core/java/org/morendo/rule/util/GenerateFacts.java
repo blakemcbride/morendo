@@ -47,7 +47,9 @@ public class GenerateFacts {
             Condition[] conditions = rule.getConditions();
             for (int idx = 0; idx < conditions.length; idx++) {
                 Condition c = conditions[idx];
-                if (c instanceof ObjectCondition oc) {
+                // a negated pattern needs no fact: one would block the rule (test-rule
+                // asserted it)
+                if (c instanceof ObjectCondition oc && !oc.getNegated()) {
                     Deftemplate tpl = (Deftemplate) engine.findTemplate(oc.getTemplateName());
                     if (tpl.getClassName() != null) {
                         Object data = generateJavaFacts(oc, tpl, engine);

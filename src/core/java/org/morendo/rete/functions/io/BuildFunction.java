@@ -29,6 +29,7 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.functions.DeffunctionFunction;
 import org.morendo.rule.*;
 
 import java.io.Reader;
@@ -74,12 +75,27 @@ public class BuildFunction implements Function {
      * @param ins
      * @param rv
      */
+    /** A rule, a template, a deffunction or another def... construct. */
+    private static boolean isConstruct(Object expr) {
+        return expr instanceof Defrule
+                || expr instanceof Deftemplate
+                || expr instanceof DeffunctionFunction
+                || (expr instanceof Function f
+                        && f.getName() != null
+                        && f.getName().startsWith("def"));
+    }
+
     public void parse(Rete engine, Reader reader, DefaultReturnVector rv) {
         try {
             CLIPSParser parser = new CLIPSParser(engine, reader);
             Object expr = null;
+            boolean constructs = true;
             while ((expr = parser.basicExpr()) != null) {
-                if (expr instanceof Defrule rl) {
+                if (!isConstruct(expr)) {
+                    // build defines constructs only, as in CLIPS: (build "(+ 1 2)") ran the
+                    // call and answered TRUE
+                    constructs = false;
+                } else if (expr instanceof Defrule rl) {
                     engine.getRuleCompiler().addRule(rl);
                 } else if (expr instanceof Deftemplate dft) {
                     engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
@@ -88,7 +104,7 @@ public class BuildFunction implements Function {
                 }
             }
             if (rv != null) {
-                rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
+                rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, constructs));
             }
         } catch (ParseException | TokenMgrError e) {
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);

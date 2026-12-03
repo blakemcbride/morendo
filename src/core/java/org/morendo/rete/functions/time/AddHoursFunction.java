@@ -25,7 +25,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 
 public class AddHoursFunction extends AbstractTimeFunction implements Function {
 
@@ -39,11 +38,8 @@ public class AddHoursFunction extends AbstractTimeFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Instant date = null;
         if (params != null && params.length == 2) {
-            long minutes = amount(engine, params[0], getName());
-            date = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));
-            if (date != null) {
-                date = date.plus(minutes, ChronoUnit.HOURS);
-            }
+            long millis = amountMillis(engine, params[0], getName(), 3_600_000L);
+            date = time(engine, params[1], getName()).plusMillis(millis);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.DATE, date);

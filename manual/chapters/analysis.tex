@@ -59,7 +59,9 @@ Morendo> (defrule pair (person (name ?n) (age ?a))
   => (printout t ?m " older than " ?n crlf))
 true
 Morendo> (topology-cost adult)
+adult 10
 Morendo> (topology-cost pair)
+pair 24
 Morendo> (rules)
 adult "" salience:100 version: no-agenda:false temporal-activation:false cost-value:10
 pair "" salience:100 version: no-agenda:false temporal-activation:false cost-value:24
@@ -73,7 +75,7 @@ conditions, a join and a predicate that must be evaluated on every
 combination. \fn{adult} tests one alpha constraint. The
 \fn{cost-value} column of \fn{(rules)} and the \fn{;; topology-cost}
 line printed by \fn{ppdefrule} show the last value computed;
-\fn{topology-cost-all} computes it for every rule and
+\fn{topology-cost-all} computes and prints it for every rule and
 \fn{average-cost} averages the current module. \fn{topology-cost}
 accepts several rule names at once.
 
@@ -86,7 +88,9 @@ has. Tell the engine those counts first with
 
 \fn{(generate-facts rule)} constructs a set of facts that satisfies a
 rule's patterns, from the literal constraints in the rule and default
-values for the rest; \fn{(test-rule rule)} generates them, asserts them and
+values for the rest, and prints them (\fn{(generate-facts rule false)}
+returns them instead); a negated pattern gets no fact. \fn{(test-rule rule)}
+generates them, asserts them and
 fires, which is a quick way to check that a freshly written rule can
 activate at all.
 

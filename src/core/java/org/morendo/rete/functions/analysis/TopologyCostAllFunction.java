@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions.analysis;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Module;
@@ -60,6 +61,9 @@ public class TopologyCostAllFunction implements Function {
             while (itrRules.hasNext()) {
                 Defrule r = (Defrule) itrRules.next();
                 costFunction.calculateCost(engine, r, engine.getRootNode());
+                // each rule's cost (nothing was printed)
+                engine.writeMessage(
+                        r.getName() + " " + r.getCostValue() + Constants.LINEBREAK, "t");
             }
         }
         return ret;

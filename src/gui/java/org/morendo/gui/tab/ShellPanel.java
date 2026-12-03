@@ -44,7 +44,6 @@ import java.io.PipedOutputStream;
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
@@ -371,7 +370,8 @@ public final class ShellPanel extends AbstractJamochaPanel
                                                 } else if (rval.getValue()
                                                         instanceof Object[] array) {
                                                     buffer.append(
-                                                            Arrays.deepToString(array)
+                                                            org.morendo.rete.ConversionUtils
+                                                                            .formatList(array)
                                                                     + System.getProperty(
                                                                             "line.separator"));
                                                 } else if (rval.getValue()

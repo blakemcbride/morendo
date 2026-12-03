@@ -36,7 +36,10 @@ public abstract class BaseMatchFunction {
         ArrayList<Object> alphaNodes = new ArrayList<>();
         Iterator<?> itr = wm.getAllAlphaMemories().keySet().iterator();
         while (itr.hasNext()) {
-            alphaNodes.add(itr.next());
+            Object n = itr.next();
+            if (n instanceof org.morendo.rete.BaseAlpha) {
+                alphaNodes.add(n);
+            }
         }
         java.util.Collections.sort(alphaNodes, compare);
         return alphaNodes;
@@ -47,14 +50,18 @@ public abstract class BaseMatchFunction {
         Iterator<?> itr = wm.getAllBetaLeftMemories().keySet().iterator();
         while (itr.hasNext()) {
             Object n = itr.next();
-            if (!betaNodes.contains(n)) {
+            // joins only: an alpha node with a memory of this kind (a NumericAlphaNode of a
+            // slot predicate) was cast to a join, ClassCastException
+            if (n instanceof org.morendo.rete.BaseJoin && !betaNodes.contains(n)) {
                 betaNodes.add(n);
             }
         }
         itr = wm.getAllBetaRightMemories().keySet().iterator();
         while (itr.hasNext()) {
             Object n = itr.next();
-            if (!betaNodes.contains(n)) {
+            // joins only: an alpha node with a memory of this kind (a NumericAlphaNode of a
+            // slot predicate) was cast to a join, ClassCastException
+            if (n instanceof org.morendo.rete.BaseJoin && !betaNodes.contains(n)) {
                 betaNodes.add(n);
             }
         }

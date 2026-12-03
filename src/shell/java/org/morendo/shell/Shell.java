@@ -33,7 +33,6 @@ import org.morendo.rete.ReturnValue;
 import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -169,7 +168,8 @@ public class Shell {
                 // by the value, not its declared type: a LIST result may be a java.util.List,
                 // which the Object[] cast turned into a ClassCastException that ended the shell
                 if (rval.getValue() instanceof Object[] array) {
-                    System.out.println(Arrays.deepToString(array));
+                    // as CLIPS: (a "b c" 3), as printout writes a list (it was [a, b c, 3])
+                    System.out.println(org.morendo.rete.ConversionUtils.formatList(array));
                 } else if (rval.getValue() instanceof java.util.List<?> list) {
                     // query results: a list of fact tuples
                     System.out.println(formatTuples(list));

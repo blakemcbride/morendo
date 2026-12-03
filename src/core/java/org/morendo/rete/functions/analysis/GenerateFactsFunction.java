@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions.analysis;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffact;
@@ -52,15 +53,16 @@ public class GenerateFactsFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector ret = new DefaultReturnVector();
-        boolean echo = false;
+        // printed unless false is given (the shell showed the facts as Deffact@5082d622)
+        boolean echo = true;
         ArrayList<?> facts = null;
         String output = null;
         if (params != null && params.length >= 1) {
             Defrule r = (Defrule) engine.findRule(params[0].getStringValue());
-            if (params.length == 2) {
-                if (params[1].getBooleanValue()) {
-                    echo = true;
-                }
+            if (params.length >= 2) {
+                echo =
+                        org.morendo.rete.functions.Truth.isTrue(
+                                params[1].getValue(engine, ValueType.OBJECT));
             }
             // if there's 3 parameters, it means we should save the fact
             // to a file
@@ -72,9 +74,9 @@ public class GenerateFactsFunction implements Function {
                 if (echo) {
                     for (Object data : facts) {
                         if (data instanceof Deffact f) {
-                            engine.writeMessage(f.toFactString());
+                            engine.writeMessage(f.toPPString().trim() + Constants.LINEBREAK);
                         } else {
-                            engine.writeMessage(data.toString());
+                            engine.writeMessage(data + Constants.LINEBREAK);
                         }
                     }
                 }
@@ -82,8 +84,9 @@ public class GenerateFactsFunction implements Function {
                     // we need to save facts to a file
                     IOUtilities.saveFacts(facts, output);
                 }
-                DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, facts.toArray());
-                ret.addReturnValue(rv);
+                if (!echo) {
+                    ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, facts.toArray()));
+                }
             } else {
                 DefaultReturnValue rv =
                         new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);

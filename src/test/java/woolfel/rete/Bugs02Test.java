@@ -1862,4 +1862,62 @@ public class Bugs02Test {
                         """));
         assertThrows(RuntimeException.class, () -> run("(format nil \"%s\")"));
     }
+
+    // ---- 4.12: other functions
+
+    @Test
+    public void otherFunctions() {
+        assertEquals(
+                "TRUE TRUE TRUE|(a b) (a b)|TRUE FALSE",
+                run(
+                        """
+                        (printout t (is-nil nil) " " (>= 5) " " (<= 5) crlf)
+                        (bind $?x (create$ a b))
+                        (printout t ?x " " $?x crlf)
+                        (printout t (evenp 4) " " (build "(+ 1 2)") crlf)
+                        """));
+        assertEquals(
+                "f-3 (t (x 2) )|for a total of 1|f-4 (t (x 3) )|f-5 (t (x 4) )|for a total of 2"
+                        + "|f-1 (_initialFact)|f-5 (t (x 4) )|for a total of 2",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (assert (t (x 1)))
+                        (assert (t (x 2)))
+                        (assert (t (x 3)))
+                        (assert (t (x 4)))
+                        (facts 3 3)
+                        (facts 4)
+                        (retract 2 3)
+                        (bind ?f 4)
+                        (retract ?f)
+                        (facts)
+                        """));
+        assertEquals(
+                "(deftemplate p|   (slot a (type INTEGER) (default 3))|   (multislot b))",
+                run(
+                        """
+                        (defmodule M)
+                        (deftemplate p (slot a (type INTEGER) (default 3)) (multislot b))
+                        (focus MAIN)
+                        (ppdeftemplate p)
+                        """));
+        String rule =
+                """
+                (deftemplate p (slot a) (slot b))
+                (deftemplate q (slot a))
+                (defrule r (p (a ?x) (b ?y&:(> ?y 2))) (q (a ?x)) (not (q (a 99)))
+                  => (printout t "r" crlf))
+                """;
+        // a slot predicate's alpha node was cast to a join
+        run(rule + "(matches r)\n(right-matches r)\n");
+        // no fact for the negated pattern
+        assertEquals(
+                "(p (a 1) (b 3) )|(q (a 1) )|r 27",
+                run(rule + "(generate-facts r)\n(topology-cost r)\n"));
+        assertEquals(
+                "2026-01-01T00:01:30Z",
+                run("(printout t (add-minutes 1.5 \"2026-01-01T00:00:00Z\") crlf)"));
+        assertThrows(RuntimeException.class, () -> run("(add-hours 1 \"garbage\")"));
+    }
 }

@@ -77,6 +77,41 @@ public abstract class AbstractTimeFunction {
         }
     }
 
+    /**
+     * An amount of a unit, in milliseconds: a fraction counts ((add-minutes 1.5 ?t) added one
+     * minute).
+     */
+    protected static long amountMillis(
+            org.morendo.rete.Rete engine,
+            org.morendo.rete.Parameter param,
+            String function,
+            long unitMillis) {
+        Object value = param.getValue(engine, org.morendo.rete.ValueType.OBJECT);
+        java.math.BigDecimal number;
+        try {
+            number =
+                    value instanceof java.math.BigDecimal bd
+                            ? bd
+                            : new java.math.BigDecimal(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(function + ": expected a number, got " + value);
+        }
+        return number.multiply(java.math.BigDecimal.valueOf(unitMillis))
+                .setScale(0, java.math.RoundingMode.HALF_UP)
+                .longValueExact();
+    }
+
+    /** A time argument: one that is no time is an error (the add functions answered nothing). */
+    protected Instant time(
+            org.morendo.rete.Rete engine, org.morendo.rete.Parameter param, String function) {
+        Object value = param.getValue(engine, org.morendo.rete.ValueType.OBJECT);
+        Instant instant = toInstant(value);
+        if (instant == null) {
+            throw new IllegalArgumentException(function + ": expected a time, got " + value);
+        }
+        return instant;
+    }
+
     protected static Instant parse(String text) {
         try {
             return Instant.parse(text);
@@ -90,6 +125,12 @@ public abstract class AbstractTimeFunction {
         }
         try {
             return LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant();
+        } catch (DateTimeParseException e) {
+            // not a local date and time
+        }
+        try {
+            // a date alone is its start, in the system time zone
+            return java.time.LocalDate.parse(text).atStartOfDay(ZoneId.systemDefault()).toInstant();
         } catch (DateTimeParseException e) {
             return null;
         }

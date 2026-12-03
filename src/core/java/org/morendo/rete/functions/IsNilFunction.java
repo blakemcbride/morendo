@@ -1,6 +1,5 @@
 package org.morendo.rete.functions;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -27,42 +26,20 @@ public class IsNilFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-
-        Boolean eq = Boolean.TRUE;
-        Boolean err = Boolean.FALSE;
-        Object val = null;
-        int index = 0;
-        BoundParam bp = null;
-        DefaultReturnValue rv;
-
-        if (params != null && params.length > 0) {
-            for (index = 0; index < params.length; index++) {
-                bp = (BoundParam) params[index];
-                val = bp.getValue();
-                if (val == null) {
-                    eq = Boolean.FALSE;
-                    val = engine.getBinding(bp.getVariableName());
-                }
-                if (val == null) {
-                    err = Boolean.TRUE;
-                    break;
-                }
-                if (!org.morendo.rete.Symbol.isNil(val)) {
-                    eq = Boolean.FALSE;
-                    break;
-                }
-            }
-        } else err = Boolean.TRUE;
-
-        DefaultReturnVector ret = new DefaultReturnVector();
-        rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eq);
-        ret.addReturnValue(rv);
-        if (err) {
-            rv =
-                    new DefaultReturnValue(
-                            ValueType.STRING, "Parameter error: " + bp.getVariableName());
-            ret.addReturnValue(rv);
+        // TRUE when every argument is nil, any argument read through the engine (each was cast
+        // to a variable: (is-nil nil) threw ClassCastException), as is-not-nil does
+        if (params == null || params.length == 0) {
+            throw new IllegalArgumentException(getName() + ": expected arguments");
         }
+        Boolean eq = Boolean.TRUE;
+        for (Parameter param : params) {
+            if (!org.morendo.rete.Symbol.isNil(param.getValue(engine, ValueType.OBJECT))) {
+                eq = Boolean.FALSE;
+                break;
+            }
+        }
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eq));
         return ret;
     }
 

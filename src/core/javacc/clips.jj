@@ -837,22 +837,14 @@ Object expr() :
     return func;
   }
 |
-  exp = <RETRACT> (exp2 = <BIND> | exp2 = <INTEGER_LITERAL>)
+  // any number of facts, variables, ids or calls, as in CLIPS (it took exactly one)
+  exp = <RETRACT> (valueParams(list))+
   {
     func = new ShellFunction();
     func.setName(exp.image);
-    Parameter[] rpms = new Parameter[1];
-    if (exp2.image.startsWith("?")) {
-      BoundParam bp = new BoundParam();
-      bp.setVariableName(exp2.image);
-      rpms[0] = bp;
-    } else {
-      ValueParam vp = new ValueParam(ValueType.BIG_DECIMAL, new BigDecimal(exp2.image));
-      rpms[0] = vp;
-    }
-    func.setParameters(rpms);
+    func.setParameters(ParameterUtils.convertParameters(list));
+    list.clear();
     exp = null;
-    exp2 = null;
     return func;
   }
 |
@@ -1009,7 +1001,8 @@ Object expr() :
   {
     func = new ShellFunction();
     func.setName("bind");
-    list.add(0,new ValueParam(ValueType.STRING,exp.image.substring(1)));
+    // $?x is the variable x, as ?x is ($?x bound one named "?x")
+    list.add(0,new ValueParam(ValueType.STRING,exp.image.substring(exp.kind == BIND4 ? 2 : 1)));
     func.setParameters(ParameterUtils.convertParameters(list));
     list.clear();
     return func;

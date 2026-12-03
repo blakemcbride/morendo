@@ -29,7 +29,6 @@ import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
-import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.exception.RetractException;
 
@@ -82,14 +81,31 @@ public class RetractFunction implements Function {
                                 new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
                         rv.addReturnValue(rval);
                     }
-                } else if (params[idx] instanceof ValueParam) {
-                    BigDecimal bi = params[idx].getBigDecimalValue();
+                } else {
+                    // an id, or a call giving a fact or an id
+                    Object value = params[idx].getValue(engine, ValueType.OBJECT);
                     try {
-                        engine.retractById(bi.longValue());
+                        if (value instanceof org.morendo.rete.Fact f) {
+                            org.morendo.rete.Fact current = engine.currentFact(f);
+                            if (current == null) {
+                                throw new RetractException("no such fact");
+                            }
+                            if (current.getObjectInstance() != null) {
+                                engine.retractObject(current.getObjectInstance());
+                            } else {
+                                engine.retractFact(current);
+                            }
+                        } else {
+                            engine.retractById(
+                                    value instanceof Number n
+                                            ? n.longValue()
+                                            : new BigDecimal(String.valueOf(value).trim())
+                                                    .longValue());
+                        }
                         DefaultReturnValue rval =
                                 new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE);
                         rv.addReturnValue(rval);
-                    } catch (RetractException e) {
+                    } catch (RetractException | NumberFormatException e) {
                         DefaultReturnValue rval =
                                 new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
                         rv.addReturnValue(rval);

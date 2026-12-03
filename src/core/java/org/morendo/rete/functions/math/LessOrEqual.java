@@ -47,7 +47,8 @@ public class LessOrEqual implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean eval = Boolean.FALSE;
+        // TRUE for one argument, as < and > (it was FALSE)
+        Boolean eval = Boolean.TRUE;
         BigDecimal left = null;
         BigDecimal right = null;
         if (params != null) {

@@ -22,12 +22,7 @@ import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.Template;
-import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Iterator;
 
 /**
  * @author Peter Lin
@@ -54,20 +49,16 @@ public class PPrintTemplateFunction implements Function {
      * guide states the function does the following: (ppdeftemplate &lt;deftemplate-name>)
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        HashMap<Object, Object> filter = new HashMap<>();
-        if (params != null && params.length > 0) {
-            for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    Object df = ((ValueParam) params[idx]).getValue();
-                    filter.put(df, df);
+        // each template by name, in any module (M::name too); the filter was keyed by the
+        // parameter, a symbol since names became symbols, and looked up by the template's
+        // String name, so nothing printed; and it searched the focus module only
+        if (params != null) {
+            for (Parameter param : params) {
+                String name = String.valueOf(param.getValue(engine, ValueType.STRING));
+                Template tp = engine.findTemplate(name);
+                if (tp == null) {
+                    throw new IllegalArgumentException("ppdeftemplate: no template named " + name);
                 }
-            }
-        }
-        Collection<?> templ = engine.getCurrentFocus().getTemplates();
-        Iterator<?> itr = templ.iterator();
-        while (itr.hasNext()) {
-            Template tp = (Template) itr.next();
-            if (filter.get(tp.getName()) != null) {
                 engine.writeMessage(tp.toPPString() + "\r\n", "t");
             }
         }

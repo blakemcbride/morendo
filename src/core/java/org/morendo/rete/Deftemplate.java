@@ -580,26 +580,39 @@ public class Deftemplate implements Template, Serializable {
      * @return
      */
     public String toPPString() {
-        StringBuilder buf = new StringBuilder();
-        buf.append("(" + this.templateName + Constants.LINEBREAK);
-        for (int idx = 0; idx < this.slots.length; idx++) {
-            buf.append(
-                    "  ("
-                            + this.slots[idx].getName()
-                            + " (type "
-                            + ConversionUtils.getTypeName(this.slots[idx].getValueType())
-                            + ") "
-                            + "(distinct-count "
-                            + this.slots[idx].getDistinctCount()
-                            + ") )"
-                            + Constants.LINEBREAK);
-        }
+        // in the form it was written, as CLIPS prints it (it printed every slot with a Java type
+        // name, [Ljava.lang.Object; for a multislot, and a distinct count, and no defaults)
+        StringBuilder buf = new StringBuilder("(deftemplate " + this.templateName);
         if (this.defclass != null) {
-            buf.append("[" + this.defclass + "] ");
+            buf.append(" ;; Java class ").append(this.defclass);
         }
-        buf.append(")");
+        for (BaseSlot slot : this.slots) {
+            boolean multi = slot instanceof MultiSlot;
+            buf.append(Constants.LINEBREAK)
+                    .append("   (")
+                    .append(multi ? "multislot " : "slot ")
+                    .append(slot.getName());
+            String type = null;
+            if (!multi
+                    && slot.getValueType() != ValueType.OBJECT
+                    && slot.getValueType() != ValueType.ARRAY) {
+                type = ConversionUtils.getTypeName(slot.getValueType());
+                buf.append(" (type ").append(type).append(')');
+            }
+            Object value = slot.getDefaultValue();
+            boolean given =
+                    slot.hasDefault()
+                            && !Symbol.isNil(value)
+                            && !(value instanceof Object[] list && list.length == 0)
+                            && !Evaluate.evaluateEqual(value, Slot.derivedDefault(type));
+            if (given || (multi && value instanceof Object[] list && list.length > 0)) {
+                buf.append(" (default ").append(ConversionUtils.formatSlot(value)).append(')');
+            }
+            buf.append(')');
+        }
+        buf.append(')');
         if (this.temporalDistance > 0) {
-            buf.append(" temporal distance: " + this.temporalDistance + " ms");
+            buf.append(" ;; temporal distance: " + this.temporalDistance + " ms");
         }
         return buf.toString();
     }

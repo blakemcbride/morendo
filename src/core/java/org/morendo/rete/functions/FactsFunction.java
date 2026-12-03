@@ -49,26 +49,39 @@ public class FactsFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        boolean filter = false;
+        // template names, then as in CLIPS a start index, an end index and a most to list
+        // ((facts 3) and (facts 2 3) took the numbers for template names and listed nothing)
         HashMap<Object, Object> objects = new HashMap<>();
-        int count = 0;
-        if (params != null && params.length > 0) {
-            filter = true;
+        long[] range = {Long.MIN_VALUE, Long.MAX_VALUE, Long.MAX_VALUE};
+        int numbers = 0;
+        if (params != null) {
             for (int idx = 0; idx < params.length; idx++) {
-                objects.put(String.valueOf(params[idx].getValue(engine, ValueType.OBJECT)), null);
+                Object value = params[idx].getValue(engine, ValueType.OBJECT);
+                if (value instanceof Number n) {
+                    if (numbers == range.length) {
+                        throw new IllegalArgumentException(
+                                "facts: expected at most a start, an end and a count");
+                    }
+                    range[numbers++] = n.longValue();
+                } else if (numbers > 0) {
+                    throw new IllegalArgumentException(
+                            "facts: a template name after the indexes: " + value);
+                } else {
+                    objects.put(String.valueOf(value), null);
+                }
             }
         }
+        boolean filter = !objects.isEmpty();
+        int count = 0;
         List<?> facts = engine.getAllFacts();
         Object[] sorted = FactUtils.sortFacts(facts);
-        for (int idx = 0; idx < sorted.length; idx++) {
+        for (int idx = 0; idx < sorted.length && count < range[2]; idx++) {
             Fact ft = (Fact) sorted[idx];
-            if (filter) {
-                // the total counts the facts listed (it counted every fact)
-                if (objects.containsKey(ft.getDeftemplate().getName())) {
-                    engine.writeMessage(ft.toFactString() + Constants.LINEBREAK);
-                    count++;
-                }
-            } else {
+            if (ft.getFactId() < range[0] || ft.getFactId() > range[1]) {
+                continue;
+            }
+            // the total counts the facts listed (it counted every fact)
+            if (!filter || objects.containsKey(ft.getDeftemplate().getName())) {
                 engine.writeMessage(ft.toFactString() + Constants.LINEBREAK);
                 count++;
             }

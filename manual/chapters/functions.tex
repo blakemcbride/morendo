@@ -32,7 +32,7 @@ and & (and <expr>+) & Logical and of its arguments. \\
 any-eq & (any-eq <value> <value>+) & True if any of the other values equals the first, compared as a pattern compares them (a symbol equals the string of its text, 1 equals 1.0). \\
 assert & (assert (<template> (<slot> <value>)+)) & Asserts a fact; returns its id. Grammar construct: the fact is written inline. \\
 assert-\br{}temporal & (assert-temporal (<template> ...)) & Like \fn{assert}, but the fact is a temporal fact (Chapter~\ref{ch:temporal}). \\
-bind & (bind ?<var> <expr>) & Binds a variable; \fn{(bind ?*g* <expr>)} sets a global. \\
+bind & (bind ?<var> <expr>) & Binds a variable (\fn{\$?x} and \fn{?x} are one variable); \fn{(bind ?*g* <expr>)} sets a global. \\
 clear & (clear [objects | deffacts]) & Removes every fact, rule, template, deffacts, deffunction and defglobal and resets the fact counter; \fn{objects} removes only asserted Java objects, \fn{deffacts} only the facts that are not objects. \\
 deffacts & (deffacts <name> ["comment"] <fact>+) & Names facts for \fn{reset} to assert. Grammar construct (Section~\ref{sec:deffacts}). \\
 defglobal & (defglobal ?*<name>* [<value>]) & Declares a global variable. Note: no \fn{=} between name and value. \\
@@ -51,14 +51,14 @@ fact-id & (fact-id <id>) & Prints the fact with the given id. \\
 fact-index & (fact-index <fact>) & The id of a bound fact. \\
 fact-relation & (fact-relation <fact> | <id>) & The template name of a fact. \\
 fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{false} for an unknown fact or slot. \\
-facts & (facts) & Prints working memory. \\
+facts & (facts [<template>]* [<start> [<end> [<max>]]]) & Prints working memory: the facts of the named templates, from fact index \fn{start} to \fn{end}, at most \fn{max} of them. \\
 fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations (a negative \fn{n} fires them all); returns the number fired. This is CLIPS's \fn{run}. \\
 focus & (focus [<module>+]) & Without arguments, returns the name of the module in focus; with modules, pushes them so the first is in focus, and returns TRUE. \\
 get-\br{}current-\br{}module & (get-current-module) & Returns the current module's name. \\
 gensym, gensym* & (gensym) & A new symbol \fn{gen1}, \fn{gen2}, ...; \fn{gensym*} skips names in use as variables. \\
 get-strategy & (get-strategy) & Returns the name of the conflict-resolution strategy. \\
 halt & (halt) & From a rule's actions: stops the running \fn{fire} after those actions; the agenda is kept for the next \fn{fire}. \\
-is-nil & (is-nil <binding>+) & True if every binding is \fn{nil}. \\
+is-nil & (is-nil <value>+) & True if every value is \fn{nil}. \\
 is-not-nil & (is-not-nil <binding>+) & True if no binding is \fn{nil}. \\
 lazy-agenda & (lazy-agenda true|false) & Sort activations when they are removed from the agenda instead of when added. \\
 list-deffacts & (list-deffacts) & Prints the name and comment of every deffacts. \\
@@ -74,14 +74,14 @@ modules & (modules) & Prints the module names. \\
 or & (or <expr>+) & Logical or of its arguments. \\
 ppdeffacts & (ppdeffacts <name>) & Pretty-prints a deffacts. \\
 ppdefrule & (ppdefrule <name>) & Pretty-prints a rule with every property and its topology cost. \\
-ppdeftemplate & (ppdeftemplate <name>) & Pretty-prints a template. \\
+ppdeftemplate & (ppdeftemplate <name>) & Pretty-prints a template of any module (\fn{M::name} too) in the form it was written. \\
 print-profile & (print-profile) & Prints the profiling counters. \\
 profile & (profile <what>+) & Turns profiling on: \fn{all}, \fn{assert-fact}, \fn{retract-fact}, \fn{fire}, \fn{add-activation}, \fn{remove-activation}. \\
 refresh & (refresh <rule>) & Re-activates the rule for every match that already fired; returns the number of activations added. \\
 reset & (reset) & Retracts every fact, asserts the initial fact, the deffacts of every module and the asserted objects again. \\
 reset-facts & (reset-facts) & Retracts every fact and asserts it again. \\
 reset-objects & (reset-objects) & Retracts every object and asserts it again. \\
-retract & (retract ?<fact> | <id>) & Removes a fact. Grammar construct. \\
+retract & (retract (?<fact> | <id>)+) & Removes facts. Grammar construct. \\
 save-facts & (save-facts <file> [id|template]) & Writes every fact to a file, sorted by id (the default) or by template. \\
 set-focus & (set-focus <module>) & Sets the focus module; returns the previous one. \\
 setgen & (setgen <integer>) & Sets the number the next \fn{gensym} uses. \\
@@ -294,7 +294,7 @@ close & (close [<router>]) & Closes one file router, or all of them. \\
 readline & (readline [<router>]) & The next line from a file router, or from the terminal for \fn{t}; the symbol \fn{EOF} at the end. \\
 read & (read [<router>]) & Reads a line and returns its first field, converted as \fn{string-to-field} does; \fn{EOF} at the end. \\
 batch & (batch <file>) & Reads a whole CLIPS file, then executes it. Accepts a path, a URL or \fn{classpath:} resource. \\
-build & (build <string>) & Executes CLIPS source held in a string. \\
+build & (build <string>) & Defines the constructs held in a string; \fn{FALSE} when the string holds anything else, which is not run. \\
 load-facts & (load-facts <file>) & Reads a file of fact expressions and asserts them. \\
 load-stream & (load-stream <file>) & Like \fn{load-facts}, asserting each fact as it is read. \\
 load-graph & (load-graph <file>) & Reads \fn{Node} and \fn{Edge} facts for graph queries and returns them as a list (Chapter~\ref{ch:queries}). \\
@@ -383,12 +383,12 @@ The measures available in a \fn{defcube} are \fn{sum}, \fn{average},
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-topology-cost & (topology-cost <rule>+) & Computes the node cost of the named rules (Chapter~\ref{ch:analysis}). \\
+topology-cost & (topology-cost <rule>+) & Computes and prints the node cost of the named rules (Chapter~\ref{ch:analysis}). \\
 topology-\br{}cost-\br{}all & (topology-cost-all) & The same for every rule. \\
 average-cost & (average-cost) & Average cost over the rules of the current module. \\
 partial-\br{}match-\br{}cost & (partial-match-cost <rule>) & Cost of the partial matches a rule keeps. \\
 set-\br{}distinct-\br{}count & (set-distinct-count <template> <slot> <n>) & Records how many distinct values a slot has, for cost estimates. \\
-generate-facts & (generate-facts <rule> [true|false] [<file>]) & Generates facts that would activate the rule. \\
+generate-facts & (generate-facts <rule> [true|false] [<file>]) & Generates facts that would activate the rule and prints them, or with \fn{false} returns them. \\
 test-rule & (test-rule <rule>) & Generates facts for a rule, asserts them and fires. \\
 validate-rule & (validate-rule true|false) & Turns validation of rules against their templates on or off. \\
 \bottomrule

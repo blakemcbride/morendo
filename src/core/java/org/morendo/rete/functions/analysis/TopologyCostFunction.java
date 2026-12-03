@@ -17,6 +17,7 @@
 package org.morendo.rete.functions.analysis;
 
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
@@ -61,6 +62,9 @@ public class TopologyCostFunction implements Function {
                 Defrule r = (Defrule) engine.findRule(ruleName);
                 if (r != null) {
                     costFunction.calculateCost(engine, r, engine.getRootNode());
+                    // the cost, as topology-cost-all prints it (nothing was printed)
+                    engine.writeMessage(
+                            r.getName() + " " + r.getCostValue() + Constants.LINEBREAK, "t");
                 }
             }
         }
