@@ -45,10 +45,24 @@ public class DefruleFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean add = Boolean.TRUE;
         if (params.length == 1 && params[0].getValue() instanceof Defrule[] group) {
-            // a rule with an or group: one rule per combination of alternatives
-            // (a rule of the same name is replaced by the compiler)
-            for (Defrule rl : group) {
-                add = engine.getRuleCompiler().addRule(rl) && add;
+            // a rule with an or group: one rule per combination of alternatives (a rule of the
+            // same name is replaced by the compiler). The group is defined whole or not at all:
+            // a member that fails takes back the members added before it (they stayed and fired)
+            java.util.List<Defrule> added = new java.util.ArrayList<>();
+            try {
+                for (Defrule rl : group) {
+                    if (!engine.getRuleCompiler().addRule(rl)) {
+                        add = Boolean.FALSE;
+                        break;
+                    }
+                    added.add(rl);
+                }
+            } catch (RuntimeException e) {
+                undo(engine, added);
+                throw e;
+            }
+            if (!add) {
+                undo(engine, added);
             }
         } else if (params.length == 1 && params[0].getValue() instanceof Defrule) {
             Defrule rl = (Defrule) params[0].getValue();
@@ -60,6 +74,12 @@ public class DefruleFunction implements Function {
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, add);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    private static void undo(Rete engine, java.util.List<Defrule> added) {
+        for (Defrule rl : added) {
+            rl.getModule().removeRule(rl, engine, engine.getWorkingMemory());
+        }
     }
 
     public String getName() {

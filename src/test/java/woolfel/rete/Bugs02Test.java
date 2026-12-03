@@ -966,4 +966,27 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.11: an or rule is defined whole or not at all
+
+    @Test
+    public void orRuleIsDefinedWholeOrNotAtAll() {
+        String out =
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule r (or (a (x 1)) (a (zz 2))) => (printout t "fired" crlf))
+                        (assert (a (x 1)))
+                        (fire)
+                        (defrule s (or (a (x 1)) (a (x 2))) => (printout t "old" crlf))
+                        (defrule s (or (a (zz 1)) (a (x 2))) => (printout t "new" crlf))
+                        (assert (a (x 2)))
+                        (fire)
+                        """);
+        assertEquals(
+                "Rule r&2 was not added. Invalid slot name. Please make sure the slot is correct."
+                        + " zz slot does not exist.|Rule s&1 was not added. Invalid slot name."
+                        + " Please make sure the slot is correct. zz slot does not exist.|old|old",
+                out);
+    }
 }
