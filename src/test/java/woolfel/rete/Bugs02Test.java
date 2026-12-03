@@ -895,4 +895,24 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.8: slot names that are words the grammar reserves
+
+    @Test
+    public void keywordSlotNames() {
+        assertEquals(
+                "r 3 2|f-1 (_initialFact)|f-2 (vehicle (type bus) (test 4) (default a b) )"
+                        + "|for a total of 2",
+                run(
+                        """
+                        (deftemplate vehicle (slot type) (slot test (type INTEGER) (default 3))
+                          (multislot default))
+                        (defrule r (vehicle (type car) (test ?t) (default $?d))
+                          => (printout t "r " ?t " " (length$ ?d) crlf))
+                        (bind ?f (assert (vehicle (type car) (default a b))))
+                        (fire)
+                        (modify ?f (type bus) (test 4))
+                        (facts)
+                        """));
+    }
 }

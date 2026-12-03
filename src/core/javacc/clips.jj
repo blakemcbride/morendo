@@ -1169,7 +1169,7 @@ void assertContents(List<Object> tokens) :
   Object body = null;
 }
 {
-  <LBRACE> exp = <IDENTIFIER> (body = checkMultiSlot())? <RBRACE>
+  <LBRACE> exp = slotName() (body = checkMultiSlot())? <RBRACE>
   {
     if (body != null) {
       if (body instanceof Object[]) {
@@ -1264,6 +1264,18 @@ Object slotValueType() :
   <NIL>
   {
     return Symbol.NIL;
+  }
+}
+
+// a slot name: a word, also one the grammar reserves, (slot type), (slot test), (slot default)
+Token slotName() :
+{
+  Token t;
+}
+{
+  ( t = <IDENTIFIER> | t = keywordSymbol() )
+  {
+    return t;
   }
 }
 
@@ -1383,7 +1395,7 @@ void templateBody(List<Object> slots) :
   Object defaultvalue;
 }
 {
-  LOOKAHEAD(<LBRACE> <SLOT>)<LBRACE> <SLOT> sname = <IDENTIFIER> 
+  LOOKAHEAD(<LBRACE> <SLOT>)<LBRACE> <SLOT> sname = slotName() 
   stype = slotType() defaultvalue = defaultValue() <RBRACE>
   {
     sid = slots.size();
@@ -1396,7 +1408,7 @@ void templateBody(List<Object> slots) :
     sname = null;
   }
 |
-  LOOKAHEAD(<LBRACE> <MULTISLOT>)<LBRACE> <MULTISLOT> sname = <IDENTIFIER> <RBRACE>
+  LOOKAHEAD(<LBRACE> <MULTISLOT>)<LBRACE> <MULTISLOT> sname = slotName() <RBRACE>
   {
     sid = slots.size();
     msl = new MultiSlot(sname.image);
@@ -2026,7 +2038,7 @@ void templatePatterns(List<Object> list) :
 }
 {
   // (slot value), or a sequence of fields in a multislot: (slot $?a b ?c ? $?)
-  <LBRACE> exp = <IDENTIFIER> { first = getToken(1); }
+  <LBRACE> exp = slotName() { first = getToken(1); }
   (
     <WILD> { elements.add(new ArrayList<Object>()); multi.add(Boolean.FALSE); }
   |

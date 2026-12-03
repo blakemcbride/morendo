@@ -111,7 +111,8 @@ in \fn{<declare>} may appear in any order; each is optional.
 <predicate>   ::= <function-name> <argument>+
 \end{lstlisting}
 
-A slot with no element, or with \fn{?}, \fn{\$?} or more than one
+A slot name may be any symbol, a word the grammar reserves included:
+\fn{(slot type)}, \fn{(slot test)}, \fn{(slot default)}. A slot with no element, or with \fn{?}, \fn{\$?} or more than one
 element, is matched field by field and must be a multislot
 (Section~\ref{sec:multifield}); \fn{?} alone on a single-field slot
 matches any value. The predicate function name may be a symbol or one of \fn{+ - * / < >
