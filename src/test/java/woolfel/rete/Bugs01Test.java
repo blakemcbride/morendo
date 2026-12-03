@@ -1391,4 +1391,27 @@ public class Bugs01Test {
                         (fire)
                         """));
     }
+
+    // ---- 10.13: a modify that changes nothing does not re-activate (CLIPS 6.4 prints the same)
+
+    @Test
+    public void aModifyThatChangesNothingChangesNothing() {
+        assertEquals(
+                "change 1|change 1|same 3|3|other|1|2",
+                run(
+                        """
+                        (deftemplate m (slot k) (multislot items))
+                        (deftemplate go (slot x))
+                        (defrule change (go (x ?n)) ?f <- (m (k 3))
+                          => (printout t "change " ?n crlf) (modify ?f (items ?n 8)))
+                        (defrule same (m (k ?k)) => (printout t "same " ?k crlf))
+                        (assert (m (k 3)))
+                        (assert (go (x 1)))
+                        (printout t (fire 10) crlf)
+                        (defrule other ?f <- (m (k 3))
+                          => (printout t "other" crlf) (modify ?f (k 3)))
+                        (printout t (fire 10) crlf)
+                        (printout t (length$ (fact-slot-value 2 items)) crlf)
+                        """));
+    }
 }

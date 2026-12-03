@@ -69,7 +69,7 @@ list-dir & (list-dir [<dir>]) & Lists a directory. \\
 load-function & (load-function <classname>) & Instantiates a Java \fn{Function} class and declares it (group ``User Defined Functions''). \\
 load-\br{}function-\br{}group & (load-function-group <classname>) & Loads every function of a Java \fn{FunctionGroup} class. \\
 measures & (measures) & Prints the declared cube measures. \\
-modify & (modify ?<fact> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id. Grammar construct. \\
+modify & (modify ?<fact> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id, or nothing when no slot changes. Grammar construct. \\
 modules & (modules) & Prints the module names. \\
 or & (or <expr>+) & Logical or of its arguments. \\
 ppdeffacts & (ppdeffacts <name>) & Pretty-prints a deffacts. \\

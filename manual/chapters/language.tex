@@ -89,7 +89,9 @@ every slot to one already present does nothing. \fn{retract} takes a fact
 bound with \fn{?f <- (...)} in a rule, a variable bound to the result of
 \fn{assert}, or a literal id. \fn{modify} retracts the fact and asserts
 the changed one under the same id, so every rule that depends on it is
-re-evaluated; \fn{duplicate} asserts a changed copy and leaves the
+re-evaluated; as in CLIPS, a \fn{modify} that leaves every slot as it was
+does nothing, so a rule that sets a slot to its value does not activate
+itself again. \fn{duplicate} asserts a changed copy and leaves the
 original. \fn{(facts)} lists working memory, \fn{(fact-count)} counts it,
 \fn{(fact-id n)} prints one fact, and \fn{(clear)} removes everything,
 rules and templates included.
