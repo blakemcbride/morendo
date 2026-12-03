@@ -1937,4 +1937,18 @@ public class Bugs02Test {
                 """)
                         .replace("|for a total of 1", ""));
     }
+
+    // ---- 5.4: definstance of an undeclared class is an error
+
+    @Test
+    public void definstanceOfUndeclaredClass() {
+        assertThrows(
+                RuntimeException.class,
+                () ->
+                        run(
+                                """
+                                (bind ?h (new woolfel.examples.model.Hobby))
+                                (definstance ?h)
+                                """));
+    }
 }

@@ -239,6 +239,11 @@ public class DefaultWM implements WorkingMemory {
         } else {
             dc = this.engine.findDefclassByTemplate(template);
         }
+        if (dc == null) {
+            // the class must be declared (definstance answered TRUE and asserted nothing)
+            throw new AssertException(
+                    "no defclass for " + (template != null ? template : data.getClass().getName()));
+        }
         if (dc != null) {
             if (statc && !this.getStaticFacts().containsKey(data)) {
                 Fact shadowfact = createFact(data, dc, template, engine.nextFactId(), false);

@@ -417,7 +417,7 @@ gc & (gc) & Asks the JVM to collect garbage. \\
 \midrule
 \endhead
 defclass & (defclass <classname> [<template>] [<parent>]) & Declares a Java class as a template (Chapter~\ref{ch:java-objects}). Grammar construct. \\
-definstance & (definstance <object> <template>) & Asserts a Java object as a dynamic shadow fact: a bean that fires property change events updates its fact. \\
+definstance & (definstance <object> <template>) & Asserts a Java object as a dynamic shadow fact: a bean that fires property change events updates its fact. The class must be declared with \fn{defclass}. \\
 new & (new <classname> <arg>*) & Creates a Java object with the public constructor that takes the arguments. \\
 call, member & (call <object> <method> <arg>*) & Invokes the object's public method that takes the arguments; the class need not be declared. \\
 get-\br{}member, set-\br{}member & (get-member <object> <property>) & Reads or writes a bean property. \\

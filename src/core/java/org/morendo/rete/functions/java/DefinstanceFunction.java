@@ -118,8 +118,8 @@ public class DefinstanceFunction implements Function {
                 engine.assertObject(instance, template, false, true);
                 asrt = "true";
             } catch (AssertException e) {
-                // we should log this and output an error
-                asrt = "false";
+                // an error, as in CLIPS (it answered false, or TRUE for an undeclared class)
+                throw new IllegalArgumentException("definstance: " + e.getMessage(), e);
             }
         } else {
             asrt = "false";
