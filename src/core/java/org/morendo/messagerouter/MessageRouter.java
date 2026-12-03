@@ -66,8 +66,17 @@ public final class MessageRouter {
     private final java.util.Set<String> streaming =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** A parsed command waiting to be executed, and the channel it came from. */
-    public record CommandObject(Object command, String channelId) {}
+    /**
+     * A parsed command waiting to be executed, the channel it came from, and the latch counted down
+     * once it has run (null when nobody waits for it).
+     */
+    public record CommandObject(
+            Object command, String channelId, java.util.concurrent.CountDownLatch done) {
+
+        public CommandObject(Object command, String channelId) {
+            this(command, channelId, null);
+        }
+    }
 
     /** The command thread's stack size in bytes: 256 MB, some 30 times a thread's default. */
     static final long COMMAND_STACK = 256L * 1024 * 1024;
@@ -111,6 +120,9 @@ public final class MessageRouter {
                                     currentChannelId));
                 } finally {
                     currentChannelId = null;
+                    if (next.done() != null) {
+                        next.done().countDown();
+                    }
                 }
             }
         } catch (InterruptedException e) {
@@ -206,6 +218,21 @@ public final class MessageRouter {
             }
         }
         return null;
+    }
+
+    /**
+     * Queues a command and returns once the command thread has run it, or once the router has
+     * stopped (it will not run then).
+     */
+    public void enqueueCommandAndWait(Object command, String channelId)
+            throws InterruptedException {
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        commandQueue.add(new CommandObject(command, channelId, done));
+        while (!done.await(100, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            if (!isRunning()) {
+                return;
+            }
+        }
     }
 
     public void enqueueCommand(Object command, String channelId) {

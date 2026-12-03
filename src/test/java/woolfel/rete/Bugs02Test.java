@@ -2232,4 +2232,54 @@ public class Bugs02Test {
             java.nio.file.Files.deleteIfExists(file);
         }
     }
+
+    // ---- 7.4: a stream channel runs its input in order and stops at its end
+
+    @Test
+    public void streamChannelStopsAtTheEnd() throws Exception {
+        Rete engine = new Rete();
+        try {
+            String text =
+                    """
+                    (deffunction f (?x) (* ?x 2))
+                    (printout t (f 3) crlf)
+                    (defrule r => (printout t (f 4) crlf))
+                    (fire)
+                    """;
+            org.morendo.messagerouter.StreamChannel channel =
+                    engine.getMessageRouter()
+                            .openChannel(
+                                    "bugs02-stream",
+                                    new ByteArrayInputStream(
+                                            text.getBytes(StandardCharsets.UTF_8)));
+            StringBuilder out = new StringBuilder();
+            int results = 0;
+            long deadline = System.currentTimeMillis() + 30_000;
+            while (results < 4 && System.currentTimeMillis() < deadline) {
+                java.util.List<org.morendo.messagerouter.MessageEvent> events =
+                        new java.util.ArrayList<>();
+                channel.fillEventList(events);
+                for (org.morendo.messagerouter.MessageEvent event : events) {
+                    switch (event.getType()) {
+                        case ENGINE -> out.append(event.getMessage());
+                        case RESULT, ERROR -> results++;
+                        default -> {}
+                    }
+                }
+                Thread.sleep(10);
+            }
+            assertEquals("6|8", out.toString().strip().replace(System.lineSeparator(), "|"));
+            // the channel's thread ends with its input (it spun at full CPU)
+            boolean ended = false;
+            while (!ended && System.currentTimeMillis() < deadline) {
+                ended =
+                        Thread.getAllStackTraces().keySet().stream()
+                                .noneMatch(t -> t.getName().equals("morendo-stream-channel"));
+                Thread.sleep(10);
+            }
+            org.junit.jupiter.api.Assertions.assertTrue(ended, "the stream thread ended");
+        } finally {
+            engine.close();
+        }
+    }
 }

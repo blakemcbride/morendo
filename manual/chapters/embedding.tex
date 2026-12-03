@@ -508,9 +508,13 @@ waits whenever ten thousand events are not yet taken, so a rule that
 prints without end runs no faster than the consumer and memory stays
 bounded.
 
-The router's command thread parses and executes each expression, so
-several channels may post commands concurrently and the engine still
-runs them one at a time. \fn{InterestType.ALL} makes a channel receive
+A channel parses its text and hands each expression to the router's
+command thread, which executes them, so several channels may post
+commands concurrently and the engine still runs them one at a time. The
+shell's channel (\fn{executeCommand} with a consumer) and a stream
+channel parse an expression only after the previous one has run, so it
+can use what that one defined; a stream channel's thread ends with its
+input. \fn{InterestType.ALL} makes a channel receive
 the output of every channel, which is what the GUI's log tab uses.
 
 \subsection{Logging}

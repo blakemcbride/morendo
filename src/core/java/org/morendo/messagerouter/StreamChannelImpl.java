@@ -35,16 +35,27 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
             setDaemon(true);
         }
 
-        private boolean stopped = false;
+        private volatile boolean stopped = false;
 
+        /**
+         * Parses one expression, waits until the command thread has run it, then parses the next,
+         * as the shell's channel does: a deffunction or template defined earlier in the stream is
+         * known when the next expression is parsed, and parsing never overlaps the run. The thread
+         * ends with the input (at the end it looped without pause, at full CPU) or when the channel
+         * is closed.
+         */
         @Override
         public void run() {
-            while (!stopped) {
+            while (!stopped && router.isRunning()) {
                 Object command = null;
                 try {
-                    while (!stopped && (command = parser.basicExpr()) != null) {
-                        router.enqueueCommand(command, getChannelId());
+                    command = parser.basicExpr();
+                    if (command == null) {
+                        return;
                     }
+                    router.enqueueCommandAndWait(command, getChannelId());
+                } catch (InterruptedException e) {
+                    return;
                 } catch (ParseException e) {
                     router.postMessageEvent(
                             new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
