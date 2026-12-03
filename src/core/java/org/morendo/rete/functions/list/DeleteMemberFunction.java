@@ -20,7 +20,6 @@ import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Evaluate;
 import org.morendo.rete.Function;
-import org.morendo.rete.Operator;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -47,7 +46,8 @@ public class DeleteMemberFunction implements Function {
             for (Object element : list) {
                 boolean keep = true;
                 for (Object d : drop) {
-                    if (Evaluate.evaluate(Operator.EQUAL, element, d)) {
+                    // as eq compares (see member$)
+                    if (Evaluate.evaluateEq(element, d)) {
                         keep = false;
                         break;
                     }

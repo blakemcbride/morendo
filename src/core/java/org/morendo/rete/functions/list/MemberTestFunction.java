@@ -28,7 +28,8 @@ public class MemberTestFunction implements Function {
         Object[] list = Lists.list(engine, params[1]);
         Object result = Boolean.FALSE;
         for (int idx = 0; idx < list.length; idx++) {
-            if (org.morendo.rete.Evaluate.evaluateEqual(list[idx], item)) {
+            // as eq compares: the string "a" is not the symbol a (it was found)
+            if (org.morendo.rete.Evaluate.evaluateEq(list[idx], item)) {
                 result = Integer.valueOf(idx + 1);
                 break;
             }

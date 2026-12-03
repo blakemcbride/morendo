@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -9,8 +8,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
-
-import java.util.Objects;
 
 public class SubsetpFunction implements Function {
 
@@ -22,58 +19,29 @@ public class SubsetpFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        Object checkList = null;
-        Object list2Check = null;
-        Boolean result = Boolean.FALSE;
-        if (params != null && params.length <= 2) {
-            // first is subject to check
-            if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-
-            if (params[0] instanceof ValueParam) {
-                checkList = params[0].getValue();
-            } else {
-                checkList = params[0].getValue(engine, ValueType.ARRAY);
-            }
-
-            // second is the list to be checked
-            if (params[1] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                bp.resolveBinding(engine);
-            }
-            if (params[1] instanceof ValueParam) {
-                list2Check = params[1].getValue();
-            } else {
-                list2Check = params[1].getValue(engine, ValueType.ARRAY);
-            }
-
-            if (checkList.getClass().isArray() && list2Check.getClass().isArray()) {
-                Object[] cl = (Object[]) checkList;
-                Object[] l2c = (Object[]) list2Check;
-
-                result = Boolean.TRUE;
-                for (Object check : cl) {
-                    Boolean found = false;
-                    for (Object o2Check : l2c) {
-                        if (Objects.equals(check, o2Check)) {
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) { // Missed one, set result and bail
-                        result = Boolean.FALSE;
-                        break;
-                    }
+        if (params == null || params.length != 2) {
+            throw new IllegalArgumentException(getName() + ": expected 2 arguments");
+        }
+        // both lists through the engine (a variable as the second argument cast the first to a
+        // variable: ClassCastException), compared as eq compares
+        Object[] subset = Lists.list(engine, params[0]);
+        Object[] set = Lists.list(engine, params[1]);
+        Boolean result = Boolean.TRUE;
+        for (Object check : subset) {
+            boolean found = false;
+            for (Object element : set) {
+                if (org.morendo.rete.Evaluate.evaluateEq(check, element)) {
+                    found = true;
+                    break;
                 }
             }
+            if (!found) {
+                result = Boolean.FALSE;
+                break;
+            }
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, result);
-
-        ret.addReturnValue(rv);
-
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, result));
         return ret;
     }
 

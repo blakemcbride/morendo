@@ -32,8 +32,9 @@ public class MapContainsFunction implements Function {
         Boolean contain = Boolean.FALSE;
         if (params != null && params.length == 2) {
             Map<?, ?> map = null;
-            rl = params[0].getValue();
-            key = params[1].getStringValue();
+            // through the engine: (map-contains (tokenize "x y") x) was FALSE
+            rl = params[0].getValue(engine, ValueType.OBJECT);
+            key = String.valueOf(params[1].getValue(engine, ValueType.STRING));
             if (rl instanceof Map) {
                 map = (Map<?, ?>) rl;
             }

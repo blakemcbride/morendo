@@ -34,8 +34,9 @@ public class EagerSetContainsFunction implements Function {
         Boolean contain = Boolean.FALSE;
         if (params != null && params.length == 2) {
             Set<?> map = null;
-            rl = params[0].getValue();
-            key = params[1].getStringValue().toLowerCase();
+            // through the engine, and the key as given (see set-contains)
+            rl = params[0].getValue(engine, ValueType.OBJECT);
+            key = String.valueOf(params[1].getValue(engine, ValueType.STRING));
             if (rl instanceof Set) {
                 map = (Set<?>) rl;
             }

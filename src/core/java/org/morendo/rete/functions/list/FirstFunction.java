@@ -27,11 +27,11 @@ public class FirstFunction implements Function {
         if (params == null || params.length != 1) {
             throw new IllegalArgumentException(getName() + ": expected one argument");
         }
-        // the first element (nil for an empty list)
+        // a list of the first element, empty for an empty list, as in CLIPS (it was the element)
         Object[] list = Lists.list(engine, params[0]);
-        Object first = list.length > 0 ? list[0] : org.morendo.rete.Symbol.NIL;
+        Object[] first = list.length > 0 ? new Object[] {list[0]} : new Object[0];
         DefaultReturnVector ret = new DefaultReturnVector();
-        ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, first));
+        ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, first));
         return ret;
     }
 

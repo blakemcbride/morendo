@@ -45,6 +45,17 @@ public class ReplaceFunction implements Function {
             Object[] list = Lists.list(engine, params[0]);
             int begin = Lists.index(engine, params[1]);
             int end = Lists.index(engine, params[2]);
+            // a range of the list, as in CLIPS (0 and a range past the end were taken)
+            if (begin < 1 || end < begin || end > list.length) {
+                throw new IllegalArgumentException(
+                        getName()
+                                + ": "
+                                + begin
+                                + " to "
+                                + end
+                                + " is not a range of a list of "
+                                + list.length);
+            }
             List<Object> out = new ArrayList<>();
             for (int i = 0; i < Math.min(begin - 1, list.length); i++) {
                 out.add(list[i]);

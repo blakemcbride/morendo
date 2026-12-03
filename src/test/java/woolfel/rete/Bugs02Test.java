@@ -1811,4 +1811,30 @@ public class Bugs02Test {
                 RuntimeException.class,
                 () -> run("(deffunction hi () (printout t \"\"))\n(printout t (+ 1 (hi)))"));
     }
+
+    // ---- 4.10: list functions
+
+    @Test
+    public void listFunctions() {
+        assertEquals(
+                "TRUE TRUE TRUE TRUE|1 (abc)|(nil a b) (a b c)|TRUE TRUE FALSE|FALSE 2 (a b)",
+                run(
+                        """
+                        (bind ?l (create$ a b))
+                        (printout t (set-contains (create-set$ a b) a) " "
+                          (map-contains (tokenize "x y") x) " "
+                          (set-contains (create-set$ "Apple") "Apple") " "
+                          (subsetp (create$ a) ?l) crlf)
+                        (printout t (length$ (first$ (create$ abc def))) " "
+                          (first$ (create$ abc def)) crlf)
+                        (printout t (insert$ ?l 1 nil) " " (insert$ ?l 3 c) crlf)
+                        (printout t (any-eq 1 1.0) " " (any-eq 6.0 (* 2.0 3.0)) " "
+                          (any-eq nil a) crlf)
+                        (printout t (member$ "a" (create$ a)) " " (member$ a (create$ b a)) " "
+                          (delete-member$ (create$ a "a" b) "a") crlf)
+                        """));
+        assertThrows(RuntimeException.class, () -> run("(insert$ (create$ a b) 0 x)"));
+        assertThrows(RuntimeException.class, () -> run("(insert$ (create$ a b) 4 x)"));
+        assertThrows(RuntimeException.class, () -> run("(replace$ (create$ a b) 0 1 x)"));
+    }
 }

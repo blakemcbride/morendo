@@ -1,17 +1,14 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
-import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,69 +25,23 @@ public class InsertValueFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
-        Object value = new Object[0];
-        if (params != null && params.length >= 3) {
-            List<Object> returnlist = new ArrayList<>();
-            Object list = null;
-            int idx =
-                    0; // change scope from per-loop so that this can be used for comparisons later
-            // (see begin-index)
-
-            // Target multifield
-            if (params[0] instanceof ValueParam) {
-                list = params[0].getValue();
-            } else {
-                list = params[0].getValue(engine, ValueType.ARRAY);
-            }
-            if (list.getClass().isArray()) {
-                Object[] r = (Object[]) list;
-                for (idx = 0; idx < r.length; idx++) {
-                    returnlist.add(r[idx]);
-                }
-            } else {
-                returnlist.add(list);
-            }
-
-            // Begin-index
-            int startIndex = 0;
-            if (params[1] instanceof ValueParam) {
-                startIndex = params[1].getBigDecimalValue().intValue();
-            } else {
-                BigDecimal bval =
-                        new BigDecimal(params[1].getValue(engine, ValueType.INT_PRIM).toString());
-                startIndex = bval.intValue();
-            }
-            if (startIndex > idx)
-                startIndex =
-                        idx; // Check to see if we need to place at end (behaviour as per CLIPS)
-            else startIndex--; // Make 1 based
-
-            // Items to insert
-            Object add = null;
-            for (int p = params.length - 1; p >= 2; p--) { // loop over remaining arguments
-                if (params[p] instanceof ValueParam) {
-                    add = params[p].getValue();
-                } else if (params[p] instanceof BoundParam) {
-                    add = ((BoundParam) params[p]).getValue(engine, ValueType.ARRAY);
-                } else if (params[p] instanceof FunctionParam2) {
-                    add = ((FunctionParam2) params[p]).getValue(engine, ValueType.ARRAY);
-                }
-                if (add.getClass().isArray()) {
-                    Object[] ar = (Object[]) add;
-                    List<Object> inlist = new ArrayList<>();
-                    for (idx = 0; idx < ar.length; idx++) {
-                        inlist.add(ar[idx]);
-                    }
-                    returnlist.addAll(startIndex, inlist);
-                } else {
-                    returnlist.add(startIndex, add);
-                }
-            }
-            value = returnlist.toArray();
+        if (params == null || params.length < 3) {
+            throw new IllegalArgumentException(
+                    getName() + ": expected a list, an index and values");
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.ARRAY, value);
-        ret.addReturnValue(rv);
+        Object[] list = Lists.list(engine, params[0]);
+        int index = Lists.index(engine, params[1]);
+        // 1 to one past the end, as in CLIPS (0 threw IndexOutOfBoundsException and an index
+        // past the end appended)
+        if (index < 1 || index > list.length + 1) {
+            throw new IllegalArgumentException(
+                    getName() + ": index " + index + " is not between 1 and " + (list.length + 1));
+        }
+        List<Object> out = new ArrayList<>(java.util.Arrays.asList(list));
+        // nil is a value like another (it threw NullPointerException)
+        out.addAll(index - 1, Lists.values(engine, params, 2));
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, out.toArray()));
         return ret;
     }
 
