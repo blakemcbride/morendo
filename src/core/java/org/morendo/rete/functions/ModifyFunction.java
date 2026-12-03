@@ -35,6 +35,7 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Map;
 
 /**
  * @author Peter Lin
@@ -119,24 +120,42 @@ public class ModifyFunction implements RuleFunction {
                     exec = Boolean.TRUE;
                 } else {
                     Object instance = fact.getObjectInstance();
-                    // first we remove the engine as a listener
                     Defclass dc = engine.findDeclassByTemplate(fact.getDeftemplate().getName());
-                    try {
+                    // the values first (a slot may be a call), then, as for a fact, nothing
+                    // happens when no property changes: the object is not asserted again, so the
+                    // rule is not activated again
+                    // compared with the object's fact now (an earlier modify replaced it)
+                    Fact live = engine.getShadowFact(instance);
+                    Map<Integer, Object> values =
+                            objectValues(engine, live instanceof Deffact d ? d : fact, params);
+                    if (!values.isEmpty()) {
                         // a bean that is not listened to has no listener methods
                         boolean bean = dc.isJavaBean() && dc.getRemoveListenerMethod() != null;
-                        if (bean) {
-                            dc.getRemoveListenerMethod().invoke(instance, new Object[] {engine});
-                        }
-                        this.updateObject(engine, fact, dc, instance, params);
-                        if (bean) {
-                            dc.getAddListenerMethod().invoke(instance, new Object[] {engine});
+                        try {
+                            if (bean) {
+                                dc.getRemoveListenerMethod()
+                                        .invoke(instance, new Object[] {engine});
+                            }
+                            try {
+                                for (Map.Entry<Integer, Object> e : values.entrySet()) {
+                                    dc.setFieldValue(e.getKey(), instance, e.getValue());
+                                }
+                            } finally {
+                                if (bean) {
+                                    dc.getAddListenerMethod()
+                                            .invoke(instance, new Object[] {engine});
+                                }
+                            }
+                        } catch (IllegalAccessException | InvocationTargetException e) {
+                            throw new IllegalArgumentException(
+                                    "modify: the listener methods of "
+                                            + instance.getClass().getName()
+                                            + " failed",
+                                    e);
                         }
                         engine.modifyObject(instance);
-                        exec = Boolean.TRUE;
-                    } catch (IllegalArgumentException
-                            | IllegalAccessException
-                            | InvocationTargetException e) {
                     }
+                    exec = Boolean.TRUE;
                 }
             } catch (RetractException | AssertException | NumberFormatException e) {
                 engine.writeMessage(e.getMessage());
@@ -185,24 +204,36 @@ public class ModifyFunction implements RuleFunction {
         return slts;
     }
 
-    protected void updateObject(
-            Rete engine, Deffact fact, Defclass defclass, Object instance, Parameter[] parameters) {
-        for (int idx = 1; idx < parameters.length; idx++) {
-            Parameter p = parameters[idx];
-            if (p instanceof SlotParam sp) {
+    /**
+     * The new values of a shadow fact's properties, by column, evaluated (a variable or a call) and
+     * only those that differ from the fact's; an unknown slot is an error.
+     */
+    private static Map<Integer, Object> objectValues(
+            Rete engine, Deffact fact, Parameter[] params) {
+        Map<Integer, Object> values = new java.util.LinkedHashMap<>();
+        for (int idx = 1; idx < params.length; idx++) {
+            if (params[idx] instanceof SlotParam sp) {
                 String field = sp.getSlotValue().getName();
                 Object value = sp.getSlotValue().getValue();
-                // we need to check if the value is a boundparam
-                if (value instanceof BoundParam) {
-                    value =
-                            ((BoundParam) value)
-                                    .getValue(engine, ((BoundParam) value).getValueType());
+                if (value instanceof Parameter p) {
+                    value = p.getValue(engine, ValueType.OBJECT);
                 }
-                int col = fact.getDeftemplate().getSlot(field).getId();
-                // a bean property takes a symbol as its name
-                defclass.setFieldValue(col, instance, org.morendo.rete.Symbol.toJava(value));
+                BaseSlot slot = fact.getDeftemplate().getSlot(field);
+                if (slot == null) {
+                    throw new IllegalArgumentException(
+                            "modify: "
+                                    + fact.getDeftemplate().getName()
+                                    + " has no slot named "
+                                    + field);
+                }
+                int col = slot.getId();
+                if (!org.morendo.rete.Evaluate.factKey(value)
+                        .equals(org.morendo.rete.Evaluate.factKey(fact.getSlotValue(col)))) {
+                    values.put(col, value);
+                }
             }
         }
+        return values;
     }
 
     public String toPPString(Parameter[] params, int indents) {

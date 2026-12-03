@@ -349,4 +349,26 @@ public class Bugs02Test {
                         (printout t (assert (t (x 3))) " " (assert (t (x (str-length "abc")))) crlf)
                         """));
     }
+
+    // ---- 5.1: modify of a shadow fact converts numbers and evaluates calls
+
+    @Test
+    public void modifyOfAShadowFactSetsTheProperty() {
+        assertEquals(
+                "woolfel.examples.model.Account|fired|40|3 xy",
+                run(
+                        """
+                        (defclass woolfel.examples.model.Account)
+                        (bind ?a (new woolfel.examples.model.Account))
+                        (definstance ?a woolfel.examples.model.Account)
+                        (defrule older ?f <- (woolfel.examples.model.Account (age 0))
+                          => (printout t "fired" crlf) (modify ?f (age 40)))
+                        (fire 3)
+                        (printout t (get-member ?a age) crlf)
+                        (defrule calc ?f <- (woolfel.examples.model.Account (age 40))
+                          => (modify ?f (age (+ 1 2)) (first (sym-cat x y))))
+                        (fire 3)
+                        (printout t (get-member ?a age) " " (get-member ?a first) crlf)
+                        """));
+    }
 }

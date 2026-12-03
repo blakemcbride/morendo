@@ -29,8 +29,6 @@ import org.morendo.rete.ValueType;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 
 /**
  * @author Peter Lin
@@ -79,7 +77,11 @@ public class SetMemberFunction implements Function {
                 }
                 try {
                     setm.invoke(
-                            instance, new Object[] {toType(value, setm.getParameterTypes()[0])});
+                            instance,
+                            new Object[] {
+                                org.morendo.rete.util.ReflectionUtil.toType(
+                                        value, setm.getParameterTypes()[0])
+                            });
                 } catch (IllegalAccessException e) {
                     engine.writeMessage(e.getMessage());
                 } catch (InvocationTargetException e) {
@@ -88,43 +90,6 @@ public class SetMemberFunction implements Function {
             }
         }
         return new DefaultReturnVector();
-    }
-
-    /**
-     * The value in the type the setter takes: a number is narrowed or widened to the numeric type,
-     * anything becomes a String for a String property, and a text becomes a boolean for a boolean
-     * one. Other values are passed as they are.
-     */
-    static Object toType(Object value, Class<?> type) {
-        if (value == null || type.isInstance(value)) {
-            return value;
-        }
-        if (value instanceof Number n) {
-            if (type == int.class || type == Integer.class) {
-                return n.intValue();
-            } else if (type == long.class || type == Long.class) {
-                return n.longValue();
-            } else if (type == double.class || type == Double.class) {
-                return n.doubleValue();
-            } else if (type == float.class || type == Float.class) {
-                return n.floatValue();
-            } else if (type == short.class || type == Short.class) {
-                return n.shortValue();
-            } else if (type == byte.class || type == Byte.class) {
-                return n.byteValue();
-            } else if (type == BigDecimal.class) {
-                return new BigDecimal(n.toString());
-            } else if (type == BigInteger.class) {
-                return new BigDecimal(n.toString()).toBigInteger();
-            }
-        }
-        if (type == String.class) {
-            return String.valueOf(value);
-        }
-        if ((type == boolean.class || type == Boolean.class) && value instanceof String s) {
-            return Boolean.valueOf(s);
-        }
-        return value;
     }
 
     /* (non-Javadoc)

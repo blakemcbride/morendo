@@ -240,16 +240,32 @@ public final class Defclass {
      * @param value
      */
     public void setFieldValue(int col, Object data, Object value) {
+        // the value in the property's type: a literal 40 (a BigDecimal) for an int property, a
+        // symbol for a String one (it used to be passed as it was, and the setter call failed
+        // without a word)
+        Object converted =
+                org.morendo.rete.util.ReflectionUtil.toType(
+                        value, this.PROPS[col].getPropertyType());
         if (useMacros) {
-            macros[col].getWriteMacro().setProperty(data, value);
+            macros[col].getWriteMacro().setProperty(data, converted);
         } else {
+            if (this.PROPS[col].getWriteMethod() == null) {
+                throw new IllegalArgumentException(
+                        "property "
+                                + this.PROPS[col].getName()
+                                + " of "
+                                + this.OBJECT_CLASS.getName()
+                                + " cannot be written");
+            }
             try {
-                if (this.PROPS[col].getWriteMethod() != null) {
-                    this.PROPS[col].getWriteMethod().invoke(data, new Object[] {value});
-                }
-            } catch (IllegalArgumentException e) {
+                this.PROPS[col].getWriteMethod().invoke(data, new Object[] {converted});
             } catch (IllegalAccessException e) {
+                throw new IllegalArgumentException(
+                        "cannot set " + this.PROPS[col].getName() + ": " + e.getMessage(), e);
             } catch (InvocationTargetException e) {
+                Throwable cause = e.getCause() == null ? e : e.getCause();
+                throw new IllegalArgumentException(
+                        "setting " + this.PROPS[col].getName() + " failed: " + cause, cause);
             }
         }
     }
