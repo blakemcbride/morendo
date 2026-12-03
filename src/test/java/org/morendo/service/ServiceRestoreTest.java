@@ -85,4 +85,78 @@ public class ServiceRestoreTest {
             service.close();
         }
     }
+
+    static final String RULES =
+            """
+            (deftemplate item (slot n))
+            (assert (item (n 1)))
+            (deffunction f () 1)
+            (defglobal ?*g* = (+ 1 (f)))
+            (defrule start => (printout t "start" crlf))
+            (defrule take ?f <- (item (n ?n)) => (printout t "take " ?n crlf) (retract ?f))
+            """;
+
+    static void load(Rete engine, String clips) {
+        engine.loadRuleset(
+                new java.io.ByteArrayInputStream(
+                        clips.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    public void aClosedEngineIsReplaced() throws Exception {
+        RuleService service = service(RULES);
+        try {
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete first = ctx.getRuleEngine();
+            load(first, "(exit)\n");
+            ctx.close();
+            // the closed engine is not handed out again: a new one takes its slot
+            EnginePool pool = service.getEnginePool(app.getName(), app.getVersion());
+            assertEquals(0, pool.createdCount());
+            assertEquals("2 take 1|start", request(service, null));
+            assertEquals(1, pool.createdCount());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    public void aFailedRestoreFreesTheSlot() throws Exception {
+        RuleService service = service(RULES);
+        try {
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete first = ctx.getRuleEngine();
+            // the defglobal's expression now fails when the restore resets it
+            load(first, "(deffunction f () abc)\n");
+            ctx.close();
+            org.junit.jupiter.api.Assertions.assertTrue(first.isClosed());
+            for (int i = 0; i < 3; i++) {
+                assertEquals("2 take 1|start", request(service, null), "the pool still serves");
+            }
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    public void rulesFiredByTheEngineAreRefreshed() throws Exception {
+        RuleService service = service("(defrule start => (printout t \"start\" crlf))\n");
+        try {
+            RuleApplication app = app(service);
+            for (int i = 0; i < 3; i++) {
+                EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+                StringWriter out = new StringWriter();
+                ctx.getRuleEngine().addPrintWriter("request", out);
+                // the engine's own fire, not executeRules
+                ctx.getRuleEngine().fire();
+                ctx.getRuleEngine().removePrintWriter("request");
+                ctx.close();
+                assertEquals("start", out.toString().strip());
+            }
+        } finally {
+            service.close();
+        }
+    }
 }

@@ -126,17 +126,15 @@ public class ServletEngineContext implements EngineContext {
                 servletContext.log("Error closing ServletEngineContext", e);
             }
         }
-        if (!this.keepFacts) {
-            // the next request gets the engine as the application made it: its initial data
-            // afresh (rules may have changed or retracted it, and fired activations would not
-            // fire again), the defglobals' own values, and none of this request's facts
-            org.morendo.service.EngineContextImpl.restore(
-                    this.engine,
-                    this.ruleService.getEnginePool(this.applicationName, this.version),
-                    this.initial,
-                    this.mark,
-                    this.fired > 0);
-        }
+        // the next request gets the engine as the application made it: its initial data
+        // afresh (rules may have changed or retracted it, and fired activations would not
+        // fire again), the defglobals' own values, and none of this request's facts
+        org.morendo.service.EngineContextImpl.restoreForPool(
+                this.engine,
+                this.ruleService.getEnginePool(this.applicationName, this.version),
+                this.initial,
+                this.mark,
+                this.keepFacts);
         this.ruleService.queueEngine(this.applicationName, this.version, this.engine);
         this.engine = null;
     }

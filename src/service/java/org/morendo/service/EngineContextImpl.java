@@ -99,17 +99,15 @@ public class EngineContextImpl implements EngineContext {
                 log.debug(e.toString(), e);
             }
         }
-        if (!this.keepFacts) {
-            // the next request gets the engine as the application made it: its initial data
-            // afresh (rules may have changed or retracted it, and fired activations would not
-            // fire again), the defglobals' own values, and none of this request's facts
-            org.morendo.service.EngineContextImpl.restore(
-                    this.engine,
-                    this.ruleService.getEnginePool(this.applicationName, this.version),
-                    this.initial,
-                    this.mark,
-                    this.fired > 0);
-        }
+        // the next request gets the engine as the application made it: its initial data
+        // afresh (rules may have changed or retracted it, and fired activations would not
+        // fire again), the defglobals' own values, and none of this request's facts
+        restoreForPool(
+                this.engine,
+                this.ruleService.getEnginePool(this.applicationName, this.version),
+                this.initial,
+                this.mark,
+                this.keepFacts);
         this.ruleService.queueEngine(this.applicationName, this.version, this.engine);
         this.engine = null;
     }
@@ -122,12 +120,32 @@ public class EngineContextImpl implements EngineContext {
      * defglobals take their defglobal values. (Changed initial data, refraction and globals used to
      * carry over to the next request.)
      */
-    public static void restore(
+    /**
+     * Restores an engine before it goes back to its pool (unless the request kept its facts). An
+     * engine the request closed, (exit), is left alone, and one whose restore fails is closed: the
+     * pool then discards either and frees its slot. (A failing restore skipped the check-in, and
+     * the slot was lost for good.)
+     */
+    public static void restoreForPool(
             Rete engine,
             EnginePool pool,
             java.util.Set<Fact> initial,
             long mark,
-            boolean anyFired) {
+            boolean keepFacts) {
+        if (keepFacts || engine.isClosed()) {
+            return;
+        }
+        try {
+            restore(engine, pool, initial, mark);
+        } catch (RuntimeException e) {
+            LogManager.getLogger(EngineContextImpl.class)
+                    .error("a pooled engine could not be restored; it is closed", e);
+            engine.close();
+        }
+    }
+
+    public static void restore(
+            Rete engine, EnginePool pool, java.util.Set<Fact> initial, long mark) {
         java.util.Set<Fact> remaining =
                 java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (Fact fact : new ArrayList<>(engine.getAllFacts())) {
@@ -152,7 +170,9 @@ public class EngineContextImpl implements EngineContext {
                 LogManager.getLogger(EngineContextImpl.class)
                         .warn("the initial data did not load again into a pooled engine");
             }
-        } else if (anyFired) {
+        } else {
+            // whether the rules fired through executeRules or the engine's own fire (only the
+            // former was counted, and the latter left the rules unrefreshed)
             for (org.morendo.rete.Module mod : engine.getWorkingMemory().getModules()) {
                 for (Object rule : mod.getAllRules()) {
                     engine.refreshRule((org.morendo.rule.Rule) rule);

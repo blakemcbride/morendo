@@ -110,12 +110,20 @@ public final class EnginePool {
                 : this.idle.pollFirst(timeoutMillis, TimeUnit.MILLISECONDS);
     }
 
-    /** Returns an engine to the pool. */
+    /** Returns an engine to the pool; a closed one is discarded and its slot freed. */
     public void checkIn(Rete engine) {
         synchronized (this.growth) {
             if (!this.members.contains(engine)) {
                 // made by a pool that has since been replaced (a reinitialize): close it
                 engine.close();
+                return;
+            }
+            if (engine.isClosed()) {
+                // closed by its request, (exit), or because it could not be restored: the next
+                // check-out makes a new one (the closed engine was handed out again, empty)
+                this.members.remove(engine);
+                this.created--;
+                this.application.setCurrentPoolCount(this.created);
                 return;
             }
         }
@@ -169,10 +177,15 @@ public final class EnginePool {
         for (Rete engine : engines) {
             engine.close();
         }
-        // engines still checked out keep counting, so maxPool holds (it was reset to 0)
+        // engines still checked out keep counting, so maxPool holds (it was reset to 0), and
+        // so do slots a concurrent create() reserved before its engine joined the members
+        // (created = members.size() dropped them, and the pool could pass maxPool)
         synchronized (this.growth) {
-            this.members.removeAll(engines);
-            this.created = this.members.size();
+            for (Rete engine : engines) {
+                if (this.members.remove(engine)) {
+                    this.created--;
+                }
+            }
             this.application.setCurrentPoolCount(this.created);
         }
     }
