@@ -51,6 +51,12 @@ final class Numbers {
             throw new IllegalArgumentException(
                     function + ": the result is not a finite number (" + value + ")");
         }
-        return BigDecimal.valueOf(value);
+        // a float, whatever the double's text: 1.0E7 counted as an integer and printed 1.0E+7
+        return org.morendo.rete.ConversionUtils.toFloat(BigDecimal.valueOf(value));
+    }
+
+    /** An arithmetic result: a float in its one form (6.0, not 6.00), an integer as it is. */
+    static BigDecimal result(BigDecimal value) {
+        return value.scale() > 0 ? org.morendo.rete.ConversionUtils.toFloat(value) : value;
     }
 }

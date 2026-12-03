@@ -114,6 +114,8 @@ public class PrintFunction implements Function {
     private static String text(Object value) {
         if (value instanceof Boolean b) {
             return b ? "TRUE" : "FALSE";
+        } else if (value instanceof Number number) {
+            return org.morendo.rete.ConversionUtils.formatNumber(number);
         }
         return String.valueOf(value);
     }

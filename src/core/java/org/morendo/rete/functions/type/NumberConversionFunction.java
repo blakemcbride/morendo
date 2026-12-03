@@ -63,7 +63,7 @@ public final class NumberConversionFunction implements Function {
                 result =
                         this.toInteger
                                 ? number.setScale(0, RoundingMode.DOWN)
-                                : number.setScale(Math.max(1, number.scale()));
+                                : org.morendo.rete.ConversionUtils.toFloat(number);
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

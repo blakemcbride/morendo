@@ -433,6 +433,60 @@ public class ConversionUtils {
         }
     }
 
+    /** Above this decimal exponent a float is refused, rather than written out in full. */
+    private static final int FLOAT_EXPONENT_LIMIT = 100_000;
+
+    /**
+     * A float in its one form: no trailing zeros and at least one decimal, so its scale says it is
+     * a float. A float literal or a double result kept the scale it came with: 1.5e3 (scale -2) and
+     * 1.0E7 counted as integers, and 2.50 printed 2.50.
+     */
+    public static BigDecimal toFloat(BigDecimal value) {
+        BigDecimal stripped = value.signum() == 0 ? BigDecimal.ZERO : value.stripTrailingZeros();
+        if (stripped.scale() >= 1) {
+            return stripped;
+        }
+        if (stripped.precision() - stripped.scale() > FLOAT_EXPONENT_LIMIT) {
+            throw new IllegalArgumentException("number too large: " + value);
+        }
+        return stripped.setScale(1);
+    }
+
+    /**
+     * A number as CLIPS prints it: an integer in full; a float with at least one decimal and no
+     * trailing zeros, in exponent form (1e+20, 1.5e-07) when its exponent is below -4 or 15 and
+     * above, as C's %g does. A float used to print BigDecimal's text (6.00, 1.5E+3, or 301 digits).
+     */
+    public static String formatNumber(Number number) {
+        if (number instanceof BigDecimal bd) {
+            return bd.scale() <= 0 ? bd.toPlainString() : formatFloat(bd);
+        } else if (number instanceof Double || number instanceof Float) {
+            double d = number.doubleValue();
+            // Float's own text, so 0.1f is 0.1 and not 0.10000000149011612
+            return Double.isFinite(d)
+                    ? formatFloat(new BigDecimal(number.toString()))
+                    : number.toString();
+        }
+        return number.toString();
+    }
+
+    private static String formatFloat(BigDecimal value) {
+        if (value.signum() == 0) {
+            return "0.0";
+        }
+        BigDecimal v = value.stripTrailingZeros();
+        int exponent = v.precision() - v.scale() - 1;
+        if (exponent >= -4 && exponent < 15) {
+            String text = v.toPlainString();
+            return text.indexOf('.') < 0 ? text + ".0" : text;
+        }
+        int magnitude = Math.abs(exponent);
+        return v.movePointLeft(exponent).toPlainString()
+                + (exponent < 0 ? "e-" : "e+")
+                + (magnitude < 10 ? "0" : "")
+                + magnitude;
+    }
+
     public static String formatSlot(Object s) {
         if (s != null) {
             if (s instanceof Boolean) {
@@ -452,6 +506,8 @@ public class ConversionUtils {
                     buf.append(formatSlot(ary[idx]));
                 }
                 return buf.toString();
+            } else if (s instanceof Number number) {
+                return formatNumber(number);
             } else {
                 return s.toString();
             }

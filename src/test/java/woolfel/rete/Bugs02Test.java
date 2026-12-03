@@ -1642,4 +1642,31 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 4.3: floats keep no scale of their own and print as in CLIPS
+
+    @Test
+    public void floatsPrintAsInClips() {
+        assertEquals(
+                "6.0 1.0 2.5 2.5 1500.0 FALSE 10000000.0 TRUE 1e+20 2e+300|1.02.51000.0"
+                        + "|1e-05 0.0001 -2.5e-07 3.0 1000.0 3 5.0",
+                run(
+                        """
+                        (printout t (* 2.0 3.0) " " (* 1.0 1.0 1.0) " " (+ 1.25 1.25) " " 2.50
+                          " " 1.5e3 " " (integerp 1.5e3) " " (** 10 7) " " (floatp (** 10 7))
+                          " " 1e20 " " (+ 1e300 1e300) crlf)
+                        (printout t (str-cat 1.0 2.50 1e3) crlf)
+                        (printout t 0.00001 " " 0.0001 " " -2.5e-7 " " (float 3) " "
+                          (string-to-field "1e3") " " (+ 1 2) " " (- 5.5 0.5) crlf)
+                        """));
+        assertEquals(
+                "f-1 (_initialFact)|f-2 (f (v 1500.0) )|f-3 (f (v 6.0) )|for a total of 3",
+                run(
+                        """
+                        (deftemplate f (slot v))
+                        (assert (f (v 1.5e3)))
+                        (assert (f (v (* 2.0 3.0))))
+                        (facts)
+                        """));
+    }
 }

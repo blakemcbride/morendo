@@ -60,7 +60,8 @@ public class Subtract implements Function {
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BIG_DECIMAL, bdval);
+        DefaultReturnValue rv =
+                new DefaultReturnValue(ValueType.BIG_DECIMAL, Numbers.result(bdval));
         ret.addReturnValue(rv);
         return ret;
     }

@@ -105,7 +105,11 @@ public class StringToFieldFunction implements Function {
         }
         if (token.matches("[-+]?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?")) {
             try {
-                return new BigDecimal(token);
+                BigDecimal number = new BigDecimal(token);
+                // a float is one whatever its exponent (1.5e3 was an integer)
+                return token.matches("[-+]?\\d+")
+                        ? number
+                        : org.morendo.rete.ConversionUtils.toFloat(number);
             } catch (NumberFormatException e) {
                 return Symbol.of(token);
             }

@@ -14,8 +14,11 @@ summarizes the grammar formally.
   line: \fn{;; like this}. A single \fn{;} is a token in this grammar and
   causes a syntax error.
 \item \textbf{Numbers} are integers (\fn{42}, \fn{-7}) or floating point
-  (\fn{3.14}, \fn{1e10}, \fn{.5}). Integers are exact; arithmetic returns
-  \fn{BigDecimal} values, printed without a trailing \fn{.0} when integral.
+  (\fn{3.14}, \fn{1e10}, \fn{.5}). Both are exact \fn{BigDecimal} values;
+  a float stays a float whatever its value (\fn{1.5e3} is \fn{1500.0},
+  \fn{(* 2.0 3.0)} is \fn{6.0}). Integers print in full, floats as in
+  CLIPS: at least one decimal, no trailing zeros, and in exponent form
+  (\fn{1e+20}, \fn{1e-05}) when the exponent is below $-4$ or 15 and above.
 \item \textbf{Strings} are enclosed in double quotes, or in single quotes.
   The only escapes are \fn{\textbackslash\textbackslash} and an escaped
   quote; \fn{\textbackslash n} is a lexical error.

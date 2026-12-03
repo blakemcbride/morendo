@@ -61,6 +61,10 @@ public abstract sealed class AbstractParam implements Parameter
      */
     public String getStringValue() {
         Object value = scalarValue();
+        if (value instanceof Number number) {
+            // a float as CLIPS prints it (6.0, not 6.00; 1e+20, not 1E+20)
+            return ConversionUtils.formatNumber(number);
+        }
         return value != null ? value.toString() : "";
     }
 

@@ -21,6 +21,7 @@ import java.util.List;
 
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
+import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.Symbol;
 import org.morendo.rete.Deftemplate;
@@ -776,8 +777,8 @@ Object typeExpr() :
 |
   exp = <FLOATING_POINT_LITERAL>
   {
-    // we use float, double
-    return new BigDecimal(exp.image);
+    // a float in its one form: 1.5e3 is 1500.0, 2.50 is 2.5 (the scale says it is a float)
+    return ConversionUtils.toFloat(new BigDecimal(exp.image));
   }
 |
   exp = <PATH_LITERAL>
