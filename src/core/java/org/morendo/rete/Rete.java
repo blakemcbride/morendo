@@ -397,7 +397,29 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.pendingFirings.add(act);
     }
 
+    /**
+     * The match of a waiting no-agenda firing was retracted before it fired: the firing is dropped.
+     * Answers whether there was one.
+     */
+    boolean cancelPendingFiring(TerminalNode2 node, Index inx) {
+        for (java.util.Iterator<Activation> it = this.pendingFirings.iterator(); it.hasNext(); ) {
+            if (it.next() instanceof LinkedActivation act
+                    && act.getTerminalNode() == node
+                    && act.getIndex().equals(inx)) {
+                it.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** While true (reset retracting every fact), no-agenda rules do not fire. */
+    private boolean firingSuspended = false;
+
     void flushPendingRetracts() {
+        if (this.firingSuspended) {
+            return;
+        }
         while (!this.pendingRetracts.isEmpty() || !this.pendingFirings.isEmpty()) {
             if (!this.pendingRetracts.isEmpty()) {
                 Fact fact = this.pendingRetracts.remove(0);
@@ -408,21 +430,11 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 }
                 continue;
             }
-            Activation act = this.pendingFirings.remove(0);
-            if (stillMatches(act)) {
-                this.fireActivation(act);
-            }
+            // a match retracted meanwhile cancelled its firing (cancelPendingFiring); checking
+            // the facts here instead missed a multislot pattern's facts and dropped the firing
+            // of an exists that still held
+            this.fireActivation(this.pendingFirings.remove(0));
         }
-    }
-
-    /** Whether every fact of the activation is still the one in working memory. */
-    private boolean stillMatches(Activation act) {
-        for (Fact f : act.getFacts()) {
-            if (f != null && f.getFactId() > 0 && this.currentFact(f) != f) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -1486,12 +1498,18 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      */
     public void resetAll() {
         this.profileStats.reset();
+        // no rule fires while every fact goes (a not that the retracts unblock)
+        this.firingSuspended = true;
         try {
             for (Fact fact : new ArrayList<>(this.workingMem.getDeffacts())) {
                 this.workingMem.retractFact(fact);
             }
         } catch (RetractException e) {
             log.debug(e.toString(), e);
+        } finally {
+            this.firingSuspended = false;
+            this.pendingFirings.clear();
+            this.pendingRetracts.clear();
         }
         if (this.workingMem.getStaticFacts().isEmpty()
                 && this.workingMem.getDynamicFacts().isEmpty()) {

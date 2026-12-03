@@ -846,6 +846,9 @@ public class DefaultWM implements WorkingMemory {
         }
         engine.fireEngineEvent(
                 new EngineEvent(this, EngineEvent.Kind.RETRACT, null, new Fact[] {fact}));
+        // a no-agenda rule the retract made true fires now, as after an assert (it used to
+        // wait for the next assert or fire)
+        engine.flushPendingRetracts();
     }
 
     /**

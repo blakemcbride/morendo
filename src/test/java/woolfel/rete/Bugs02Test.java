@@ -437,4 +437,60 @@ public class Bugs02Test {
                         .replace("woolfel.examples.model.Account|", "")
                         .replaceAll("\\(woolfel.*\\(status (\\w+)\\).*?\\)\\s*\\)", "$1"));
     }
+
+    // ---- 2.4: no-agenda rules
+
+    @Test
+    public void noAgendaRulesFireOnceTheChangeHasPropagated() {
+        assertEquals(
+                "found b",
+                run(
+                        """
+                        (deftemplate t (multislot items))
+                        (defrule r (declare (no-agenda TRUE)) (t (items $? b $?))
+                          => (printout t "found b" crlf))
+                        (assert (t (items a b c)))
+                        """));
+        assertEquals(
+                "f-2 (a (v 1) )|f-3 (a (v 7) )|f-4 (b (v 1) )|f-5 (a (v 2) )|for a total of 5",
+                run("""
+                (deftemplate a (slot v))
+                (deftemplate b (slot v))
+                (defrule chain (declare (no-agenda TRUE) (effective-date "01/01/2000 00:00"))
+                  (a (v ?x)) (b (v ?x)) => (assert (a (v (+ ?x 1)))))
+                (assert (a (v 1)))
+                (assert (a (v 7)))
+                (assert (b (v 1)))
+                (facts)
+                """)
+                        .replace("f-1 (_initialFact)|", ""));
+        assertEquals(
+                "--retract--|lonely 1|--assert--",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot x))
+                        (defrule lonely (declare (no-agenda TRUE)) (a (x ?x)) (not (b (x ?x)))
+                          => (printout t "lonely " ?x crlf))
+                        (assert (b (x 1)))
+                        (assert (a (x 1)))
+                        (printout t "--retract--" crlf)
+                        (retract 2)
+                        (printout t "--assert--" crlf)
+                        (assert (b (x 1)))
+                        """));
+        assertEquals(
+                "fired",
+                run(
+                        """
+                        (deftemplate a (slot v))
+                        (deftemplate b (slot v))
+                        (defrule r (declare (no-agenda TRUE)) (exists (a)) (b)
+                          => (printout t "fired" crlf))
+                        (bind ?a1 (assert (a (v 1))))
+                        (assert (a (v 2)))
+                        (retract ?a1)
+                        (assert (b (v 1)))
+                        """));
+    }
 }

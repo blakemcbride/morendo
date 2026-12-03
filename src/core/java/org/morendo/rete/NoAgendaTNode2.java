@@ -51,8 +51,9 @@ public class NoAgendaTNode2 extends NoAgendaTNode {
                         || time < this.theRule.getExpirationDate())) {
             LinkedActivation act = new LinkedActivation(this.theRule, inx);
             act.setTerminalNode(this);
-            // fire the activation immediately
-            engine.fireActivation(act);
+            // as NoAgendaTNode: once the assertion has finished propagating (firing here
+            // changed node memories being iterated)
+            engine.fireAfterPropagation(act);
         }
     }
 }

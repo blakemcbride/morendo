@@ -66,7 +66,10 @@ public class NoAgendaTNode extends TerminalNode2 {
      * @param facts
      * @param engine
      */
-    public void retractFacts(Fact[] facts, Rete engine, WorkingMemory mem) {}
+    public void retractFacts(Index inx, Rete engine, WorkingMemory mem) {
+        // a firing still waiting for the end of the propagation is dropped
+        engine.cancelPendingFiring(this, inx);
+    }
 
     /**
      * Return the Rule object associated with this terminal node

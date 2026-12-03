@@ -67,7 +67,9 @@ public class MLTerminalNode extends TerminalNode2 {
                 // add the activation to the current module's activation list.
                 engine.getAgenda().addActivation(act);
             } else {
-                engine.fireActivation(act);
+                // once the assertion has finished propagating, as NoAgendaTNode
+                act.setTerminalNode(this);
+                engine.fireAfterPropagation(act);
             }
         }
     }
@@ -85,6 +87,10 @@ public class MLTerminalNode extends TerminalNode2 {
     public void retractFacts(Index inx, Rete engine, WorkingMemory mem) {
         // long time = System.currentTimeMillis();
         Map<Index, Activation> tmem = mem.getTerminalMemory(this);
+        if (this.noAgenda && engine.cancelPendingFiring(this, inx)) {
+            // it never fired: nothing to undo
+            return;
+        }
         LinkedActivation act = (LinkedActivation) tmem.remove(inx);
         if (act != null) {
             engine.getAgenda().removeActivation(act);
