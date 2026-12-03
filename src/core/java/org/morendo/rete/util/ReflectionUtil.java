@@ -159,4 +159,126 @@ public class ReflectionUtil {
         }
         return type;
     }
+
+    /**
+     * What passing the value as a parameter of the type costs: 0 when it already is one, more for a
+     * conversion (a number to another numeric type, text to a number), -1 when it cannot be passed.
+     * A number with a fraction is never passed as an integral type.
+     */
+    public static int cost(Object value, Class<?> type) {
+        if (org.morendo.rete.Symbol.isNil(value)) {
+            return type.isPrimitive() ? -1 : 0;
+        }
+        if (value instanceof org.morendo.rete.Symbol symbol) {
+            value = symbol.name();
+        }
+        Class<?> boxed = wrapper(type);
+        if (boxed.isInstance(value)) {
+            return 0;
+        }
+        if (value instanceof Number n && isNumeric(boxed)) {
+            boolean integral = isIntegral(n);
+            boolean integralType =
+                    boxed == Integer.class
+                            || boxed == Long.class
+                            || boxed == Short.class
+                            || boxed == Byte.class
+                            || boxed == java.math.BigInteger.class;
+            if (integralType) {
+                return integral ? 1 : -1;
+            }
+            return integral ? 2 : 1;
+        }
+        if ((boxed == Boolean.class || boxed == Character.class || isNumeric(boxed))
+                && value instanceof CharSequence) {
+            return convertible(value, type) ? 3 : -1;
+        }
+        if (type == String.class || type == CharSequence.class) {
+            return 4;
+        }
+        return -1;
+    }
+
+    private static boolean isNumeric(Class<?> boxed) {
+        return boxed == Integer.class
+                || boxed == Long.class
+                || boxed == Double.class
+                || boxed == Float.class
+                || boxed == Short.class
+                || boxed == Byte.class
+                || boxed == java.math.BigDecimal.class
+                || boxed == java.math.BigInteger.class;
+    }
+
+    private static boolean isIntegral(Number n) {
+        if (n instanceof java.math.BigDecimal bd) {
+            return bd.signum() == 0 || bd.stripTrailingZeros().scale() <= 0;
+        }
+        if (n instanceof Double || n instanceof Float) {
+            double d = n.doubleValue();
+            return d == Math.rint(d) && !Double.isInfinite(d);
+        }
+        return true;
+    }
+
+    /**
+     * The method or constructor among the candidates whose parameters take the arguments at the
+     * lowest cost; null when none takes them.
+     */
+    public static <T extends java.lang.reflect.Executable> T bestMatch(
+            java.util.List<T> candidates, Object[] args) {
+        T best = null;
+        int bestCost = Integer.MAX_VALUE;
+        for (T e : candidates) {
+            Class<?>[] types = e.getParameterTypes();
+            if (types.length != args.length) {
+                continue;
+            }
+            int total = 0;
+            for (int i = 0; i < types.length && total >= 0; i++) {
+                int c = cost(args[i], types[i]);
+                total = c < 0 ? -1 : total + c;
+            }
+            if (total >= 0 && total < bestCost) {
+                best = e;
+                bestCost = total;
+            }
+        }
+        return best;
+    }
+
+    /** The arguments converted to the parameter types of the method or constructor. */
+    public static Object[] convertArgs(java.lang.reflect.Executable e, Object[] args) {
+        Class<?>[] types = e.getParameterTypes();
+        Object[] out = new Object[args.length];
+        for (int i = 0; i < args.length; i++) {
+            out[i] = toType(args[i], types[i]);
+        }
+        return out;
+    }
+
+    /**
+     * The same method as declared by a public, exported type, so it can be invoked on an instance
+     * of a class that is not public itself (the list List.of returns, ...).
+     */
+    public static Method accessible(Method m, Class<?> start) {
+        java.util.ArrayDeque<Class<?>> todo = new java.util.ArrayDeque<>();
+        todo.add(start);
+        while (!todo.isEmpty()) {
+            Class<?> k = todo.poll();
+            if (java.lang.reflect.Modifier.isPublic(k.getModifiers())
+                    && k.getModule().isExported(k.getPackageName())) {
+                try {
+                    return k.getMethod(m.getName(), m.getParameterTypes());
+                } catch (NoSuchMethodException e) {
+                    // look further up
+                }
+            }
+            if (k.getSuperclass() != null) {
+                todo.add(k.getSuperclass());
+            }
+            todo.addAll(java.util.Arrays.asList(k.getInterfaces()));
+        }
+        return m;
+    }
 }

@@ -159,7 +159,11 @@ change events causes the shadow fact to be modified while the rule is
 firing, which is the intended way to update an object from the RHS.
 The value may be a literal, a variable or a call; a number is converted
 to the property's numeric type, and any value to a string for a
-\fn{String} property.
+\fn{String} property. \fn{call} and \fn{new} convert their arguments
+the same way and choose, among the methods or constructors of that name
+and number of parameters, the one that takes them with the fewest
+conversions: \fn{(call ?list add 3)}, \fn{(new java.lang.Integer 5)}. A
+method that is not found, or that throws, is an error.
 The fact functions of Section~\ref{sec:fact-access} accept a bound
 object as well: \fn{(fact-slot-value ?f age)} reads the shadow fact's
 slot, \fn{(fact-index ?f)} its id and \fn{(fact-existp ?f)} tells

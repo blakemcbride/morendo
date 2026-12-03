@@ -20,12 +20,12 @@ import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
-import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.util.ReflectionUtil;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -46,78 +46,46 @@ public class NewFunction implements Function {
         this.classnameResolver = classnameResolver;
     }
 
+    /**
+     * (new classname arg...): the public constructor whose parameters take the arguments best, as
+     * call chooses a method. An unknown class, no constructor or one that throws is an error (they
+     * used to answer nil, or print a stack trace).
+     */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Object o = null;
-        String classname = null;
-        Object[] args = null;
-        if (params != null) {
-            if (params[0] instanceof ValueParam) {
-                ValueParam n = (ValueParam) params[0];
-                classname = n.getStringValue();
-            } else if (params[0] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[0];
-                classname = String.valueOf(engine.getBinding(bp.getVariableName()));
-            } else if (params[0] instanceof FunctionParam2) {
-                FunctionParam2 n = (FunctionParam2) params[0];
-                n.setEngine(engine);
-                n.lookUpFunction();
-                ReturnVector rval = (ReturnVector) n.getValue();
-                classname = rval.firstReturnValue().getStringValue();
-            }
-            args = new Object[params.length - 1];
-            for (int idx = 1; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[idx];
-                    args[idx - 1] = org.morendo.rete.Symbol.toJava(n.getValue());
-                } else if (params[idx] instanceof BoundParam) {
-                    BoundParam bp = (BoundParam) params[idx];
-                    args[idx - 1] =
-                            org.morendo.rete.Symbol.toJava(engine.getBinding(bp.getVariableName()));
-                } else if (params[idx] instanceof FunctionParam2) {
-                    FunctionParam2 n = (FunctionParam2) params[idx];
-                    n.setEngine(engine);
-                    n.lookUpFunction();
-                    ReturnVector rval = (ReturnVector) n.getValue();
-                    args[idx - 1] =
-                            org.morendo.rete.Symbol.toJava(rval.firstReturnValue().getValue());
-                }
-            }
-            try {
-                Class<?> classDefinition = classnameResolver.resolveClass(classname);
-                Constructor<?> foundConstructor = null;
-                for (Constructor<?> constructor : classDefinition.getConstructors()) {
-                    Class<?>[] parameterClasses = constructor.getParameterTypes();
-                    if (parameterClasses.length == args.length) {
-                        boolean match = true;
-                        for (int i = 0; i < parameterClasses.length; ++i) {
-                            match &= (parameterClasses[i].isInstance(args[i]) || args[i] == null);
-                        }
-                        if (match) {
-                            foundConstructor = constructor;
-                            break;
-                        }
-                    }
-                }
-                if (foundConstructor != null) {
-                    o = foundConstructor.newInstance(args);
-                }
-            } catch (ClassNotFoundException e) {
-                e.printStackTrace();
-            } catch (InstantiationException e) {
-                e.printStackTrace();
-            } catch (IllegalAccessException e) {
-                e.printStackTrace();
-            } catch (SecurityException e) {
-                e.printStackTrace();
-            } catch (IllegalArgumentException e) {
-                e.printStackTrace();
-            } catch (InvocationTargetException e) {
-                e.printStackTrace();
-            }
+        if (params == null || params.length == 0) {
+            throw new IllegalArgumentException("new: expects a class name");
+        }
+        String classname = String.valueOf(params[0].getValue(engine, ValueType.STRING));
+        Object[] args = new Object[params.length - 1];
+        for (int idx = 1; idx < params.length; idx++) {
+            args[idx - 1] = params[idx].getValue(engine, ValueType.OBJECT);
+        }
+        Class<?> cls;
+        try {
+            cls = classnameResolver.resolveClass(classname);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalArgumentException("new: no class " + classname, e);
+        }
+        Constructor<?> ctor =
+                ReflectionUtil.bestMatch(java.util.Arrays.asList(cls.getConstructors()), args);
+        if (ctor == null) {
+            throw new IllegalArgumentException(
+                    "new: "
+                            + classname
+                            + " has no public constructor taking "
+                            + java.util.Arrays.toString(args));
+        }
+        Object o;
+        try {
+            o = ctor.newInstance(ReflectionUtil.convertArgs(ctor, args));
+        } catch (InvocationTargetException e) {
+            throw new IllegalArgumentException(
+                    "new: " + classname + " failed: " + e.getCause(), e.getCause());
+        } catch (InstantiationException | IllegalAccessException e) {
+            throw new IllegalArgumentException("new: cannot create a " + classname, e);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, o);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, o));
         return ret;
     }
 

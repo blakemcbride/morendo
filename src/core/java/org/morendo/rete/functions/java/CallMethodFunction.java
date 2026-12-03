@@ -19,17 +19,19 @@ package org.morendo.rete.functions.java;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
-import org.morendo.rete.Defclass;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.util.ReflectionUtil;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Call method for invoking arbitrary java methods. The function uses defclass to find the method,
@@ -56,74 +58,56 @@ public class CallMethodFunction implements Function {
         return ValueType.OBJECT;
     }
 
-    /** */
+    /**
+     * (call object method arg...): invokes the public method of the object's class whose parameters
+     * take the arguments best; numbers are converted to the parameter types, a symbol is passed as
+     * its name and nil as null. Any object will do, declared with defclass or not. A method that
+     * cannot be found or that throws is an error.
+     */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Object rtn = null;
-        DefaultReturnVector drv = new DefaultReturnVector();
-        DefaultReturnValue rvalue = null;
-        if (engine != null && params != null && params.length >= 2) {
-            BoundParam bp = (BoundParam) params[0];
-            ValueParam slot = (ValueParam) params[1];
-            ArrayList<Object> callparam = new ArrayList<>();
-            if (params.length > 2) {
-                for (int idx = 2; idx < params.length; idx++) {
-                    if (params[idx] instanceof BoundParam) {
-                        BoundParam bp2 = (BoundParam) params[idx];
-                        Object resolvedValue = null;
-                        if (bp2.isObjectBinding()) {
-                            resolvedValue = bp2.getValue(engine, ValueType.OBJECT);
-                        } else {
-                            resolvedValue = engine.getBinding(bp2.getVariableName());
-                        }
-                        // Java gets a symbol as its name
-                        resolvedValue = org.morendo.rete.Symbol.toJava(resolvedValue);
-                        if (resolvedValue.getClass().isArray()) {
-                            Object[] arr = (Object[]) resolvedValue;
-                            callparam.add(arr);
-                        } else {
-                            callparam.add(resolvedValue);
-                        }
-                    } else if (params[idx] instanceof ValueParam) {
-                        callparam.add(org.morendo.rete.Symbol.toJava(params[idx].getValue()));
-                    }
-                }
-            }
-            Object instance = bp.getValue(engine, ValueType.OBJECT);
-            Defclass dc = engine.findDefclass(instance);
-            // we check to make sure the Defclass exists
-            if (dc != null) {
-                Method callm = dc.getCallMethod(slot.getStringValue(), callparam.toArray());
-                if (callm != null) {
-                    try {
-                        rtn = callm.invoke(instance, callparam.toArray());
-                        ValueType rtype = getMethodReturnType(callm);
-                        rvalue = new DefaultReturnValue(rtype, rtn);
-                    } catch (IllegalAccessException e) {
-                        rvalue =
-                                new DefaultReturnValue(
-                                        ValueType.STRING,
-                                        "IllegalAccessException: could not invoke the method due to"
-                                                + " access privledge");
-                    } catch (InvocationTargetException e) {
-                        rvalue =
-                                new DefaultReturnValue(
-                                        ValueType.STRING,
-                                        "InvocationTargetException: could not invoke the method");
-                    }
-                } else
-                    rvalue =
-                            new DefaultReturnValue(
-                                    ValueType.STRING, "Unknown method " + slot.getStringValue());
-            } else
-                rvalue =
-                        new DefaultReturnValue(
-                                ValueType.STRING,
-                                "Variable " + bp.getVariableName() + " has no associated defclass");
-        } else {
+        if (engine == null || params == null || params.length < 2) {
             // it used to answer no value at all, which ended the shell
             throw new IllegalArgumentException("call: expects an object and a method name");
         }
-        drv.addReturnValue(rvalue);
+        Object instance =
+                org.morendo.rete.Symbol.toJava(params[0].getValue(engine, ValueType.OBJECT));
+        String name = String.valueOf(params[1].getValue(engine, ValueType.STRING));
+        if (instance == null || org.morendo.rete.Symbol.isNil(instance)) {
+            throw new IllegalArgumentException("call: nil has no method " + name);
+        }
+        Object[] args = new Object[params.length - 2];
+        for (int idx = 2; idx < params.length; idx++) {
+            // a variable, a literal or a nested call alike (nested calls were dropped)
+            args[idx - 2] = params[idx].getValue(engine, ValueType.OBJECT);
+        }
+        List<Method> named = new ArrayList<>();
+        for (Method m : instance.getClass().getMethods()) {
+            if (m.getName().equals(name)) {
+                named.add(m);
+            }
+        }
+        Method callm = ReflectionUtil.bestMatch(named, args);
+        if (callm == null) {
+            throw new IllegalArgumentException(
+                    "call: "
+                            + instance.getClass().getName()
+                            + " has no method "
+                            + name
+                            + " taking "
+                            + Arrays.toString(args));
+        }
+        callm = ReflectionUtil.accessible(callm, instance.getClass());
+        Object rtn;
+        try {
+            rtn = callm.invoke(instance, ReflectionUtil.convertArgs(callm, args));
+        } catch (IllegalAccessException e) {
+            throw new IllegalArgumentException("call: " + name + " is not accessible", e);
+        } catch (InvocationTargetException e) {
+            throw new IllegalArgumentException(
+                    "call: " + name + " failed: " + e.getCause(), e.getCause());
+        }
+        DefaultReturnVector drv = new DefaultReturnVector();
+        drv.addReturnValue(new DefaultReturnValue(getMethodReturnType(callm), rtn));
         return drv;
     }
 
@@ -170,7 +154,7 @@ public class CallMethodFunction implements Function {
             StringBuilder buf = new StringBuilder();
             return buf.toString();
         } else {
-            return "(call <binding> <methodName> <parameter>)";
+            return "(call <object> <methodName> <argument>*)";
         }
     }
 }

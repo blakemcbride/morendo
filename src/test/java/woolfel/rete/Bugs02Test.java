@@ -845,4 +845,34 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 5.2: call and new take ordinary arguments
+
+    @Test
+    public void callAndNewTakeOrdinaryArguments() {
+        assertEquals(
+                "3 7|5 2 ab|x2.5abc",
+                run("""
+                (defclass woolfel.examples.model.Account account)
+                (bind ?acc (new woolfel.examples.model.Account))
+                (call ?acc setAge (+ 1 2))
+                (printout t (get-member ?acc age) " ")
+                (call ?acc setAge 7)
+                (printout t (get-member ?acc age) crlf)
+                (bind ?l (new java.util.ArrayList 10))
+                (call ?l add 3)
+                (call ?l add (str-cat "a" "b"))
+                (printout t (new java.lang.Integer 5) " " (call ?l size) " " (call ?l get 1) crlf)
+                (bind ?s (new java.lang.StringBuilder "x"))
+                (call ?s append 2.5)
+                (call ?s append abc)
+                (printout t (call ?s toString) crlf)
+                """)
+                        .replace("account|", ""));
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> run("(call (new java.util.ArrayList) nosuch 1)"));
+        assertEquals("call: java.util.ArrayList has no method nosuch taking [1]", e.getMessage());
+    }
 }
