@@ -56,7 +56,7 @@ public class NewFunction implements Function {
                 classname = n.getStringValue();
             } else if (params[0] instanceof BoundParam) {
                 BoundParam bp = (BoundParam) params[0];
-                classname = (String) engine.getBinding(bp.getVariableName());
+                classname = String.valueOf(engine.getBinding(bp.getVariableName()));
             } else if (params[0] instanceof FunctionParam2) {
                 FunctionParam2 n = (FunctionParam2) params[0];
                 n.setEngine(engine);
@@ -68,16 +68,18 @@ public class NewFunction implements Function {
             for (int idx = 1; idx < params.length; idx++) {
                 if (params[idx] instanceof ValueParam) {
                     ValueParam n = (ValueParam) params[idx];
-                    args[idx - 1] = n.getValue();
+                    args[idx - 1] = org.morendo.rete.Symbol.toJava(n.getValue());
                 } else if (params[idx] instanceof BoundParam) {
                     BoundParam bp = (BoundParam) params[idx];
-                    args[idx - 1] = engine.getBinding(bp.getVariableName());
+                    args[idx - 1] =
+                            org.morendo.rete.Symbol.toJava(engine.getBinding(bp.getVariableName()));
                 } else if (params[idx] instanceof FunctionParam2) {
                     FunctionParam2 n = (FunctionParam2) params[idx];
                     n.setEngine(engine);
                     n.lookUpFunction();
                     ReturnVector rval = (ReturnVector) n.getValue();
-                    args[idx - 1] = rval.firstReturnValue().getValue();
+                    args[idx - 1] =
+                            org.morendo.rete.Symbol.toJava(rval.firstReturnValue().getValue());
                 }
             }
             try {

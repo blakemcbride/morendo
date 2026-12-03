@@ -1,6 +1,5 @@
 package org.morendo.rete.functions;
 
-import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -31,7 +30,7 @@ public class IsNotNilFunction implements Function {
         } else {
             for (Parameter param : params) {
                 Object val = param.getValue(engine, ValueType.OBJECT);
-                if (val == null || Constants.NIL_SYMBOL.equals(val)) {
+                if (org.morendo.rete.Symbol.isNil(val)) {
                     eq = Boolean.FALSE;
                     break;
                 }

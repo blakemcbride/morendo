@@ -65,7 +65,10 @@ public final class ShellBoundParam extends AbstractParam {
 
     /** the class will resolve the variable with the engine */
     public Object getValue(Rete engine, ValueType valueType) {
-        return this.value = engine.getBinding(this.globalVarName);
+        this.value = engine.getBinding(this.globalVarName);
+        return valueType == ValueType.STRING && this.value instanceof Symbol symbol
+                ? symbol.name()
+                : this.value;
     }
 
     /** if the value was null, the method returns a message "defglobal not found". */

@@ -24,8 +24,9 @@ public final class Truth {
             return b;
         } else if (value instanceof ReturnVector rv) {
             return rv.size() > 0 && isTrue(rv.firstReturnValue().getValue());
-        } else if (value instanceof String s) {
-            return !s.equalsIgnoreCase("false");
+        } else if (value instanceof CharSequence s) {
+            // a string or a symbol
+            return !s.toString().equalsIgnoreCase("false");
         }
         return true;
     }

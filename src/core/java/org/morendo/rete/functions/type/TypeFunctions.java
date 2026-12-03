@@ -65,19 +65,19 @@ public class TypeFunctions implements FunctionGroup {
         declare(
                 engine,
                 new TypePredicateFunction(
-                        "stringp",
-                        "true for text; strings and symbols are the same type.",
-                        v -> v instanceof String));
+                        "stringp", "true for a string.", v -> v instanceof String));
         declare(
                 engine,
                 new TypePredicateFunction(
                         "symbolp",
-                        "true for text; strings and symbols are the same type.",
-                        v -> v instanceof String));
+                        "true for a symbol (TRUE, FALSE and nil included).",
+                        TypePredicateFunction::isSymbol));
         declare(
                 engine,
                 new TypePredicateFunction(
-                        "lexemep", "true for a string or symbol.", v -> v instanceof String));
+                        "lexemep",
+                        "true for a string or symbol.",
+                        v -> v instanceof String || TypePredicateFunction.isSymbol(v)));
         declare(
                 engine,
                 new TypePredicateFunction(

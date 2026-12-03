@@ -49,7 +49,7 @@ public class Bugs01Test {
     @Test
     public void rhsVariablesKeepMatchedValuesAfterModify() {
         assertEquals(
-                "old x=1 y=old|f-1 (_initialFact)|f-2 (p (x 10) (y \"new\") )|for a total of 2",
+                "old x=1 y=old|f-1 (_initialFact)|f-2 (p (x 10) (y new) )|for a total of 2",
                 run(
                         """
                         (deftemplate p (slot x) (slot y))
@@ -384,7 +384,8 @@ public class Bugs01Test {
     @Test
     public void hashedJoinsTypeNodeHashAndNotNilAgreeWithEvaluate() {
         assertEquals(
-                "joined 2|nil hit|has price|or 1|2|or 1|2|true false false false",
+                // eq tells a symbol (TRUE) from a string, as CLIPS does (5.18)
+                "joined 2|nil hit|has price|or 1|2|or 1|2|false true false false",
                 run(
                         """
                         (deftemplate a (slot v))
@@ -908,11 +909,11 @@ public class Bugs01Test {
     public void definstanceIsDynamicAndAssertsOnce() {
         assertEquals(
                 "woolfel.examples.model.Account|2|f-2 (woolfel.examples.model.Account"
-                        + " (accountId \"nil\") (accountType \"nil\") (age 0) (areaCode \"nil\")"
-                        + " (exchange \"nil\") (ext \"nil\") (first \"Bob\") (last \"nil\")"
-                        + " (middle \"nil\") (number \"nil\") (officeCode \"nil\")"
-                        + " (regionCode \"nil\") (status \"nil\") (title \"nil\")"
-                        + " (username \"nil\") )|for a total of 1|1|2",
+                        + " (accountId nil) (accountType nil) (age 0) (areaCode nil)"
+                        + " (exchange nil) (ext nil) (first \"Bob\") (last nil)"
+                        + " (middle nil) (number nil) (officeCode nil)"
+                        + " (regionCode nil) (status nil) (title nil)"
+                        + " (username nil) )|for a total of 1|1|2",
                 run(
                         """
                         (defclass woolfel.examples.model.Account)
@@ -1470,5 +1471,44 @@ public class Bugs01Test {
         } finally {
             engine.close();
         }
+    }
+
+    // ---- 5.18: symbols and strings are distinct types (CLIPS 6.4 gives the same, but prints
+    // booleans in upper case)
+
+    @Test
+    public void symbolsAndStringsAreDistinct() {
+        assertEquals(
+                "a \"b c\" 3 4.5 nil \"q\\\"t\"|4|true true true"
+                        + "|false true true true false true true|true true true ABC true true"
+                        + "|x \"y z\" 1|true true true true|crlf|"
+                        + "f-1 (_initialFact)|f-2 (p (x red) (s \"red\") (m a \"b c\" 3) (u nil) )"
+                        + "|for a total of 2|both|both",
+                run(
+                        """
+                        (printout t (implode$ (create$ a "b c" 3 4.5 nil "q\\"t")) crlf)
+                        (printout t (length$ (explode$ "a \\"b c\\" 3 nil")) crlf)
+                        (printout t (stringp (nth$ 2 (explode$ "a \\"b c\\" 3"))) " "
+                          (symbolp (nth$ 1 (explode$ "a \\"b c\\" 3"))) " "
+                          (integerp (nth$ 3 (explode$ "a \\"b c\\" 3"))) crlf)
+                        (printout t (eq red "red") " " (eq red red) " " (neq red "red") " "
+                          (symbolp red) " " (stringp red) " " (stringp "red") " "
+                          (lexemep red) crlf)
+                        (printout t (symbolp (sym-cat a b)) " " (eq (sym-cat a b) ab) " "
+                          (stringp (str-cat a b)) " " (upcase abc) " " (symbolp (upcase abc))
+                          " " (stringp (upcase "abc")) crlf)
+                        (printout t (implode$ (explode$ "x \\"y z\\" 1")) crlf)
+                        (printout t (symbolp nil) " " (symbolp TRUE) " "
+                          (stringp (string-to-field "\\"s\\"")) " "
+                          (symbolp (string-to-field "w")) crlf)
+                        (bind ?c crlf)
+                        (printout t "crlf" ?c)
+                        (deftemplate p (slot x) (slot s) (multislot m) (slot u))
+                        (assert (p (x red) (s "red") (m a "b c" 3)))
+                        (facts)
+                        (defrule both (p (x "red") (s red)) => (printout t "both "))
+                        (defrule both2 (p (x red) (s "red")) => (printout t "both" crlf))
+                        (fire)
+                        """));
     }
 }

@@ -32,6 +32,8 @@ public enum ValueType {
     OBJECT,
     ARRAY,
     STRING,
+    /** a CLIPS symbol, a {@link Symbol} */
+    SYMBOL,
     RETURN_VOID,
     /** the whole ReturnVector of a nested call, for control functions */
     OBJECT_RETURN,

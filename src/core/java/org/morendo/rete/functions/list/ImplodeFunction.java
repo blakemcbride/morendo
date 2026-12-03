@@ -1,6 +1,7 @@
 package org.morendo.rete.functions.list;
 
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -27,31 +28,25 @@ public class ImplodeFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector ret = new DefaultReturnVector();
-        String retStr = new String();
-        Object list = null;
+        StringBuilder text = new StringBuilder();
         for (int idx = 0; idx < params.length; idx++) {
-            if (params[idx] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[idx];
+            if (params[idx] instanceof BoundParam bp) {
                 bp.resolveBinding(engine);
             }
-            if (params[idx] instanceof ValueParam) {
-                list = params[idx].getValue();
-            } else {
-                list = params[idx].getValue(engine, ValueType.ARRAY);
-            }
-            if (list.getClass().isArray()) {
-                Object[] r = (Object[]) list;
-                for (int indx = 0; indx < r.length; indx++) {
-                    retStr = retStr.concat(r[indx].toString().trim().concat(" "));
+            Object list =
+                    params[idx] instanceof ValueParam
+                            ? params[idx].getValue()
+                            : params[idx].getValue(engine, ValueType.ARRAY);
+            Object[] fields = list instanceof Object[] items ? items : new Object[] {list};
+            for (Object field : fields) {
+                if (text.length() > 0) {
+                    text.append(' ');
                 }
-            } else {
-                retStr = retStr.concat(list.toString().trim().concat(" "));
+                // as CLIPS: a string in quotes, a symbol as it is (both used to print bare)
+                text.append(ConversionUtils.formatSlot(field));
             }
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, retStr.trim());
-
-        ret.addReturnValue(rv);
-
+        ret.addReturnValue(new DefaultReturnValue(ValueType.STRING, text.toString()));
         return ret;
     }
 

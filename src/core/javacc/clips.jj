@@ -22,6 +22,7 @@ import java.util.List;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.Symbol;
 import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Defcube;
 import org.morendo.rete.Defdimension;
@@ -848,23 +849,20 @@ void valueParams(List<Object> list) :
     list.add(vp);
   }
 |
+  // a word is a symbol; a quoted text (typeExpr) is a string
   exp = <IDENTIFIER>
   {
     vp = new ValueParam();
-    vp.setValueType(ValueType.STRING);
-    if (exp instanceof Token) {
-      vp.setValue( ((Token)exp).image );
-    } else {
-      vp.setValue(exp);
-    }
+    vp.setValueType(ValueType.SYMBOL);
+    vp.setValue(Symbol.of(((Token) exp).image));
     list.add(vp);
   }
 |
   tok = keywordSymbol()
   {
     vp = new ValueParam();
-    vp.setValueType(ValueType.STRING);
-    vp.setValue(tok.image);
+    vp.setValueType(ValueType.SYMBOL);
+    vp.setValue(Symbol.of(tok.image));
     list.add(vp);
   }
 |
@@ -1084,18 +1082,18 @@ Object slotValueType() :
 |
   btoken = <IDENTIFIER>
   {
-    return btoken.image;
+    return Symbol.of(btoken.image);
   }
 |
   btoken = keywordSymbol()
   {
-    return btoken.image;
+    return Symbol.of(btoken.image);
   }
 |
   // (slot nil): the slot holds nil, not its default
   <NIL>
   {
-    return Constants.NIL_SYMBOL;
+    return Symbol.NIL;
   }
 }
 
@@ -1123,7 +1121,7 @@ void arrayType(List<Object> tokens) :
 {
   tval = <IDENTIFIER>
   {
-    tokens.add(tval.image);
+    tokens.add(Symbol.of(tval.image));
   }
 |
   tval = <BIND>
@@ -1159,7 +1157,7 @@ void arrayType(List<Object> tokens) :
 |
   tval = keywordSymbol()
   {
-    tokens.add(tval.image);
+    tokens.add(Symbol.of(tval.image));
   }
 |
   val = trueFalse()
@@ -1169,7 +1167,7 @@ void arrayType(List<Object> tokens) :
 |
   <NIL>
   {
-    tokens.add(Constants.NIL_SYMBOL);
+    tokens.add(Symbol.NIL);
   }
 }
 
@@ -2009,7 +2007,7 @@ void propertyType(List<Object> list, Token identifier) :
         vc.setValue(null);
         vc.setNegated(true);
       } else {
-        vc.setValue(id.image);
+        vc.setValue(Symbol.of(id.image));
       }
       list.add(vc);
     }
@@ -2019,7 +2017,7 @@ void propertyType(List<Object> list, Token identifier) :
   {
     vc = new LiteralConstraint();
     vc.setName(identifier.image);
-    vc.setValue(id.image);
+    vc.setValue(Symbol.of(id.image));
     list.add(vc);
   }
 |
@@ -2028,7 +2026,7 @@ void propertyType(List<Object> list, Token identifier) :
     if (id != null) {
       vc = new LiteralConstraint();
       vc.setName(identifier.image);
-      vc.setValue(id.image);
+      vc.setValue(Symbol.of(id.image));
       vc.setNegated(true);
       list.add(vc);
     }
@@ -2089,7 +2087,7 @@ Object bindTypeExpr() :
 |
   body = <IDENTIFIER>
   {
-    return body.image;
+    return Symbol.of(body.image);
   }
 }
 
@@ -2102,7 +2100,7 @@ Object literalValue() :
 {
   body = <IDENTIFIER>
   {
-    return body.image;
+    return Symbol.of(body.image);
   }
 |
   value = typeExpr()

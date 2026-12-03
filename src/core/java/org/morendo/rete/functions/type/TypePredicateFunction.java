@@ -51,6 +51,13 @@ public final class TypePredicateFunction implements Function {
                 || (value instanceof BigDecimal bd && bd.scale() <= 0);
     }
 
+    /** A symbol: TRUE and FALSE (booleans here) and nil (null) are symbols in CLIPS. */
+    static boolean isSymbol(Object value) {
+        return value instanceof org.morendo.rete.Symbol
+                || value instanceof Boolean
+                || value == null;
+    }
+
     static boolean isFloat(Object value) {
         return value instanceof Double
                 || value instanceof Float

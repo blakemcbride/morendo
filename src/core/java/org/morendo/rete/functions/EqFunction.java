@@ -52,7 +52,7 @@ public class EqFunction implements Function {
             eq = Boolean.TRUE;
             for (int idx = 1; idx < params.length; idx++) {
                 Object right = params[idx].getValue(engine, ValueType.OBJECT);
-                if (!org.morendo.rete.Evaluate.evaluateEqual(first, right)) {
+                if (!org.morendo.rete.Evaluate.evaluateEq(first, right)) {
                     eq = Boolean.FALSE;
                     break;
                 }

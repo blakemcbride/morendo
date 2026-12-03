@@ -124,9 +124,16 @@ public final class BoundParam extends AbstractParam {
                 Object instance = this.fact.getObjectInstance();
                 return instance != null ? instance : this.fact.base();
             }
-            return this.fact.getSlotValue(this.column);
+            return text(this.fact.getSlotValue(this.column), valueType);
         }
-        return engine.getBinding(this.variableName);
+        return text(engine.getBinding(this.variableName), valueType);
+    }
+
+    /** A function asking for text takes a symbol's name. */
+    private static Object text(Object value, ValueType valueType) {
+        return valueType == ValueType.STRING && value instanceof Symbol symbol
+                ? symbol.name()
+                : value;
     }
 
     public void setResolvedValue(Object val) {

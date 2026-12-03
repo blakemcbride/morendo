@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.math;
 
-import org.morendo.rete.Constants;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ValueType;
@@ -34,7 +33,7 @@ final class Numbers {
             return BigDecimal.valueOf(((Number) value).longValue());
         } else if (value instanceof Number n) {
             return finite(n.doubleValue(), function);
-        } else if (value == null || Constants.NIL_SYMBOL.equals(value)) {
+        } else if (org.morendo.rete.Symbol.isNil(value)) {
             throw new IllegalArgumentException(function + ": expected a number, got nil");
         }
         try {

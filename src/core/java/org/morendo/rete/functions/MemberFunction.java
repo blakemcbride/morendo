@@ -37,7 +37,8 @@ public class MemberFunction implements Function {
         String methodname = String.valueOf(params[1].getValue(engine, ValueType.OBJECT));
         Object[] args = new Object[params.length - 2];
         for (int idx = 2; idx < params.length; idx++) {
-            args[idx - 2] = params[idx].getValue(engine, ValueType.OBJECT);
+            args[idx - 2] =
+                    org.morendo.rete.Symbol.toJava(params[idx].getValue(engine, ValueType.OBJECT));
         }
         if (o == null) {
             throw new IllegalArgumentException("member: no object to call " + methodname + " on");

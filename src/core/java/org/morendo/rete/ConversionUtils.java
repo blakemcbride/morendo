@@ -437,8 +437,11 @@ public class ConversionUtils {
         if (s != null) {
             if (s instanceof Boolean) {
                 return s.toString().toUpperCase();
-            } else if (s instanceof String) {
-                return "\"" + s.toString() + "\"";
+            } else if (s instanceof Symbol symbol) {
+                // a symbol prints as written; a string in quotes
+                return symbol.name();
+            } else if (s instanceof String text) {
+                return quote(text);
             } else if (s.getClass() != null && s.getClass().isArray()) {
                 StringBuilder buf = new StringBuilder();
                 Object[] ary = (Object[]) Defclass.boxArray(s);
@@ -455,6 +458,19 @@ public class ConversionUtils {
         } else {
             return Constants.NIL_SYMBOL;
         }
+    }
+
+    /** A string as CLIPS prints it: in quotes, with its quotes and backslashes escaped. */
+    public static String quote(String text) {
+        StringBuilder buf = new StringBuilder(text.length() + 2).append('"');
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"' || c == '\\') {
+                buf.append('\\');
+            }
+            buf.append(c);
+        }
+        return buf.append('"').toString();
     }
 
     public static void main(String[] args) {

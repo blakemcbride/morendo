@@ -107,7 +107,7 @@ public final class Deffacts {
 
     private static String valueText(Object value) {
         if (value instanceof String s) {
-            return '"' + s + '"';
+            return ConversionUtils.quote(s);
         } else if (value instanceof BoundParam bp) {
             return "?" + bp.getVariableName();
         } else if (value instanceof FunctionParam2 fp) {

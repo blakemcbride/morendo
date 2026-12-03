@@ -51,10 +51,11 @@ f-4 (person (name "cy") (age 0) )
 for a total of 4
 \end{lstlisting}
 
-Slot values are strings in double quotes, integers, floating-point numbers,
-the booleans \fn{TRUE} and \fn{FALSE}, or \fn{nil}. Symbols without quotes
-are accepted where CLIPS accepts them, but strings are the usual choice for
-text.
+Slot values are strings in double quotes, symbols (words without quotes,
+which print without them), integers, floating-point numbers, the booleans
+\fn{TRUE} and \fn{FALSE}, or \fn{nil}. A pattern matches a symbol against
+the string of its text, so either serves for text; \fn{eq} tells them
+apart.
 
 \section{A rule}
 

@@ -43,7 +43,10 @@ public class ReadFunction implements Function {
                         ? String.valueOf(params[0].getValue(engine, ValueType.STRING))
                         : "t";
         String line = engine.readLine(router);
-        Object value = line == null ? "EOF" : StringToFieldFunction.field(line);
+        Object value =
+                line == null
+                        ? org.morendo.rete.Symbol.of("EOF")
+                        : StringToFieldFunction.field(line);
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, value));
         return ret;

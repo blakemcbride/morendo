@@ -88,7 +88,7 @@ public class MultiSlot extends Slot {
      */
     public int valueHash() {
         int hash = 0;
-        if (!Constants.NIL_SYMBOL.equals(this.value)) {
+        if (!Symbol.isNil(this.value)) {
             if (this.value instanceof Object[]) {
                 Object[] val = (Object[]) this.value;
                 for (int idx = 0; idx < val.length; idx++) {

@@ -44,16 +44,22 @@ public class StringUpperFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         String txt = null;
+        boolean symbol = false;
         if (params != null && params.length == 1) {
             if (params[0] instanceof BoundParam) {
                 BoundParam bp = (BoundParam) params[0];
                 bp.resolveBinding(engine);
             }
-            txt = params[0].getStringValue();
-            txt = txt.toUpperCase();
+            Object value = params[0].getValue(engine, ValueType.OBJECT);
+            // a symbol gives a symbol, a string a string, as in CLIPS
+            symbol = value instanceof org.morendo.rete.Symbol;
+            txt = String.valueOf(value).toUpperCase();
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, txt);
+        DefaultReturnValue rv =
+                symbol
+                        ? new DefaultReturnValue(ValueType.SYMBOL, org.morendo.rete.Symbol.of(txt))
+                        : new DefaultReturnValue(ValueType.STRING, txt);
         ret.addReturnValue(rv);
         return ret;
     }

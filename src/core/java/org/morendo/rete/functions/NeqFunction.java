@@ -51,7 +51,7 @@ public class NeqFunction implements Function {
             Object first = params[0].getValue(engine, ValueType.OBJECT);
             for (int idx = 1; idx < params.length; idx++) {
                 Object right = params[idx].getValue(engine, ValueType.OBJECT);
-                if (org.morendo.rete.Evaluate.evaluateEqual(first, right)) {
+                if (org.morendo.rete.Evaluate.evaluateEq(first, right)) {
                     neq = Boolean.FALSE;
                     break;
                 }

@@ -56,10 +56,10 @@ or behaves differently. It is written against \Morendo\ \version.
 \item \fn{switch} does not exist. \fn{while}, \fn{loop-for-count} and
   \fn{foreach} return \fn{false}; \fn{foreach} binds \fn{?var-index}
   like \fn{progn\$}.
-\item Symbols and strings are one type: \fn{symbolp} and \fn{stringp}
-  are both true for any text, and \fn{sym-cat} returns the same kind of
-  value as \fn{str-cat}; \fn{implode\$} cannot tell a string from a
-  symbol and quotes neither. Numbers compare numerically, so \fn{(eq 1
+\item Symbols and strings are distinct types, as in CLIPS, but a pattern
+  matches a symbol against the string of its text, so \fn{(name iceman)}
+  matches a fact or Java bean holding \fn{"iceman"}; \fn{eq} and
+  \fn{neq} tell them apart. Numbers compare numerically, so \fn{(eq 1
   1.0)} and \fn{(= 1 1.0)} are both true.
 \item An unknown function at the top level evaluates to \fn{false} with
   no error; nested inside another call it is an error.

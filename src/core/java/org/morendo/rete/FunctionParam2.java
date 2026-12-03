@@ -192,6 +192,10 @@ public final class FunctionParam2 extends AbstractParam {
                 return rval.firstReturnValue().getFloatValue();
             } else if (valueType == ValueType.DOUBLE_OBJECT || valueType == ValueType.DOUBLE_PRIM) {
                 return rval.firstReturnValue().getDoubleValue();
+            } else if (valueType == ValueType.STRING
+                    && rval.firstReturnValue().getValue() instanceof Symbol symbol) {
+                // a function asking for text takes a symbol's name
+                return symbol.name();
             } else {
                 return rval.firstReturnValue().getValue();
             }

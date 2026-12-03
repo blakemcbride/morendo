@@ -792,7 +792,9 @@ The engine compares slot values by their runtime type. Numbers compare
 numerically: \fn{(eq 1 1.0)} is true, as is \fn{(= 1 1.0)}; the two
 functions are the same, and so are \fn{neq}, \fn{<>} and \fn{!=}.
 Integer values are compared exactly as longs, floating point values as
-doubles. Strings and symbols
+doubles. In a pattern a symbol matches the string of its text, so
+\fn{(name iceman)} matches \fn{"iceman"}; \fn{eq} and \fn{neq} tell a
+symbol from a string, as in CLIPS (\fn{(eq red "red")} is false). Strings
 compare by their text, booleans by value, times by their instant
 (Chapter~\ref{ch:temporal}), lists field by field and anything else
 with \fn{equals}. A slot

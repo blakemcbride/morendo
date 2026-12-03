@@ -27,22 +27,19 @@ public class ExplodeFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector ret = new DefaultReturnVector();
-        String sourceStr = new String();
+        StringBuilder source = new StringBuilder();
         for (int idx = 0; idx < params.length; idx++) {
-            if (params[idx] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[idx];
+            if (params[idx] instanceof BoundParam bp) {
                 bp.resolveBinding(engine);
             }
-            sourceStr =
-                    sourceStr
-                            .concat(" ")
-                            .concat(params[idx].getValue(engine, ValueType.OBJECT).toString());
+            source.append(' ').append(params[idx].getValue(engine, ValueType.STRING));
         }
-        DefaultReturnValue rv =
-                new DefaultReturnValue(ValueType.ARRAY, sourceStr.trim().split(" +"));
-
-        ret.addReturnValue(rv);
-
+        // the fields as CLIPS reads them: "b" stays a string, a word is a symbol, 3 a number
+        // (every field used to be a string)
+        Object[] fields =
+                org.morendo.rete.functions.string.StringToFieldFunction.fields(source.toString())
+                        .toArray();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, fields));
         return ret;
     }
 

@@ -31,7 +31,7 @@ public class SymCatFunction implements Function {
     public static final String SYM_CAT = "sym-cat";
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
@@ -48,7 +48,10 @@ public class SymCatFunction implements Function {
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        ret.addReturnValue(new DefaultReturnValue(ValueType.STRING, buf.toString()));
+        // a symbol, as in CLIPS (it was a string)
+        ret.addReturnValue(
+                new DefaultReturnValue(
+                        ValueType.SYMBOL, org.morendo.rete.Symbol.of(buf.toString())));
         return ret;
     }
 

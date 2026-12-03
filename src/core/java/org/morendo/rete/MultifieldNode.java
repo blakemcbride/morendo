@@ -68,7 +68,7 @@ public class MultifieldNode extends BaseAlpha {
 
     /** The fields of a multislot's value: an array or a collection, nil for none. */
     static Object[] fields(Object value) {
-        if (value == null || Constants.NIL_SYMBOL.equals(value)) {
+        if (Symbol.isNil(value)) {
             return new Object[0];
         }
         if (value instanceof Object[] array) {

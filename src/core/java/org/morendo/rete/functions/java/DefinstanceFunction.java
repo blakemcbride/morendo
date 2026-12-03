@@ -148,7 +148,7 @@ public class DefinstanceFunction implements Function {
         } else if (clzz == BigInteger.class) {
             return param.getBigIntegerValue();
         } else {
-            return param.getValue();
+            return org.morendo.rete.Symbol.toJava(param.getValue());
         }
     }
 

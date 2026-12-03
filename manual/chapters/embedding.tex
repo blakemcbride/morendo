@@ -339,6 +339,13 @@ Object limit = engine.getDefglobalValue("limit");
 engine.declareDefglobal("limit", 18);
 \end{lstlisting}
 
+A slot value or variable written in CLIPS as a word without quotes is an
+\fn{org.morendo.rete.Symbol}, whose \fn{toString()} is the word; a quoted
+text is a \fn{String}, \fn{nil} is \fn{Symbol.NIL}. Values handed to Java
+(the arguments of \fn{new}, \fn{call} and \fn{set-member}, bean
+properties set by \fn{modify}) get a symbol as its \fn{String}, and
+\fn{Symbol.toJava(value)} does the same for your own code.
+
 \subsection{Output}
 
 \begin{lstlisting}[style=java]

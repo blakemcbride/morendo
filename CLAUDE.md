@@ -252,6 +252,13 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   dates), `NoAgendaTNode` (fires immediately, no agenda), `MLTerminalNode` (modification logic).
 - Only `Fact`, `Template`, the slot classes and the fact implementations are `Serializable`;
   nodes, compilers, rules, functions and the GUI are not.
+- Values: a word without quotes is a `Symbol` (record, `toString()` is the word, `Symbol.NIL` is
+  nil and an unset slot), a quoted text a `String`. The grammar makes symbols wherever an identifier
+  is a value; a parameter asked for `ValueType.STRING` answers a symbol's name, so functions taking
+  names or text accept either; `Symbol.toJava` converts at the Java boundary (`new`, `call`,
+  `set-member`, bean properties). Facts print symbols bare and strings quoted
+  (`ConversionUtils.formatSlot`/`quote`). Pattern matching treats a symbol and the string of its
+  text as equal (`Evaluate.key`); `eq`/`neq` do not (`Evaluate.evaluateEq`).
 - `Evaluate` compares slot values with pattern-matching switches: strings and booleans by text,
   numbers exactly as longs when both are integral and as doubles otherwise, temporal values by
   epoch millisecond, lists (arrays) field by field, anything else by `equals`.

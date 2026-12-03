@@ -24,12 +24,12 @@ import java.util.Date;
 /**
  * Compares slot values for the alpha and join nodes.
  *
- * <p>Rules of comparison: NIL equals null and nothing else; strings and booleans compare by their
- * text (a boolean against a string compares "true"/"false"); numbers compare as longs when both are
- * integral and as doubles otherwise, and compare equal to a string holding their text; instants,
- * dates and calendars compare by epoch millisecond, also against numbers; lists compare field by
- * field; anything else falls back to equals(). Ordering is defined for numbers and temporal values
- * only.
+ * <p>Rules of comparison: NIL equals null and nothing else; strings, symbols and booleans compare
+ * by their text (a symbol equals the string of its text, a boolean against a string compares
+ * "true"/"false"); numbers compare as longs when both are integral and as doubles otherwise, and
+ * compare equal to a string holding their text; instants, dates and calendars compare by epoch
+ * millisecond, also against numbers; lists compare field by field; anything else falls back to
+ * equals(). Ordering is defined for numbers and temporal values only.
  */
 public class Evaluate {
 
@@ -65,6 +65,9 @@ public class Evaluate {
     public static Object key(Object value) {
         return switch (value) {
             case null -> NIL_KEY;
+            // a symbol matches the string of its text, so (name iceman) matches a bean's
+            // "iceman"; eq tells them apart
+            case Symbol s -> key(s.name());
             case String s when s.equals(Constants.NIL_SYMBOL) -> NIL_KEY;
             case String s when s.equalsIgnoreCase("true") -> "TRUE";
             case String s when s.equalsIgnoreCase("false") -> "FALSE";
@@ -111,6 +114,26 @@ public class Evaluate {
     /** Whether two values are equal; symmetric, and consistent with {@link #key}. */
     public static boolean evaluateEqual(Object left, Object right) {
         return key(left).equals(key(right));
+    }
+
+    /**
+     * The test of eq and neq: as {@link #evaluateEqual}, except that a string never equals a symbol
+     * (TRUE, FALSE and nil are symbols), as in CLIPS: {@code (eq red "red")} is false. Patterns
+     * still match a symbol against the string of its text.
+     */
+    public static boolean evaluateEq(Object left, Object right) {
+        if ((left instanceof String) != (right instanceof String)
+                && (isLexeme(left) || isLexeme(right))) {
+            return false;
+        }
+        return evaluateEqual(left, right);
+    }
+
+    private static boolean isLexeme(Object value) {
+        return value == null
+                || value instanceof String
+                || value instanceof Symbol
+                || value instanceof Boolean;
     }
 
     public static boolean evaluateNotEqual(Object left, Object right) {

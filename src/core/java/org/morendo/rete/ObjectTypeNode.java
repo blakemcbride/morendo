@@ -122,7 +122,7 @@ public class ObjectTypeNode extends BaseAlpha {
             if (slots[idx].getNodeCount() > 0) {
                 Object slotValue = fact.getSlotValue(idx);
                 if (slotValue == null) {
-                    slotValue = Constants.NIL_SYMBOL;
+                    slotValue = Symbol.NIL;
                 }
                 CompositeIndex compIndex =
                         new CompositeIndex(slots[idx].getName(), Operator.EQUAL, slotValue);

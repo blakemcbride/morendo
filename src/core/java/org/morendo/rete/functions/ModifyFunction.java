@@ -199,7 +199,8 @@ public class ModifyFunction implements RuleFunction {
                                     .getValue(engine, ((BoundParam) value).getValueType());
                 }
                 int col = fact.getDeftemplate().getSlot(field).getId();
-                defclass.setFieldValue(col, instance, value);
+                // a bean property takes a symbol as its name
+                defclass.setFieldValue(col, instance, org.morendo.rete.Symbol.toJava(value));
             }
         }
     }

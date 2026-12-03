@@ -52,8 +52,9 @@ public abstract class AbstractTimeFunction {
             return (zonedDateTime).toInstant();
         } else if (value instanceof Number number) {
             return Instant.ofEpochMilli((number).longValue());
-        } else if (value instanceof String string) {
-            return parse(string);
+        } else if (value instanceof CharSequence text) {
+            // a string, or a symbol such as 2024-01-01T10:00:00Z
+            return parse(text.toString());
         }
         return null;
     }

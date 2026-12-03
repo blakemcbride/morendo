@@ -68,6 +68,10 @@ public sealed class ValueParam extends AbstractParam permits DefaultReturnValue 
      * else.
      */
     public Object getValue(Rete engine, ValueType valueType) {
+        if (valueType == ValueType.STRING && this.value instanceof Symbol symbol) {
+            // a function asking for text takes a symbol's name
+            return symbol.name();
+        }
         if (this.valueType == ValueType.STRING
                 && this.value instanceof String text
                 && isNumeric(valueType)) {

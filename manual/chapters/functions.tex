@@ -176,9 +176,10 @@ seed & (seed <integer>) & Restarts the random number generator. \\
 
 \section{Type functions}
 
-Symbols and strings are one type in \Morendo, so \fn{symbolp},
-\fn{stringp} and \fn{lexemep} agree. A number written with a decimal
-point is a float, one without is an integer, whatever its value.
+A word without quotes is a symbol and a quoted text a string, as in
+CLIPS; \fn{TRUE}, \fn{FALSE} and \fn{nil} are symbols. A number written
+with a decimal point is a float, one without is an integer, whatever its
+value.
 
 \begin{longtable}{>{\ttfamily\raggedright\arraybackslash}p{1.45in} >{\ttfamily\small\raggedright\arraybackslash}p{2.05in} >{\raggedright\arraybackslash}p{2.5in}}
 \toprule
@@ -187,7 +188,7 @@ point is a float, one without is an integer, whatever its value.
 \endhead
 numberp & (numberp <value>) & True for a number. \\
 integerp, floatp & (integerp <value>) & True for an integer, or for a floating point value. \\
-stringp, symbolp, lexemep & (stringp <value>) & True for text. \\
+stringp, symbolp, lexemep & (stringp <value>) & True for a string, for a symbol, or for either. \\
 multifieldp & (multifieldp <value>) & True for a list. \\
 integer & (integer <number>) & Truncates to an integer. \\
 float & (float <number>) & Converts to a floating point number. \\
@@ -254,8 +255,8 @@ delete\$ & (delete\$ <list> <begin> <end>) & Deletes an index range. \\
 subseq\$ & (subseq\$ <list> <begin> <end>) & The elements from \fn{begin} to \fn{end} inclusive. \\
 replace\$ & (replace\$ <list> <begin> <end> <value>+) & Replaces an index range with the values; a list value is spliced in. \\
 delete-\br{}member\$ & (delete-member\$ <list> <value>+) & Removes every occurrence of the values. \\
-explode\$ & (explode\$ <string>+) & Splits strings into a list. \\
-implode\$ & (implode\$ <list>+) & Joins list elements into a string separated by spaces. \\
+explode\$ & (explode\$ <string>+) & Splits strings into a list of fields as the parser reads them: symbols, quoted strings and numbers. \\
+implode\$ & (implode\$ <list>+) & Joins list elements into a string separated by spaces; strings keep their quotes, as in CLIPS. \\
 subsetp & (subsetp <list> <list>) & True if the first list is a subset of the second. \\
 union\$, intersection\$ & (union\$ <list> <list>) & Set union and intersection of two lists. \\
 create-set\$ & (create-set\$ <string>+) & Builds a Java \fn{Set} of strings. \\

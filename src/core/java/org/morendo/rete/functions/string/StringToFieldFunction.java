@@ -22,6 +22,7 @@ import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.Symbol;
 import org.morendo.rete.ValueType;
 
 import java.math.BigDecimal;
@@ -51,38 +52,65 @@ public class StringToFieldFunction implements Function {
 
     /** The first field of the text, converted; the empty string for no field. */
     public static Object field(String text) {
-        String s = text.strip();
-        if (s.isEmpty()) {
-            return "";
-        }
-        if (s.charAt(0) == '"') {
-            int end = s.indexOf('"', 1);
-            while (end > 0 && s.charAt(end - 1) == '\\') {
-                end = s.indexOf('"', end + 1);
+        java.util.List<Object> fields = fields(text, 1);
+        return fields.isEmpty() ? "" : fields.get(0);
+    }
+
+    /**
+     * The fields of the text, as CLIPS reads them: a quoted text is a string (its escapes undone),
+     * a number a number, TRUE and FALSE booleans, any other word a symbol (nil included).
+     */
+    public static java.util.List<Object> fields(String text) {
+        return fields(text, Integer.MAX_VALUE);
+    }
+
+    private static java.util.List<Object> fields(String text, int most) {
+        java.util.List<Object> fields = new java.util.ArrayList<>();
+        int i = 0;
+        int n = text.length();
+        while (fields.size() < most) {
+            while (i < n && Character.isWhitespace(text.charAt(i))) {
+                i++;
             }
-            String body = end < 0 ? s.substring(1) : s.substring(1, end);
-            return body.replace("\\\"", "\"").replace("\\\\", "\\");
+            if (i >= n) {
+                break;
+            }
+            if (text.charAt(i) == '"') {
+                StringBuilder body = new StringBuilder();
+                i++;
+                while (i < n && text.charAt(i) != '"') {
+                    if (text.charAt(i) == '\\' && i + 1 < n) {
+                        i++;
+                    }
+                    body.append(text.charAt(i++));
+                }
+                i++;
+                fields.add(body.toString());
+                continue;
+            }
+            int start = i;
+            while (i < n && !Character.isWhitespace(text.charAt(i)) && text.charAt(i) != '"') {
+                i++;
+            }
+            fields.add(word(text.substring(start, i)));
         }
-        int space = 0;
-        while (space < s.length() && !Character.isWhitespace(s.charAt(space))) {
-            space++;
-        }
-        String token = s.substring(0, space);
+        return fields;
+    }
+
+    private static Object word(String token) {
         if ("TRUE".equals(token) || "true".equals(token)) {
             return Boolean.TRUE;
         } else if ("FALSE".equals(token) || "false".equals(token)) {
             return Boolean.FALSE;
-        } else if ("nil".equals(token)) {
-            return null;
         }
         if (token.matches("[-+]?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?")) {
             try {
                 return new BigDecimal(token);
             } catch (NumberFormatException e) {
-                return token;
+                return Symbol.of(token);
             }
         }
-        return token;
+        return Symbol.of(token);
     }
 
     public String getName() {
@@ -95,6 +123,6 @@ public class StringToFieldFunction implements Function {
 
     public String toPPString(Parameter[] params, int indents) {
         return "(string-to-field <string>)\n the first field of the text as a number, string,"
-                + " boolean, nil or symbol.";
+                + " boolean or symbol.";
     }
 }

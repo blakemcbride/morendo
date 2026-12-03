@@ -254,7 +254,7 @@ public class Deftemplate implements Template, Serializable {
         for (int idx = 0; idx < values.length; idx++) {
             Object val = clazz.getSlotValue(idx, data);
             if (val == null) {
-                values[idx].value = Constants.NIL_SYMBOL;
+                values[idx].value = Symbol.NIL;
             } else {
                 values[idx].value = val;
             }
@@ -270,7 +270,7 @@ public class Deftemplate implements Template, Serializable {
         for (int idx = 0; idx < values.length; idx++) {
             Object val = clazz.getSlotValue(idx, data);
             if (val == null) {
-                values[idx].value = Constants.NIL_SYMBOL;
+                values[idx].value = Symbol.NIL;
             } else {
                 values[idx].value = val;
             }
@@ -294,7 +294,7 @@ public class Deftemplate implements Template, Serializable {
             for (int idx = 0; idx < values.length; idx++) {
                 if (values[idx].getName().equals(s.getName())) {
                     if (s.value == null) {
-                        values[idx].value = Constants.NIL_SYMBOL;
+                        values[idx].value = Symbol.NIL;
                     } else if (values[idx].getValueType() == ValueType.STRING
                             && !(s.value instanceof BoundParam)) {
                         values[idx].value = s.value.toString();
@@ -334,7 +334,7 @@ public class Deftemplate implements Template, Serializable {
                         values[idx].value = s.value;
                     } else {
                         if (s.value == null) {
-                            values[idx].value = Constants.NIL_SYMBOL;
+                            values[idx].value = Symbol.NIL;
                         } else if (values[idx].getValueType() == ValueType.STRING
                                 && !(s.value instanceof BoundParam)
                                 && !(s.value instanceof FunctionParam2)) {
@@ -397,7 +397,7 @@ public class Deftemplate implements Template, Serializable {
                 for (int idx = 0; idx < values.length; idx++) {
                     if (values[idx].getName().equals(s.getName())) {
                         if (s.value == null) {
-                            values[idx].value = Constants.NIL_SYMBOL;
+                            values[idx].value = Symbol.NIL;
                         } else if (values[idx].getValueType() == ValueType.STRING
                                 && !(s.value instanceof BoundParam)) {
                             values[idx].value = s.value.toString();

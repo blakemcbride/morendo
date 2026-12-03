@@ -17,7 +17,6 @@
 package org.morendo.rete.functions;
 
 import org.morendo.rete.BoundParam;
-import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -51,7 +50,7 @@ public class DefglobalFunction implements Function {
             // takes that as its value, otherwise it is declared as nil
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof BoundParam name) {
-                    value = Constants.NIL_SYMBOL;
+                    value = org.morendo.rete.Symbol.NIL;
                     if (idx + 1 < params.length && !(params[idx + 1] instanceof BoundParam)) {
                         value = params[idx + 1].getValue(engine, ValueType.OBJECT);
                         idx++;

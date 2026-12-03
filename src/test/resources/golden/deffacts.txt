@@ -7,7 +7,7 @@ next-node-id: 10
 f-1 (_initialFact)
 for a total of 1
 f-1 (_initialFact)
-f-2 (person (name "ann") (age 30) (tags "a" "b") )
+f-2 (person (name "ann") (age 30) (tags a b) )
 f-3 (person (name "bob") (age 40) (tags) )
 f-4 (person (name "cy") (age 50) (tags) )
 for a total of 4
@@ -21,10 +21,10 @@ people "the starting facts"
 more
 for a total of 2
 (deffacts people "the starting facts"
-  (person (name "ann") (age 30) (tags "a" "b"))
+  (person (name "ann") (age 30) (tags a b))
   (person (name "bob") (age 40)))
 f-1 (_initialFact)
-f-2 (person (name "ann") (age 30) (tags "a" "b") )
+f-2 (person (name "ann") (age 30) (tags a b) )
 f-3 (person (name "bob") (age 40) (tags) )
 for a total of 3
 ==> fire: Activation: adult, id-3 AggrTime-*

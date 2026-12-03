@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -36,7 +35,7 @@ public class LengthFunction implements Function {
             size = ary.length;
         } else if (val instanceof java.util.List<?> list) {
             size = list.size();
-        } else if (val == null || Constants.NIL_SYMBOL.equals(val)) {
+        } else if (org.morendo.rete.Symbol.isNil(val)) {
             size = 0;
         } else {
             size = val.toString().length();

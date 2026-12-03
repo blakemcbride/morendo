@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -34,7 +33,7 @@ public class NthFunction implements Function {
             throw new IllegalArgumentException("nth$: the index must be 1 or more, got " + index);
         }
         Object[] list = Lists.list(engine, params[1]);
-        Object val = index <= list.length ? list[index - 1] : Constants.NIL_SYMBOL;
+        Object val = index <= list.length ? list[index - 1] : org.morendo.rete.Symbol.NIL;
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, val));
         return ret;

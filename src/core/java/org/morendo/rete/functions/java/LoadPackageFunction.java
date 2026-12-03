@@ -55,7 +55,7 @@ public class LoadPackageFunction implements Function {
                 classname = n.getStringValue();
             } else if (params[0] instanceof BoundParam) {
                 BoundParam bp = (BoundParam) params[0];
-                classname = (String) engine.getBinding(bp.getVariableName());
+                classname = String.valueOf(engine.getBinding(bp.getVariableName()));
             } else if (params[0] instanceof FunctionParam2) {
                 FunctionParam2 n = (FunctionParam2) params[0];
                 n.setEngine(engine);

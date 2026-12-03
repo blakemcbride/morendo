@@ -47,10 +47,7 @@ public class StringNotEmptyFunction implements Function {
         if (params != null && params.length == 1) {
             // an unset slot holds nil, which is no text
             Object val = params[0].getValue(engine, ValueType.OBJECT);
-            eval =
-                    val != null
-                            && !org.morendo.rete.Constants.NIL_SYMBOL.equals(val)
-                            && !val.toString().isEmpty();
+            eval = val != null && !org.morendo.rete.Symbol.isNil(val) && !val.toString().isEmpty();
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eval);

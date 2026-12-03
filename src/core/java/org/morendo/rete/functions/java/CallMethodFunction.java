@@ -75,6 +75,8 @@ public class CallMethodFunction implements Function {
                         } else {
                             resolvedValue = engine.getBinding(bp2.getVariableName());
                         }
+                        // Java gets a symbol as its name
+                        resolvedValue = org.morendo.rete.Symbol.toJava(resolvedValue);
                         if (resolvedValue.getClass().isArray()) {
                             Object[] arr = (Object[]) resolvedValue;
                             callparam.add(arr);
@@ -82,7 +84,7 @@ public class CallMethodFunction implements Function {
                             callparam.add(resolvedValue);
                         }
                     } else if (params[idx] instanceof ValueParam) {
-                        callparam.add(params[idx].getValue());
+                        callparam.add(org.morendo.rete.Symbol.toJava(params[idx].getValue()));
                     }
                 }
             }

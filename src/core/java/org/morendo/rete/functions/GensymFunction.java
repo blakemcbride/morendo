@@ -46,7 +46,7 @@ public class GensymFunction implements Function {
     }
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.SYMBOL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
@@ -58,7 +58,8 @@ public class GensymFunction implements Function {
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        ret.addReturnValue(new DefaultReturnValue(ValueType.STRING, symbol));
+        ret.addReturnValue(
+                new DefaultReturnValue(ValueType.SYMBOL, org.morendo.rete.Symbol.of(symbol)));
         return ret;
     }
 

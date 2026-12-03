@@ -1,7 +1,6 @@
 /** */
 package org.morendo.rete.functions.list;
 
-import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -30,7 +29,7 @@ public class FirstFunction implements Function {
         }
         // the first element (nil for an empty list)
         Object[] list = Lists.list(engine, params[0]);
-        Object first = list.length > 0 ? list[0] : Constants.NIL_SYMBOL;
+        Object first = list.length > 0 ? list[0] : org.morendo.rete.Symbol.NIL;
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, first));
         return ret;

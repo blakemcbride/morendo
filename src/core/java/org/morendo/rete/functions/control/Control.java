@@ -43,8 +43,10 @@ final class Control {
             return rval.getBooleanValue();
         } else if (value instanceof Boolean b) {
             return b;
-        } else if (value instanceof String s) {
-            return !("false".equalsIgnoreCase(s) || "nil".equals(s) || s.isEmpty());
+        } else if (value instanceof CharSequence s) {
+            // a string or a symbol
+            String text = s.toString();
+            return !("false".equalsIgnoreCase(text) || "nil".equals(text) || text.isEmpty());
         }
         return value != null;
     }
