@@ -416,6 +416,16 @@ public class CLIPSParser {
         }
     }
 
+    /**
+     * A plain pattern, not negated: the one element exists, only and multiple take as a pattern;
+     * anything else, (exists (not (b))) or (only (test ...)), is a group of one (the negation was
+     * dropped and a test threw ClassCastException).
+     */
+    private static boolean isPositivePattern(Object ce) {
+        return ce != null && ce.getClass() == ObjectCondition.class
+            && !((ObjectCondition) ce).getNegated();
+    }
+
     /** A (not (and ...)) group from its parsed elements: patterns, tests and nested groups. */
     private static NotAndCondition notAndCondition(List<Object> elements) throws ParseException {
         List<Condition> conditions = new ArrayList<Condition>();
@@ -1944,7 +1954,7 @@ void CEType(List<Object> list) :
   <EXISTS> (<LBRACE> CEType(alpha) <RBRACE>)+
   {
     ExistCondition exc = null;
-    if (alpha.size() > 1) {
+    if (alpha.size() > 1 || !isPositivePattern(alpha.get(0))) {
       // (exists A B ...) is (not (not (and A B ...))): some combination matches; the group's
       // variables stay inside it (it used to be one exists per pattern, which broke on a
       // variable they share)
@@ -1961,7 +1971,7 @@ void CEType(List<Object> list) :
   <ONLYCE> (<LBRACE> CEType(alpha) <RBRACE>)+
   {
     OnlyCondition only = null;
-    if (alpha.size() > 1) {
+    if (alpha.size() > 1 || !isPositivePattern(alpha.get(0))) {
       // (only A B ...): exactly one combination matches, counted as (not (and ...)) counts
       // none (it was one only per pattern); the group's variables stay inside it
       NotAndCondition onlyGroup = notAndCondition(alpha);
@@ -1977,7 +1987,7 @@ void CEType(List<Object> list) :
   <MULTIPLECE> (<LBRACE> CEType(alpha) <RBRACE>)+
   {
     MultipleCondition multiple = null;
-    if (alpha.size() > 1) {
+    if (alpha.size() > 1 || !isPositivePattern(alpha.get(0))) {
       // (multiple A B ...): more than one combination matches
       NotAndCondition manyGroup = notAndCondition(alpha);
       manyGroup.setCount(TupleNotJoin.Count.MANY);

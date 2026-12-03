@@ -1036,4 +1036,26 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.14: exists, only and multiple around one element that is not a pattern
+
+    @Test
+    public void quantifierAroundANonPattern() {
+        assertEquals(
+                "no b1|test holds|only test|--",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate b (slot x))
+                        (defrule e1 (go) (exists (not (b (x 1)))) => (printout t "no b1" crlf))
+                        (defrule e2 (go) (exists (test (> 2 1))) => (printout t "test holds" crlf))
+                        (defrule o1 (go) (only (test (> 2 1))) => (printout t "only test" crlf))
+                        (defrule m1 (go) (multiple (test (> 2 1))) => (printout t "never" crlf))
+                        (assert (go))
+                        (fire)
+                        (printout t "--" crlf)
+                        (assert (b (x 1)))
+                        (fire)
+                        """));
+    }
 }
