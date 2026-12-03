@@ -59,13 +59,15 @@ public class DuplicateFunction implements RuleFunction {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean exec = Boolean.FALSE;
-        if (params != null && params.length >= 2 && params[0] instanceof BoundParam bp) {
-            Deffact fact = (Deffact) bp.getFactAddress();
+        if (params != null && params.length >= 2) {
+            // the fact a variable holds, or an index: (duplicate 3 (a 1))
+            Deffact fact =
+                    params[0] instanceof BoundParam bp ? (Deffact) bp.getFactAddress() : null;
             try {
                 if (fact == null) {
                     // at the shell the variable holds the id the assert returned
                     // or, in a deffunction, the fact a rule passed: any form FactLookup knows
-                    fact = (Deffact) FactLookup.find(engine, bp);
+                    fact = (Deffact) FactLookup.find(engine, params[0]);
                 } else {
                     // a modify earlier in the actions replaced the matched fact: copy the one
                     // in working memory now (copying the old values re-activated the rule)
@@ -165,7 +167,11 @@ public class DuplicateFunction implements RuleFunction {
         if (params != null && params.length > 0) {
             StringBuilder buf = new StringBuilder();
             buf.append("(" + DUPLICATE + " ");
-            buf.append("?" + ((BoundParam) params[0]).getVariableName() + " ");
+            buf.append(
+                    (params[0] instanceof BoundParam fact
+                                    ? "?" + fact.getVariableName()
+                                    : String.valueOf(params[0].getValue()))
+                            + " ");
             for (int idx = 1; idx < params.length; idx++) {
                 // the parameter should be a deffact
                 SlotParam sp = (SlotParam) params[idx];

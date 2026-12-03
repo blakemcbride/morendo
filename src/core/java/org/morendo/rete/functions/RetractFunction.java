@@ -47,6 +47,27 @@ public class RetractFunction implements Function {
         return ValueType.RETURN_VOID;
     }
 
+    private static void retractAll(Rete engine) {
+        java.util.List<org.morendo.rete.Fact> facts = new java.util.ArrayList<>();
+        for (org.morendo.rete.Fact fact : engine.getAllFacts()) {
+            if (!fact.getDeftemplate().getName().equals(org.morendo.rete.Constants.INITIAL_FACT)) {
+                facts.add(fact);
+            }
+        }
+        facts.sort(java.util.Comparator.comparingLong(org.morendo.rete.Fact::getFactId));
+        for (org.morendo.rete.Fact fact : facts) {
+            try {
+                if (fact.getObjectInstance() != null) {
+                    engine.retractObject(fact.getObjectInstance());
+                } else {
+                    engine.retractFact(fact);
+                }
+            } catch (RetractException e) {
+                throw new IllegalStateException("retract *: " + e.getMessage(), e);
+            }
+        }
+    }
+
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector rv = new DefaultReturnVector();
         if (params != null && params.length >= 1) {
@@ -84,6 +105,14 @@ public class RetractFunction implements Function {
                 } else {
                     // an id, or a call giving a fact or an id
                     Object value = params[idx].getValue(engine, ValueType.OBJECT);
+                    if (value instanceof org.morendo.rete.Symbol star && star.name().equals("*")) {
+                        // (retract *): every fact but the initial fact, which rules opening
+                        // with a not need
+                        retractAll(engine);
+                        rv.addReturnValue(
+                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
+                        continue;
+                    }
                     try {
                         if (value instanceof org.morendo.rete.Fact f) {
                             org.morendo.rete.Fact current = engine.currentFact(f);

@@ -26,6 +26,7 @@ import org.morendo.rete.Function;
 import org.morendo.rete.FunctionParam;
 import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
+import org.morendo.rete.ParameterUtils;
 import org.morendo.rete.Rete;
 import org.morendo.rete.RuleFunction;
 import org.morendo.rete.Slot;
@@ -148,15 +149,22 @@ public class FunctionAction implements Action {
         if (this.faction instanceof AssertFunction) {
             // MODULE::name, the module in focus, MAIN, then any module: a rule of one module may
             // assert a template of MAIN
-            String name = this.parameters[0].getStringValue();
-            Deftemplate tmpl = (Deftemplate) engine.findTemplate(name);
-            if (tmpl == null) {
-                throw new IllegalArgumentException("assert: no template named " + name);
+            // assert may name several facts: a template name and its slots for each
+            ValueParam[] compiled = new ValueParam[this.parameters.length / 2];
+            for (int idx = 0; idx < compiled.length; idx++) {
+                String name = this.parameters[2 * idx].getStringValue();
+                Deftemplate tmpl = (Deftemplate) engine.findTemplate(name);
+                if (tmpl == null) {
+                    throw new IllegalArgumentException("assert: no template named " + name);
+                }
+                Deffact fact =
+                        (Deffact)
+                                tmpl.createFact(
+                                        (Object[]) this.parameters[2 * idx + 1].getValue(), -1);
+                fact.compileBinding(util);
+                compiled[idx] = new ValueParam(ValueType.OBJECT, fact);
             }
-            Deffact fact = (Deffact) tmpl.createFact((Object[]) this.parameters[1].getValue(), -1);
-            fact.compileBinding(util);
-            this.parameters = new ValueParam[1];
-            this.parameters[0] = new ValueParam(ValueType.OBJECT, fact);
+            this.parameters = compiled;
         }
     }
 
@@ -198,7 +206,8 @@ public class FunctionAction implements Action {
             (ruleFunction).setTriggerFacts(facts);
         }
         // now we find the function
-        this.faction.executeFunction(engine, this.parameters);
+        this.faction.executeFunction(
+                engine, ParameterUtils.expandArguments(engine, this.parameters));
     }
 
     /** method implements the necessary logic to print out the action */

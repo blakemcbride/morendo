@@ -39,6 +39,7 @@ import org.morendo.rete.Deffacts;
 import org.morendo.rete.Slot;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.TupleNotJoin;
+import org.morendo.rete.functions.FactSetTemplate;
 import org.morendo.rete.functions.ShellFunction;
 import org.morendo.rule.Action;
 import org.morendo.rule.AndCondition;
@@ -197,6 +198,19 @@ public class CLIPSParser {
                 return i + 1;
             }
         }
+    }
+
+    /** ?f:slot, CLIPS's slot reference: a call of fact-slot-value on the variable. */
+    private FunctionParam2 slotReference(Token token) {
+        int colon = token.image.indexOf(':');
+        BoundParam fact = new BoundParam();
+        fact.setVariableName(token.image.substring(1, colon));
+        FunctionParam2 call = new FunctionParam2();
+        call.setFunctionName("fact-slot-value");
+        call.setEngine(engine);
+        call.setParameters(new Parameter[] {fact,
+            new ValueParam(ValueType.SYMBOL, Symbol.of(token.image.substring(colon + 1)))});
+        return call;
     }
 
     private static boolean isPlainLiteral(int kind) {
@@ -533,6 +547,7 @@ TOKEN :
 | < BIND2: ("?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*"&:") >
 | < BIND3: ("?*"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*"*") >
 | < BIND4: ("$?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*) >
+| < BINDSLOT: ("?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*":"(<LETTER>|<DIGIT>|"-"|"_")+) >
 | < WILD: "?" >
 | < MWILD: "$?" >
 | < BINDING: "bind" >
@@ -809,17 +824,20 @@ Object expr() :
   ValueParam[] dffact = null;
   List<ValueParam[]> dffacts = new ArrayList<ValueParam[]>();
   int globalMark = 0;
+  List<ValueParam> asserted = new ArrayList<ValueParam>();
 }
 {
-  exp = <ASSERT> <LBRACE> exp2 = <IDENTIFIER>
-  (assertContents(list))* <RBRACE>
+  // several facts, as in CLIPS: each its template's name and its slots
+  exp = <ASSERT> ( <LBRACE> exp2 = <IDENTIFIER> (assertContents(list))* <RBRACE>
+  {
+    asserted.add(new ValueParam(ValueType.STRING,exp2.image));
+    asserted.add(new ValueParam(ValueType.OBJECT,list.toArray()));
+    list.clear();
+  } )+
   {
     func = new ShellFunction();
     func.setName(exp.image);
-    pms = new ValueParam[2];
-    pms[0] = new ValueParam(ValueType.STRING,exp2.image);
-    pms[1] = new ValueParam(ValueType.OBJECT,list.toArray());
-    func.setParameters(pms);
+    func.setParameters(asserted.toArray(new ValueParam[0]));
     exp = null;
     return func;
   }
@@ -848,13 +866,19 @@ Object expr() :
     return func;
   }
 |
-  (exp = <MODIFY> | exp = <DUPLICATE>) exp2 = <BIND> (assertContents(list))+
+  // the fact a variable holds, or its index, (modify 3 (a 1)), as in CLIPS
+  (exp = <MODIFY> | exp = <DUPLICATE>) (exp2 = <BIND> | exp2 = <INTEGER_LITERAL>)
+  (assertContents(list))+
   {
     func = new ShellFunction();
     func.setName(exp.image);
-    BoundParam bp = new BoundParam();
-    bp.setVariableName(exp2.image);
-    list.add(0,bp);
+    if (exp2.kind == INTEGER_LITERAL) {
+      list.add(0, new ValueParam(ValueType.BIG_DECIMAL, new BigDecimal(exp2.image)));
+    } else {
+      BoundParam bp = new BoundParam();
+      bp.setVariableName(exp2.image);
+      list.add(0,bp);
+    }
     func.setParameters(ParameterUtils.slotToParameters(list));
     exp = null;
     return func;
@@ -1049,6 +1073,8 @@ void valueParams(List<Object> list) :
   Token tok;
   ValueParam vp = null;
   List<Object> spec = new ArrayList<Object>();
+  List<FactSetTemplate> templates = new ArrayList<FactSetTemplate>();
+  List<String> names = null;
 }
 {
   // a loop specification such as (?i 1 10) or (?x <list>): handed on as a "bind" call
@@ -1062,6 +1088,16 @@ void valueParams(List<Object> list) :
     list.add(fp2);
   }
 |
+  // a fact-set query's template list, ((?f order) (?l line item)): FactSetTemplates
+  LOOKAHEAD(<LBRACE><LBRACE><BIND>) <LBRACE>
+  ( <LBRACE> tok = <BIND> { names = new ArrayList<String>(); }
+    ( exp = <IDENTIFIER> { names.add(((Token) exp).image); } )+ <RBRACE>
+    { templates.add(new FactSetTemplate(tok.image.substring(1), names)); } )+
+  <RBRACE>
+  {
+    list.add(new ValueParam(ValueType.OBJECT, templates));
+  }
+|
   LOOKAHEAD(<LBRACE>)<LBRACE>exp = expr()<RBRACE>
   {
     ShellFunction subfunc = (ShellFunction)exp;
@@ -1070,6 +1106,11 @@ void valueParams(List<Object> list) :
     fp2.setEngine(engine);
     fp2.setParameters(subfunc.getParameters());
     list.add(fp2);
+  }
+|
+  tok = <BINDSLOT>
+  {
+    list.add(slotReference(tok));
   }
 |
   exp = typeExpr()
@@ -1302,6 +1343,11 @@ Object slotValueType() :
     return body;
   }
 |
+  btoken = <BINDSLOT>
+  {
+    return slotReference(btoken);
+  }
+|
   btoken = getBindType()
   {
     // probably should refactor this later, instead of looking up the value directly
@@ -1410,6 +1456,11 @@ void arrayType(List<Object> tokens) :
   tval = <IDENTIFIER>
   {
     tokens.add(Symbol.of(tval.image));
+  }
+|
+  tval = <BINDSLOT>
+  {
+    tokens.add(slotReference(tval));
   }
 |
   tval = <BIND>

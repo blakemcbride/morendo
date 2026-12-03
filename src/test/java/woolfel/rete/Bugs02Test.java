@@ -1550,7 +1550,7 @@ public class Bugs02Test {
     @Test
     public void clearAndResetGlobals() {
         assertEquals(
-                "gen1 gen2|7 7|FALSE",
+                "gen1 gen2|7 7",
                 run(
                         """
                         (defglobal ?*n* = (gensym*))
@@ -1563,10 +1563,12 @@ public class Bugs02Test {
                         (defglobal ?*b* = 7)
                         (reset)
                         (printout t ?*b* " " ?*c* crlf)
-                        (deffunction f () 1)
-                        (clear)
-                        (printout t (numberp (eval "(f)")) crlf)
                         """));
+        // clear removes the deffunction: calling it is an error (9.1: an unknown function at
+        // the top level, as eval runs it, is one)
+        assertThrows(
+                RuntimeException.class,
+                () -> run("(deffunction f () 1)\n(clear)\n(printout t (eval \"(f)\") crlf)"));
         assertThrows(
                 RuntimeException.class,
                 () -> run("(defglobal ?*x* = 5)\n(clear)\n(printout t (+ ?*x* 1) crlf)"));
@@ -2348,5 +2350,113 @@ public class Bugs02Test {
                                 + "(assert (p (n 1 2)))\n(fire)\n"));
         // the type is checked on each field
         assertThrows(RuntimeException.class, () -> run(template + "(assert (p (n 1 x)))\n"));
+    }
+
+    // ---- 9.1: CLIPS 6.4 functions that were missing
+
+    @Test
+    public void focusStackFunctions() {
+        assertEquals(
+                "A|(A|B|MAIN)|A|B|MAIN|A|B|MAIN|FALSE|MAIN",
+                run("""
+                (defmodule A)
+                (defmodule B)
+                (set-current-module MAIN)
+                (focus A B)
+                (printout t (get-focus) crlf)
+                (printout t (get-focus-stack) crlf)
+                (list-focus-stack)
+                (printout t (pop-focus) crlf)
+                (printout t (set-current-module MAIN) crlf)
+                (clear-focus-stack)
+                (printout t (get-focus) crlf)
+                (printout t (pop-focus) " " (get-focus) crlf)
+                """)
+                        .replace(" ", "|"));
+    }
+
+    @Test
+    public void factFunctionsAndForms() {
+        assertEquals(
+                "(p|   (a 1)|   (e x y))|(a e)|5|f-2 (p (a 8) (e x y) )|f-3 (p (a 9) (e x y) )"
+                        + "|f-4 (q (b 1) )|f-5 (q (b 2) )|f-6 (p (a 7) (e) )|1|0",
+                run("""
+                (deftemplate p (slot a) (multislot e))
+                (deftemplate q (slot b))
+                (assert (p (a 1) (e x y)))
+                (ppfact 2)
+                (printout t (fact-slot-names 2) crlf)
+                (modify 2 (a 8))
+                (duplicate 2 (a 9))
+                (printout t (assert (q (b 1)) (q (b 2))) crlf)
+                (assert-string "(p (a 7))")
+                (facts)
+                (retract *)
+                (printout t (fact-count) crlf)
+                (printout t (length (create$)) crlf)
+                """)
+                        .replaceAll("\\|for a total of \\d+", "")
+                        .replace("|f-1 (_initialFact)", ""));
+    }
+
+    @Test
+    public void callFunctions() {
+        assertEquals(
+                "abcd|3|ab|3.141592653589793|x 1|y",
+                run(
+                        """
+                        (printout t (str-cat (expand$ (create$ a b c)) d) crlf)
+                        (printout t (funcall + 1 2) crlf)
+                        (printout t (funcall str-cat a b) crlf)
+                        (printout t (pi) crlf)
+                        (println "x " 1)
+                        (print "y" crlf)
+                        """));
+        // an unknown function is an error at the top level too (it answered FALSE)
+        assertThrows(RuntimeException.class, () -> run("(no-such-function 1)"));
+    }
+
+    @Test
+    public void factSetQueries() {
+        String facts =
+                """
+                (deftemplate p (slot a))
+                (deftemplate q (slot b))
+                (assert (p (a 1)) (p (a 2)) (q (b 1)) (q (b 2)) (q (b 3)))
+                """;
+        assertEquals(
+                "TRUE FALSE|(<Fact-3>)|(<Fact-2> <Fact-4> <Fact-3> <Fact-5>)|pair 1 1|pair 2 2"
+                        + "|first 2|q 4|q 5|q 6|0",
+                run(
+                        facts
+                                + """
+                                (printout t (any-factp ((?f p)) (> ?f:a 1)) " "
+                                  (any-factp ((?f p)) (> ?f:a 5)) crlf)
+                                (printout t (find-fact ((?f p)) (> ?f:a 1)) crlf)
+                                (printout t (find-all-facts ((?f p) (?g q)) (= ?f:a ?g:b)) crlf)
+                                (do-for-all-facts ((?f p) (?g q)) (= ?f:a ?g:b)
+                                  (printout t "pair " ?f:a " " ?g:b crlf))
+                                (do-for-fact ((?f p)) TRUE (printout t "first " (fact-index ?f) crlf))
+                                (do-for-all-facts ((?f q)) TRUE
+                                  (printout t "q " (fact-index ?f) crlf) (if (= ?f:b 3) then (break)))
+                                (delayed-do-for-all-facts ((?f p q)) TRUE (retract ?f))
+                                (printout t (length$ (find-all-facts ((?f p q)) TRUE)) crlf)
+                                """));
+        // in a rule's actions, with asserts of several facts
+        assertEquals(
+                "q 4|q 5|q 6|q 8|q 9|found 2",
+                run(
+                        facts
+                                + """
+                                (deftemplate go (slot n))
+                                (defrule r (go (n ?n)) =>
+                                  (assert (q (b ?n)) (q (b (+ ?n 1))))
+                                  (do-for-all-facts ((?f q)) TRUE
+                                    (printout t "q " (fact-index ?f) crlf))
+                                  (printout t "found "
+                                    (length$ (find-all-facts ((?x q)) (> ?x:b 3))) crlf))
+                                (assert (go (n 5)))
+                                (fire)
+                                """));
     }
 }

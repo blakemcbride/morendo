@@ -20,6 +20,7 @@ import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
+import org.morendo.rete.ParameterUtils;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
@@ -53,8 +54,14 @@ public class ShellFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         this.lookUpFunction(engine);
-        if (this.params != null && this.actualFunction != null) {
-            return this.actualFunction.executeFunction(engine, this.params);
+        if (this.actualFunction == null) {
+            // an error, as a nested call to it is: it answered FALSE, so a file calling a function
+            // the engine lacks ran on without a word
+            throw new IllegalArgumentException("unknown function: " + this.funcName);
+        }
+        if (this.params != null) {
+            return this.actualFunction.executeFunction(
+                    engine, ParameterUtils.expandArguments(engine, this.params));
         } else {
             DefaultReturnVector rv = new DefaultReturnVector();
             DefaultReturnValue rval =

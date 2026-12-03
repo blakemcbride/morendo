@@ -134,7 +134,8 @@ public final class FunctionParam2 extends AbstractParam {
                 lookUpFunction();
             }
             this.setFact();
-            return require().executeFunction(engine, this.params);
+            return require()
+                    .executeFunction(engine, ParameterUtils.expandArguments(engine, this.params));
         } else {
             return null;
         }
@@ -177,7 +178,10 @@ public final class FunctionParam2 extends AbstractParam {
             this.engine = engine;
             lookUpFunction();
             checkParameters();
-            ReturnVector rval = require().executeFunction(engine, this.params);
+            ReturnVector rval =
+                    require()
+                            .executeFunction(
+                                    engine, ParameterUtils.expandArguments(engine, this.params));
             if (valueType == ValueType.OBJECT_RETURN) {
                 return rval;
             } else if (rval == null || rval.size() == 0) {

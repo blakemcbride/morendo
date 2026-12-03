@@ -46,6 +46,27 @@ public class ListFunctions implements FunctionGroup {
         LengthFunction length = new LengthFunction();
         funcs.add(length);
         engine.declareFunction(length);
+        // CLIPS 6.4 also names it length
+        try {
+            engine.declareFunction("length", length);
+        } catch (org.morendo.rete.exception.FunctionException e) {
+            throw new IllegalStateException(e);
+        }
+        // (expand$ <list>): a call's argument list takes the fields in its place
+        // (ParameterUtils.expandArguments); called alone it is the list
+        org.morendo.rete.functions.SimpleFunction expand =
+                new org.morendo.rete.functions.SimpleFunction(
+                        org.morendo.rete.ParameterUtils.EXPAND,
+                        org.morendo.rete.ValueType.ARRAY,
+                        "(expand$ <list>)\n In a call's arguments, the fields of the list.",
+                        (e, p) -> {
+                            if (p.length != 1) {
+                                throw new IllegalArgumentException("expand$: expected one list");
+                            }
+                            return p[0].getValue(e, org.morendo.rete.ValueType.OBJECT);
+                        });
+        funcs.add(expand);
+        engine.declareFunction(expand);
         // member test function
         MemberTestFunction mbrtest = new MemberTestFunction();
         funcs.add(mbrtest);

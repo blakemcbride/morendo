@@ -61,8 +61,6 @@ or behaves differently. It is written against \Morendo\ \version.
   matches a fact or Java bean holding \fn{"iceman"}; \fn{eq} and
   \fn{neq} tell them apart. Numbers compare numerically, so \fn{(eq 1
   1.0)} and \fn{(= 1 1.0)} are both true.
-\item An unknown function at the top level evaluates to \fn{false} with
-  no error; nested inside another call it is an error.
 \item \fn{(random)} with no bounds returns a double in $[0,1)$; \fn{time}
   returns milliseconds, like \fn{ms-time}.
 \item \fn{read} consumes a whole line and returns its first field;
@@ -76,6 +74,33 @@ or behaves differently. It is written against \Morendo\ \version.
 \item Agenda order among activations of equal salience is decided by a
   count of the engine's changes, not by the wall clock, so a run is
   repeatable.
+\item The current module and the focus are one: \fn{set-current-module}
+  changes the focus. The focus stack is never empty: \fn{pop-focus}
+  returns \fn{FALSE} and leaves the last module in focus, and
+  \fn{clear-focus-stack} leaves \fn{MAIN} there. \fn{(retract *)} keeps
+  the initial fact.
+\item These CLIPS 6.4 functions do not exist, and calling one is an
+  error. Constructs: \fn{get-deftemplate-list}, \fn{get-deffacts-list},
+  \fn{get-defrule-list}, \fn{get-deffunction-list},
+  \fn{get-defglobal-list}, \fn{get-defmodule-list}, the
+  \fn{*-module} functions, the \fn{deftemplate-slot-*} functions,
+  \fn{ppdefglobal}, \fn{ppdeffunction}, \fn{ppdefmodule},
+  \fn{undefglobal}, \fn{undeffunction}, \fn{list-defglobals},
+  \fn{show-defglobals}, \fn{get-reset-globals},
+  \fn{set-reset-globals}. Facts and the agenda: \fn{get-fact-list},
+  \fn{dependencies}, \fn{dependents}, \fn{set-fact-duplication},
+  \fn{get-fact-duplication}, \fn{refresh-agenda},
+  \fn{get-salience-evaluation}, \fn{set-salience-evaluation},
+  \fn{set-break}, \fn{remove-break}, \fn{show-breaks}. Values:
+  \fn{pointerp}, \fn{replace-member\$}, \fn{sort}, \fn{switch},
+  \fn{check-syntax}, \fn{deg-rad}, \fn{rad-deg}, \fn{deg-grad},
+  \fn{grad-deg}, \fn{timer}, \fn{local-time}, \fn{gm-time},
+  \fn{operating-system}, \fn{get-function-restrictions},
+  \fn{release-mem}. Input, output and the environment: \fn{flush},
+  \fn{get-char}, \fn{put-char}, \fn{unget-char}, \fn{rename},
+  \fn{remove}, \fn{set-locale}, \fn{batch*}, \fn{load*}, \fn{save},
+  \fn{bload}, \fn{bsave}, \fn{dribble-on}, \fn{dribble-off} (use
+  \fn{spool}) and \fn{list-watch-items}.
 \end{itemize}
 
 \section{Extensions}

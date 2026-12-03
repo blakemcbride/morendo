@@ -272,6 +272,20 @@ public class Deffact implements Fact {
     }
 
     /** A slot as printed: (name value), and (name) for an empty multislot. */
+    /** The fact as ppfact prints it: one slot to a line, as CLIPS does. */
+    public String toPrettyString() {
+        StringBuilder buf = new StringBuilder("(" + this.deftemplate.getName());
+        for (BaseSlot slot : this.slots) {
+            String value = ConversionUtils.formatSlot(slot.value);
+            buf.append(Constants.LINEBREAK)
+                    .append("   (")
+                    .append(slot.getName())
+                    .append(value.isEmpty() ? "" : " " + value)
+                    .append(')');
+        }
+        return buf.append(')').toString();
+    }
+
     private static String slotText(BaseSlot slot) {
         String value = ConversionUtils.formatSlot(slot.value);
         return "(" + slot.getName() + (value.isEmpty() ? "" : " " + value) + ") ";

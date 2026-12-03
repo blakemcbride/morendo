@@ -48,53 +48,61 @@ public class AssertFunction implements RuleFunction {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        String asrt = "";
-        if (params.length > 0) {
-            Deffact fact = null;
-            if (params[0].getValue() instanceof Deffact compiled) {
-                // the rule's compiled fact is a pattern: every firing asserts a new copy of it
-                // (it used to assert the pattern itself, so its id and values were shared)
-                fact = compiled;
-                if (!fact.hasBinding()) {
-                    fact = fact.cloneFact();
-                }
-            } else {
-                Deftemplate tmpl = (Deftemplate) engine.findTemplate(params[0].getStringValue());
-                if (tmpl != null)
-                    fact = (Deffact) tmpl.createFact((Object[]) params[1].getValue(), -1);
-                else {
-                    fact = null;
-                    asrt = "false\nUnknown template: " + params[0].getStringValue();
-                }
-            }
-            if (fact != null) {
-                if (fact.hasBinding()) {
-                    fact.resolveValues(engine, this.triggerFacts);
-                    fact = fact.cloneFact();
-                }
-                try {
-                    engine.assertFact(fact);
-                    // if the fact id is still -1, it means it wasn't asserted
-                    // if it was asserted, we return the fact id, otherwise
-                    // we return "false".
-                    if (fact.getFactId() > 0) {
-                        asrt = String.valueOf(fact.getFactId());
-                    } else {
-                        asrt = "false";
-                    }
-                } catch (AssertException e) {
-                    // we should log this and output an error
-                    // asrt = "false";
-                    asrt = "false\n" + e.getMessage();
+        // several facts, as in CLIPS: (assert (a) (b)) gives the last one's id
+        String asrt = "false";
+        if (params.length > 0 && params[0].getValue() instanceof Deffact) {
+            for (Parameter param : params) {
+                asrt = assertCompiled(engine, (Deffact) param.getValue());
+                if (asrt.startsWith("false")) {
+                    break;
                 }
             }
         } else {
-            asrt = "false";
+            for (int idx = 0; idx + 1 < params.length; idx += 2) {
+                asrt = assertOne(engine, params[idx], params[idx + 1]);
+                if (asrt.startsWith("false")) {
+                    break;
+                }
+            }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, asrt);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    /** A fact a rule's actions compiled. */
+    private String assertCompiled(Rete engine, Deffact compiled) {
+        // the rule's compiled fact is a pattern: every firing asserts a new copy of it
+        // (it used to assert the pattern itself, so its id and values were shared)
+        Deffact fact = compiled;
+        if (!fact.hasBinding()) {
+            fact = fact.cloneFact();
+        }
+        return assertFact(engine, fact);
+    }
+
+    /** A fact given as its template's name and its slots. */
+    private String assertOne(Rete engine, Parameter name, Parameter slots) {
+        Deftemplate tmpl = (Deftemplate) engine.findTemplate(name.getStringValue());
+        if (tmpl == null) {
+            return "false\nUnknown template: " + name.getStringValue();
+        }
+        return assertFact(engine, (Deffact) tmpl.createFact((Object[]) slots.getValue(), -1));
+    }
+
+    private String assertFact(Rete engine, Deffact fact) {
+        if (fact.hasBinding()) {
+            fact.resolveValues(engine, this.triggerFacts);
+            fact = fact.cloneFact();
+        }
+        try {
+            engine.assertFact(fact);
+            // a fact id still -1 means the fact was not asserted (a duplicate): "false"
+            return fact.getFactId() > 0 ? String.valueOf(fact.getFactId()) : "false";
+        } catch (AssertException e) {
+            return "false\n" + e.getMessage();
+        }
     }
 
     public String getName() {

@@ -36,6 +36,63 @@ public class ParameterUtils {
         return pms;
     }
 
+    /** The function whose value a call's argument list takes in place of the call. */
+    public static final String EXPAND = "expand$";
+
+    /**
+     * The arguments of a call with each {@code (expand$ <list>)} among them replaced by the list's
+     * fields, as CLIPS does: {@code (str-cat (expand$ ?l))} passes the fields of ?l. The array
+     * itself when there is none.
+     */
+    public static Parameter[] expandArguments(Rete engine, Parameter[] params) {
+        if (params == null) {
+            return null;
+        }
+        boolean any = false;
+        for (Parameter param : params) {
+            if (param instanceof FunctionParam2 call && EXPAND.equals(call.getFunctionName())) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return params;
+        }
+        List<Parameter> expanded = new java.util.ArrayList<>();
+        for (Parameter param : params) {
+            if (param instanceof FunctionParam2 call && EXPAND.equals(call.getFunctionName())) {
+                call.setEngine(engine);
+                Object value = call.evaluate();
+                Object[] fields =
+                        value instanceof Object[] list
+                                ? list
+                                : value instanceof List<?> items
+                                        ? items.toArray()
+                                        : new Object[] {value};
+                for (Object field : fields) {
+                    expanded.add(new ValueParam(valueTypeOf(field), field));
+                }
+            } else {
+                expanded.add(param);
+            }
+        }
+        return expanded.toArray(new Parameter[0]);
+    }
+
+    /** The type a literal of the value has. */
+    private static ValueType valueTypeOf(Object value) {
+        if (value instanceof Symbol) {
+            return ValueType.SYMBOL;
+        } else if (value instanceof String) {
+            return ValueType.STRING;
+        } else if (value instanceof java.math.BigDecimal) {
+            return ValueType.BIG_DECIMAL;
+        } else if (value instanceof Boolean) {
+            return ValueType.BOOLEAN_OBJECT;
+        }
+        return ValueType.OBJECT;
+    }
+
     /**
      * slotToParameters is a convienant utility method that converts a list containing parameters
      * and Slots to an array of Parameter[]. The method is used by the parser to handle modify

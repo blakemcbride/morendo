@@ -43,6 +43,15 @@ public class MathFunctions implements FunctionGroup {
         Abs abs = new Abs();
         engine.declareFunction(abs);
         funcs.add(abs);
+        // CLIPS's (pi)
+        org.morendo.rete.functions.SimpleFunction pi =
+                new org.morendo.rete.functions.SimpleFunction(
+                        "pi",
+                        org.morendo.rete.ValueType.BIG_DECIMAL,
+                        "(pi)\n The number pi.",
+                        (e, p) -> java.math.BigDecimal.valueOf(Math.PI));
+        engine.declareFunction(pi);
+        funcs.add(pi);
         Acos acos = new Acos();
         engine.declareFunction(acos);
         funcs.add(acos);

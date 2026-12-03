@@ -94,17 +94,19 @@ a parent (Chapter~\ref{ch:java-objects}).
 \label{sec:facts}
 
 \begin{lstlisting}
-(assert (<template> (<slot> <value>)+))
-(retract ?<fact> | <id>)
-(modify ?<fact> (<slot> <value>)+)
-(duplicate ?<fact> (<slot> <value>)+)
+(assert (<template> (<slot> <value>)*)+)
+(retract (?<fact> | <id>)+)
+(retract *)
+(modify ?<fact> | <id> (<slot> <value>)+)
+(duplicate ?<fact> | <id> (<slot> <value>)+)
 \end{lstlisting}
 
-\fn{assert} creates a fact and returns its id; at least one slot must be
-given, and slots left out take their default. Asserting a fact equal in
+\fn{assert} creates facts, as many as it is given, and returns the id of
+the last; slots left out take their default. Asserting a fact equal in
 every slot to one already present does nothing. \fn{retract} takes a fact
 bound with \fn{?f <- (...)} in a rule, a variable bound to the result of
-\fn{assert}, or a literal id. \fn{modify} retracts the fact and asserts
+\fn{assert}, or a literal id; \fn{(retract *)} removes every fact but the
+initial fact. \fn{assert-string} asserts a fact written in a string. \fn{modify} retracts the fact and asserts
 the changed one under the same id, so every rule that depends on it is
 re-evaluated; as in CLIPS, a \fn{modify} that leaves every slot as it was
 does nothing, so a rule that sets a slot to its value does not activate
@@ -152,6 +154,20 @@ the id \fn{assert} returned, can be examined with four functions:
 template name, \fn{fact-index} the id, and \fn{fact-existp} tells
 whether the fact is still in working memory. Each also accepts a
 literal id. They work on the shadow facts of Java objects as well.
+\fn{?f:age} is short for \fn{(fact-slot-value ?f age)}, as in CLIPS;
+\fn{fact-slot-names} lists the slots and \fn{ppfact} prints the fact one
+slot to a line.
+
+The fact-set queries search working memory without a rule
+(Section~\ref{sec:fact-set}): \fn{any-factp}, \fn{find-fact},
+\fn{find-all-facts}, \fn{do-for-fact}, \fn{do-for-all-facts} and
+\fn{delayed-do-for-all-facts}.
+
+\begin{lstlisting}
+(do-for-all-facts ((?p person)) (> ?p:age 65)
+  (printout t ?p:name " retires" crlf))
+(find-all-facts ((?p person) (?q person)) (eq ?p:name ?q:name))
+\end{lstlisting}
 
 \begin{lstlisting}[style=shell]
 Morendo> (deftemplate person (slot name) (slot age))

@@ -974,6 +974,15 @@ public class DefaultWM implements WorkingMemory {
         this.currentModule = this.main;
     }
 
+    public List<Module> getFocusStack() {
+        List<Module> stack = new ArrayList<>();
+        stack.add(this.currentModule);
+        for (int idx = this.focusStack.size() - 1; idx >= 0; idx--) {
+            stack.add(this.focusStack.get(idx));
+        }
+        return stack;
+    }
+
     public boolean popFocus() {
         if (this.focusStack.isEmpty()) {
             return false;

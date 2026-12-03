@@ -138,6 +138,9 @@ public interface WorkingMemory {
     /** Restores the focus pushed last; false when nothing was pushed. */
     public boolean popFocus();
 
+    /** The focus stack, the module in focus first and the one pushed first last. */
+    public java.util.List<Module> getFocusStack();
+
     /** True when (bind) gave the variable a new value in the scope running now. */
     public boolean isRebound(String name);
 

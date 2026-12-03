@@ -13,11 +13,11 @@ point values and returns a \fn{BigDecimal}; comparison functions return a
 boolean.
 
 \begin{note}
-A top-level expression that names a function the engine does not have
-evaluates to \fn{false} without an error message; nested inside another
-call, an unknown function is an error. In particular there is no \fn{run}
-(use \fn{fire}), no \fn{load} (use \fn{batch} or \fn{load-facts}) and no
-\fn{deffacts}.
+An expression that names a function the engine does not have is an
+error, \fn{unknown function: run}. In particular there is no \fn{run}
+(use \fn{fire}) and no \fn{load} (use \fn{batch} or \fn{load-facts});
+Appendix~\ref{app:differences} lists the other CLIPS functions that are
+missing.
 \end{note}
 
 \section{Rule engine functions}
@@ -30,9 +30,11 @@ call, an unknown function is an error. In particular there is no \fn{run}
 agenda & (agenda [<module>]) & Prints the activations in firing order: salience, rule and fact ids. \\
 and & (and <expr>+) & Logical and of its arguments. \\
 any-eq & (any-eq <value> <value>+) & True if any of the other values equals the first, compared as a pattern compares them (a symbol equals the string of its text, 1 equals 1.0). \\
-assert & (assert (<template> (<slot> <value>)+)) & Asserts a fact; returns its id. Grammar construct: the fact is written inline. \\
+assert & (assert (<template> (<slot> <value>)*)+) & Asserts one or more facts; returns the id of the last. Grammar construct: the facts are written inline. \\
+assert-string & (assert-string <string>) & Asserts the fact the string writes, \fn{"(order (id 1))"}; returns its id. \\
 assert-\br{}temporal & (assert-temporal (<template> ...)) & Like \fn{assert}, but the fact is a temporal fact (Chapter~\ref{ch:temporal}). \\
 bind & (bind ?<var> <expr>) & Binds a variable (\fn{\$?x} and \fn{?x} are one variable); \fn{(bind ?*g* <expr>)} sets a global. \\
+clear-\br{}focus-\br{}stack & (clear-focus-stack) & Empties the focus stack; \fn{MAIN} stays in focus. \\
 clear & (clear [objects | deffacts]) & Removes every fact, rule, template, deffacts, deffunction and defglobal and resets the fact counter; \fn{objects} removes only asserted Java objects, \fn{deffacts} only the facts that are not objects. \\
 deffacts & (deffacts <name> ["comment"] <fact>+) & Names facts for \fn{reset} to assert. Grammar construct (Section~\ref{sec:deffacts}). \\
 defglobal & (defglobal ?*<name>* [<value>]) & Declares a global variable. Note: no \fn{=} between name and value. \\
@@ -40,7 +42,7 @@ defmodule & (defmodule <name>) & Creates a module. \\
 defrule & (defrule <name> ["comment"] [(declare ...)] <CE>+ => <action>*) & Compiles a rule into the current module. Grammar construct; see Chapter~\ref{ch:language}. \\
 defstrategy & (defstrategy <classname>) & Instantiates a user class implementing \fn{Strategy} and registers it for \fn{set-strategy}. \\
 deftemplate & (deftemplate <name> (slot <name> [(type T)] [(default v)])+) & Declares a template. Grammar construct. \\
-duplicate & (duplicate ?<fact> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed. \\
+duplicate & (duplicate ?<fact> | <id> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed. \\
 echo & (echo <value>+) & Echoes its arguments. \\
 eq & (eq <value>+) & True if all arguments are equal: a string never equals a symbol, and text compares exactly (\fn{(eq "true" "TRUE")} is false). \\
 eval & (eval <string>) & Evaluates CLIPS text held in a string. \\
@@ -50,11 +52,15 @@ fact-existp & (fact-existp <fact> | <id>) & True while the fact is in working me
 fact-id & (fact-id <id>) & Prints the fact with the given id. \\
 fact-index & (fact-index <fact>) & The id of a bound fact. \\
 fact-relation & (fact-relation <fact> | <id>) & The template name of a fact. \\
-fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{false} for an unknown fact or slot. \\
+fact-slot-names & (fact-slot-names <fact> | <id>) & The names of the fact's slots, a list. \\
+fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{false} for an unknown fact or slot. \fn{?f:slot} is short for \fn{(fact-slot-value ?f slot)}. \\
 facts & (facts [<template>]* [<start> [<end> [<max>]]]) & Prints working memory: the facts of the named templates, from fact index \fn{start} to \fn{end}, at most \fn{max} of them. \\
 fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations (a negative \fn{n} fires them all); returns the number fired. This is CLIPS's \fn{run}. \\
 focus & (focus [<module>+]) & Without arguments, returns the name of the module in focus; with modules, pushes them so the first is in focus, and returns TRUE. \\
+funcall & (funcall <function> <value>*) & Calls the named function with the values, \fn{(funcall + 1 2)}. \\
 get-\br{}current-\br{}module & (get-current-module) & Returns the current module's name. \\
+get-focus & (get-focus) & The name of the module in focus. \\
+get-\br{}focus-\br{}stack & (get-focus-stack) & The modules of the focus stack, a list, the focus first. \\
 gensym, gensym* & (gensym) & A new symbol \fn{gen1}, \fn{gen2}, ...; \fn{gensym*} skips names in use as variables. \\
 get-strategy & (get-strategy) & Returns the name of the conflict-resolution strategy. \\
 halt & (halt) & From a rule's actions: stops the running \fn{fire} after those actions; the agenda is kept for the next \fn{fire}. \\
@@ -66,23 +72,27 @@ list-\br{}deffunctions & (list-deffunctions [<group>+]) & Prints the functions b
 list-defrules & (list-defrules) & Prints the rules with their properties. Alias: \fn{rules}. \\
 list-\br{}deftemplates & (list-deftemplates) & Prints the templates. Alias: \fn{templates}. \\
 list-dir & (list-dir [<dir>]) & Lists a directory. \\
+list-\br{}focus-\br{}stack & (list-focus-stack) & Prints the focus stack, the focus first. \\
 load-function & (load-function <classname>) & Instantiates a Java \fn{Function} class and declares it (group ``User Defined Functions''). \\
 load-\br{}function-\br{}group & (load-function-group <classname>) & Loads every function of a Java \fn{FunctionGroup} class. \\
 measures & (measures) & Prints the declared cube measures. \\
-modify & (modify ?<fact> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id, or nothing when no slot changes. Grammar construct. \\
+modify & (modify ?<fact> | <id> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id, or nothing when no slot changes. Grammar construct. \\
 modules & (modules) & Prints the module names. \\
 or & (or <expr>+) & Logical or of its arguments. \\
+pop-focus & (pop-focus) & Takes the focus off the stack and returns its name; \fn{FALSE}, leaving it in focus, when it is the only module on the stack. \\
 ppdeffacts & (ppdeffacts <name>) & Pretty-prints a deffacts. \\
 ppdefrule & (ppdefrule <name>) & Pretty-prints a rule with every property and its topology cost. \\
 ppdeftemplate & (ppdeftemplate <name>) & Pretty-prints a template of any module (\fn{M::name} too) in the form it was written. \\
+ppfact & (ppfact <fact> | <id> [<router>]) & Prints a fact one slot to a line. \\
 print-profile & (print-profile) & Prints the profiling counters. \\
 profile & (profile <what>+) & Turns profiling on: \fn{all}, \fn{assert-fact}, \fn{retract-fact}, \fn{fire}, \fn{add-activation}, \fn{remove-activation}. \\
 refresh & (refresh <rule>) & Re-activates the rule for every match that already fired; returns the number of activations added. \\
 reset & (reset) & Retracts every fact, asserts the initial fact, the deffacts of every module and the asserted objects again. \\
 reset-facts & (reset-facts) & Retracts every fact and asserts it again. \\
 reset-objects & (reset-objects) & Retracts every object and asserts it again. \\
-retract & (retract (?<fact> | <id>)+) & Removes facts. Grammar construct. \\
+retract & (retract (?<fact> | <id>)+), (retract *) & Removes facts; \fn{*} removes every fact but the initial fact. Grammar construct. \\
 save-facts & (save-facts <file> [id|template]) & Writes the facts of templates to a file that \fn{load-facts} reads back, sorted by id (the default) or by template; not the initial fact nor the facts of Java objects. \\
+set-\br{}current-\br{}module & (set-current-module <module>) & Makes the module current, which here is the focus; returns the previous one. \\
 set-focus & (set-focus <module>) & Sets the focus module; returns the previous one. \\
 setgen & (setgen <integer>) & Sets the number the next \fn{gensym} uses. \\
 set-strategy & (set-strategy depth|breadth|recency) & Selects the conflict-resolution strategy of every module; returns the previous name. \\
@@ -96,6 +106,31 @@ usage & (usage <function>) & Prints a function's usage string. \\
 version & (version) & Prints the engine version. \\
 watch & (watch <what>+) & Traces \fn{facts}, \fn{rules}, \fn{activations} or \fn{all}. \\
 unwatch & (unwatch <what>+) & Turns tracing off. \\
+\bottomrule
+\end{longtable}
+
+\section{Fact-set queries}
+\label{sec:fact-set}
+
+The CLIPS fact-set queries take a template list, a query and, for the
+\fn{do} forms, actions: \fn{((?o order) (?l line))} binds \fn{?o} to each
+\fn{order} fact and \fn{?l} to each \fn{line} fact in turn, the last
+variable varying fastest and the facts in id order. A variable may range
+over several templates, \fn{(?x order quote)}. The query is evaluated for
+every combination, with \fn{?o:slot} reading a slot; \fn{(break)} in an
+action ends the query. A fact the actions retract is skipped from then on.
+
+\begin{longtable}{>{\ttfamily\raggedright\arraybackslash}p{1.45in} >{\ttfamily\small\raggedright\arraybackslash}p{2.05in} >{\raggedright\arraybackslash}p{2.5in}}
+\toprule
+\normalfont Function & \normalfont Usage & Description \\
+\midrule
+\endhead
+any-factp & (any-factp (<spec>+) <query>) & True when some combination satisfies the query. \\
+find-fact & (find-fact (<spec>+) <query>) & The facts of the first combination that does, a list; empty when none does. \\
+find-all-facts & (find-all-facts (<spec>+) <query>) & The facts of every combination that does, one list. \\
+do-for-fact & (do-for-fact (<spec>+) <query> <action>*) & Runs the actions for the first combination that satisfies the query; returns the last action's value, \fn{FALSE} when none does. \\
+do-for-\br{}all-facts & (do-for-all-facts (<spec>+) <query> <action>*) & Runs the actions for every combination that does, as it is found. \\
+delayed-\br{}do-for-\br{}all-facts & (delayed-do-for-all-facts (<spec>+) <query> <action>*) & Finds every combination first, then runs the actions for each. \\
 \bottomrule
 \end{longtable}
 
@@ -163,6 +198,7 @@ round, rint & (round <number>) & Round to the nearest integer, a tie toward nega
 mod & (mod <number> <number>) & Remainder. \\
 max, min & (max <number>+) & Largest and smallest argument. \\
 sqrt, exp, log, log10 & (sqrt <number>) & Square root, $e^x$, natural and base-10 logarithm. \\
+pi & (pi) & The number $\pi$. \\
 sin, cos, tan & (sin <number>) & Trigonometric functions of an angle in radians (return a double). \\
 asin, acos, atan & (asin <number>) & Inverse trigonometric functions. \\
 sinh, cosh, tanh & (sinh <number>) & Hyperbolic functions. \\
@@ -247,7 +283,8 @@ also receive one from a multislot or from \fn{run-query}.
 \midrule
 \endhead
 create\$ & (create\$ <value>+) & Builds a list. \\
-length\$ & (length\$ <list>) & Number of elements. \\
+length\$, length & (length\$ <list>) & Number of elements. \\
+expand\$ & (expand\$ <list>) & Among a call's arguments, the list's fields in its place: \fn{(str-cat (expand\$ ?l))}. \\
 first\$, rest\$ & (first\$ <list>) & A list of the first element (empty for an empty list); all but the first. \\
 nth\$ & (nth\$ <index> <list>) & Element at an index. \\
 top, bottom & (top <n> <list>) & First or last \fn{n} elements. \\
@@ -288,6 +325,7 @@ token-match & (token-match <set> <string>) & Counts how many words of the text a
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
+print, println & (println <value>*) & \fn{printout} to \fn{t}; \fn{println} ends the line. \\
 printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, any other name a file opened with \fn{open}. The symbol \fn{crlf} ends a line, \fn{tab}, \fn{vtab} and \fn{ff} write a tab, a vertical tab and a form feed; strings are written without their quotes, booleans as \fn{TRUE} and \fn{FALSE}, a list in parentheses with its strings quoted (\fn{(a "b c" 3)}) and a fact as \fn{<Fact-n>}. \\
 open & (open <file> <router> ["r"|"w"|"a"]) & Opens a file under a router name for reading (the default), writing or appending; \fn{false} if the name is already open. \\
 close & (close [<router>]) & Closes one file router, or all of them. \\

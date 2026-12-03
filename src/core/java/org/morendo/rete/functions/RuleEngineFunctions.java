@@ -16,9 +16,18 @@
  */
 package org.morendo.rete.functions;
 
+import org.morendo.rete.BaseSlot;
+import org.morendo.rete.Constants;
+import org.morendo.rete.DefaultReturnVector;
+import org.morendo.rete.Deffact;
+import org.morendo.rete.Fact;
 import org.morendo.rete.Function;
 import org.morendo.rete.FunctionGroup;
+import org.morendo.rete.Module;
+import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
+import org.morendo.rete.Symbol;
+import org.morendo.rete.ValueType;
 import org.morendo.rete.exception.FunctionException;
 
 import java.util.ArrayList;
@@ -40,6 +49,175 @@ public class RuleEngineFunctions implements FunctionGroup {
 
     public String getName() {
         return (RuleEngineFunctions.class.getSimpleName());
+    }
+
+    private void add(Rete engine, Function function) {
+        engine.declareFunction(function);
+        this.funcs.add(function);
+    }
+
+    /** The CLIPS 6.4 focus, fact and fact-set functions added in 3.2.0. */
+    private void loadClipsFunctions(Rete engine) {
+        add(
+                engine,
+                new SimpleFunction(
+                        "get-focus",
+                        ValueType.SYMBOL,
+                        "(get-focus)\n The module in focus.",
+                        (e, p) -> Symbol.of(e.getCurrentFocus().getModuleName())));
+        add(
+                engine,
+                new SimpleFunction(
+                        "get-focus-stack",
+                        ValueType.ARRAY,
+                        "(get-focus-stack)\n The modules of the focus stack, the focus first.",
+                        (e, p) -> focusStack(e).toArray()));
+        add(
+                engine,
+                new SimpleFunction(
+                        "list-focus-stack",
+                        ValueType.OBJECT,
+                        "(list-focus-stack)\n Prints the focus stack, the focus first.",
+                        (e, p) -> {
+                            for (Symbol module : focusStack(e)) {
+                                e.writeMessage(module + Constants.LINEBREAK, "t");
+                            }
+                            return new DefaultReturnVector();
+                        }));
+        add(
+                engine,
+                new SimpleFunction(
+                        "pop-focus",
+                        ValueType.OBJECT,
+                        "(pop-focus)\n Takes the focus off the stack and returns its name;"
+                                + " FALSE when it is the only module on the stack.",
+                        (e, p) -> {
+                            String focus = e.getCurrentFocus().getModuleName();
+                            return e.getWorkingMemory().popFocus()
+                                    ? Symbol.of(focus)
+                                    : Boolean.FALSE;
+                        }));
+        add(
+                engine,
+                new SimpleFunction(
+                        "clear-focus-stack",
+                        ValueType.OBJECT,
+                        "(clear-focus-stack)\n Empties the focus stack, leaving MAIN in focus.",
+                        (e, p) -> {
+                            e.getWorkingMemory().resetFocus();
+                            return new DefaultReturnVector();
+                        }));
+        add(
+                engine,
+                new SimpleFunction(
+                        "set-current-module",
+                        ValueType.SYMBOL,
+                        "(set-current-module <module>)\n Makes the module current (here: the"
+                                + " focus) and returns the previous one.",
+                        (e, p) -> {
+                            String previous = e.getCurrentFocus().getModuleName();
+                            String name = arg(e, p, 0, "set-current-module").toString();
+                            if (e.getWorkingMemory().findModule(name) == null) {
+                                throw new IllegalArgumentException(
+                                        "set-current-module: unknown module " + name);
+                            }
+                            e.setFocus(name);
+                            return Symbol.of(previous);
+                        }));
+        add(
+                engine,
+                new SimpleFunction(
+                        "ppfact",
+                        ValueType.OBJECT,
+                        "(ppfact <fact> [<logical-name>])\n Prints the fact one slot to a line.",
+                        (e, p) -> {
+                            if (p.length == 0) {
+                                throw new IllegalArgumentException("ppfact: expected a fact");
+                            }
+                            Fact fact = FactLookup.find(e, p[0]);
+                            if (fact == null) {
+                                throw new IllegalArgumentException("ppfact: no such fact");
+                            }
+                            String router =
+                                    p.length > 1
+                                            ? p[1].getValue(e, ValueType.STRING).toString()
+                                            : "t";
+                            String text =
+                                    fact instanceof Deffact deffact
+                                            ? deffact.toPrettyString()
+                                            : fact.toFactString();
+                            e.writeMessage(text + Constants.LINEBREAK, router);
+                            return new DefaultReturnVector();
+                        }));
+        add(
+                engine,
+                new SimpleFunction(
+                        "fact-slot-names",
+                        ValueType.ARRAY,
+                        "(fact-slot-names <fact>)\n The names of the fact's slots.",
+                        (e, p) -> {
+                            Fact fact = p.length == 0 ? null : FactLookup.find(e, p[0]);
+                            if (fact == null) {
+                                return Boolean.FALSE;
+                            }
+                            List<Symbol> names = new ArrayList<>();
+                            for (BaseSlot slot : fact.getDeftemplate().getAllSlots()) {
+                                names.add(Symbol.of(slot.getName()));
+                            }
+                            return names.toArray();
+                        }));
+        add(
+                engine,
+                new SimpleFunction(
+                        "assert-string",
+                        ValueType.STRING,
+                        "(assert-string <string>)\n Asserts the fact the string writes,"
+                                + " \"(order (id 1))\"; returns its id.",
+                        (e, p) ->
+                                new EvalFunction()
+                                        .eval(
+                                                e,
+                                                "(assert " + arg(e, p, 0, "assert-string") + ")")));
+        add(
+                engine,
+                new SimpleFunction(
+                        "funcall",
+                        ValueType.OBJECT,
+                        "(funcall <function-name> <argument>*)\n Calls the named function with"
+                                + " the arguments.",
+                        (e, p) -> {
+                            String name = arg(e, p, 0, "funcall").toString();
+                            Function function = e.findFunction(name);
+                            if (function == null) {
+                                throw new IllegalArgumentException("unknown function: " + name);
+                            }
+                            return function.executeFunction(
+                                    e, java.util.Arrays.copyOfRange(p, 1, p.length));
+                        }));
+        for (FactSetFunction.Kind kind : FactSetFunction.Kind.values()) {
+            add(engine, new FactSetFunction(kind));
+        }
+    }
+
+    /** The modules of the focus stack as symbols, the focus first. */
+    private static List<Symbol> focusStack(Rete engine) {
+        List<Symbol> names = new ArrayList<>();
+        for (Module module : engine.getWorkingMemory().getFocusStack()) {
+            names.add(Symbol.of(module.getModuleName()));
+        }
+        return names;
+    }
+
+    /** Argument {@code index} as text (a symbol's name), or an error naming the function. */
+    private static Object arg(Rete engine, Parameter[] params, int index, String function) {
+        if (params.length <= index) {
+            throw new IllegalArgumentException(function + ": too few arguments");
+        }
+        Object value = params[index].getValue(engine, ValueType.STRING);
+        if (value == null) {
+            throw new IllegalArgumentException(function + ": argument " + (index + 1) + " is nil");
+        }
+        return value;
     }
 
     public void loadFunctions(Rete engine) {
@@ -234,6 +412,7 @@ public class RuleEngineFunctions implements FunctionGroup {
             IsNotNilFunction innf = new IsNotNilFunction();
             engine.declareFunction(innf);
             funcs.add(innf);
+            loadClipsFunctions(engine);
         } catch (FunctionException e) {
             engine.writeMessage(e.getMessage());
         }

@@ -77,7 +77,7 @@ public class ModifyFunction implements RuleFunction {
             try {
                 if (fact == null) {
                     // an id, or a fact passed as a value (a deffunction's parameter)
-                    fact = (Deffact) FactLookup.find(engine, bp);
+                    fact = (Deffact) FactLookup.find(engine, bp != null ? bp : params[0]);
                 }
                 if (fact == null) {
                     throw new RetractException("modify: no such fact");
@@ -248,7 +248,11 @@ public class ModifyFunction implements RuleFunction {
         if (params != null && params.length > 0) {
             StringBuilder buf = new StringBuilder();
             buf.append("(modify ");
-            buf.append("?" + ((BoundParam) params[0]).getVariableName() + " ");
+            buf.append(
+                    (params[0] instanceof BoundParam fact
+                                    ? "?" + fact.getVariableName()
+                                    : String.valueOf(params[0].getValue()))
+                            + " ");
             for (int idx = 1; idx < params.length; idx++) {
                 // the parameter should be a deffact
                 SlotParam sp = (SlotParam) params[idx];

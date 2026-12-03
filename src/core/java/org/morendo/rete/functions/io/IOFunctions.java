@@ -63,6 +63,35 @@ public class IOFunctions implements FunctionGroup {
         PrintFunction pf = new PrintFunction();
         engine.declareFunction(pf);
         funcs.add(pf);
+        // CLIPS 6.4's print and println: printout to t, println ending the line
+        for (boolean line : new boolean[] {false, true}) {
+            org.morendo.rete.functions.SimpleFunction print =
+                    new org.morendo.rete.functions.SimpleFunction(
+                            line ? "println" : "print",
+                            org.morendo.rete.ValueType.OBJECT,
+                            line
+                                    ? "(println <expression>*)\n Prints to t and ends the line."
+                                    : "(print <expression>*)\n Prints to t.",
+                            (e, p) -> {
+                                java.util.List<org.morendo.rete.Parameter> args =
+                                        new java.util.ArrayList<>();
+                                args.add(
+                                        new org.morendo.rete.ValueParam(
+                                                org.morendo.rete.ValueType.SYMBOL,
+                                                org.morendo.rete.Symbol.of("t")));
+                                args.addAll(java.util.Arrays.asList(p));
+                                if (line) {
+                                    args.add(
+                                            new org.morendo.rete.ValueParam(
+                                                    org.morendo.rete.ValueType.SYMBOL,
+                                                    org.morendo.rete.Symbol.of("crlf")));
+                                }
+                                return pf.executeFunction(
+                                        e, args.toArray(new org.morendo.rete.Parameter[0]));
+                            });
+            engine.declareFunction(print);
+            funcs.add(print);
+        }
         LoadGraphFunction lgf = new LoadGraphFunction();
         engine.declareFunction(lgf);
         funcs.add(lgf);
