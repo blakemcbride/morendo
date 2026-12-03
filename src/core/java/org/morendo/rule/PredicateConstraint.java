@@ -187,6 +187,13 @@ public final class PredicateConstraint implements Constraint {
         }
     }
 
+    /** The variables the predicate reads besides its own and the globals, nested calls included. */
+    public Set<String> otherVariables() {
+        Set<String> names = new LinkedHashSet<>();
+        collectVariables(this.parameters, names);
+        return names;
+    }
+
     private static boolean isGlobal(BoundParam bp) {
         return bp.getVariableName().startsWith("*");
     }

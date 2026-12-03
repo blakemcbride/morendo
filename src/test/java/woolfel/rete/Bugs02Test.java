@@ -1,6 +1,7 @@
 package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 import org.morendo.rete.Rete;
@@ -707,6 +708,32 @@ public class Bugs02Test {
                         (assert (p (n blue) (v 3)))
                         (assert (q (w 9)))
                         (assert (q (w blue)))
+                        (fire)
+                        """));
+    }
+
+    // ---- 1.19: a pattern predicate that reads a variable nothing binds
+
+    @Test
+    public void predicateOnAnUnboundVariableIsRejected() {
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () ->
+                                run(
+                                        """
+                                        (deftemplate p (slot n) (slot v))
+                                        (defrule u1 (p (v ?v&:(> ?v ?zz))) => (printout t "u1" crlf))
+                                        """));
+        assertEquals("variable ?zz is used before it is bound", e.getMessage());
+        assertEquals(
+                "u2 5",
+                run(
+                        """
+                        (deftemplate p (slot n) (slot v))
+                        (defrule u2 (p (n ?n) (v ?v&:(> ?v ?n))) => (printout t "u2 " ?v crlf))
+                        (assert (p (n 1) (v 5)))
+                        (assert (p (n 9) (v 5)))
                         (fire)
                         """));
     }

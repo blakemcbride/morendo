@@ -101,6 +101,7 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             for (Constraint c : constrs) {
                 if (c instanceof PredicateConstraint pc) {
                     pc.setLocalVariables(local);
+                    requireBound(pc, local, util);
                 }
             }
             for (int idx = 0; idx < constrs.length; idx++) {
@@ -186,6 +187,20 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             }
             if (first != null) {
                 attachAlphaNode(otn, first, cond);
+            }
+        }
+    }
+
+    /**
+     * A predicate may read only variables an earlier pattern or a slot of its own pattern binds;
+     * one bound nowhere was read as nil, so the predicate matched every fact.
+     */
+    private static void requireBound(
+            PredicateConstraint pc, Map<String, Integer> local, Rule rule) {
+        for (String name : pc.otherVariables()) {
+            if (!local.containsKey(name) && rule.getBinding(name) == null) {
+                throw new IllegalArgumentException(
+                        "variable ?" + name + " is used before it is bound");
             }
         }
     }
