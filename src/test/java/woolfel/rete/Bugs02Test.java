@@ -1009,4 +1009,31 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.13: not around or, not and test
+
+    @Test
+    public void notAroundOrNotAndTest() {
+        assertEquals(
+                "neither|r2|r4|--|some a2|--",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot x))
+                        (defrule r (go) (not (or (a (x 1)) (b (x 1)))) => (printout t "neither" crlf))
+                        (defrule r2 (go) (not (test (> 1 2))) => (printout t "r2" crlf))
+                        (defrule r3 (go) (not (not (a (x 2)))) => (printout t "some a2" crlf))
+                        (defrule r4 (go) (not (or (and (a (x 3)) (b (x 3))) (test (> 1 5))))
+                          => (printout t "r4" crlf))
+                        (assert (go))
+                        (fire)
+                        (printout t "--" crlf)
+                        (assert (a (x 2)))
+                        (fire)
+                        (printout t "--" crlf)
+                        (assert (b (x 1)))
+                        (fire)
+                        """));
+    }
 }

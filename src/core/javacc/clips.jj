@@ -113,12 +113,6 @@ public class CLIPSParser {
         }
     }
 
-    /**
-     * Lowers an &amp; chain on one slot, (age ?a&amp;~0), (x 5&amp;?v), (x ~?a&amp;~?b): the first
-     * positive variable binds the slot and the other variables compare with it (intra-fact or,
-     * when another pattern bound them, joins); every literal is a literal constraint of its own.
-     * A chain of literals only stays an AndLiteralConstraint.
-     */
     /** One term of a connective constraint: a literal, a variable, :(call) or =(call). */
     static final class ConnTerm {
         boolean negated;
@@ -289,6 +283,12 @@ public class CLIPSParser {
         return other || (call && !(simplePredicate && terms == 2));
     }
 
+    /**
+     * Lowers an &amp; chain on one slot, (age ?a&amp;~0), (x 5&amp;?v), (x ~?a&amp;~?b): the first
+     * positive variable binds the slot and the other variables compare with it (intra-fact or,
+     * when another pattern bound them, joins); every literal is a literal constraint of its own.
+     * A chain of literals only stays an AndLiteralConstraint.
+     */
     private void addAndChain(List<Object> list, String slot, Object head, boolean headNegated,
             List<Object> rest) {
         List<Object> all = new ArrayList<Object>();
@@ -379,6 +379,41 @@ public class CLIPSParser {
         }
         mc.setText(text.toString());
         list.add(mc);
+    }
+
+    /** Whether the token at i opens an element whose negation is (not (or ...)), (not (not ...)), (not (test ...)). */
+    private boolean negatableElement(int i) {
+        int kind = getToken(i).kind;
+        return kind == TEST || ((kind == OR1 || kind == NOTCE) && startsConditionalElement(i));
+    }
+
+    /**
+     * Adds the negation of a parsed element: (not (or A B)) is (not A) (not B), the negation of
+     * an and group or of a negation is a (not (and ...)) group, a test is negated in place.
+     */
+    private static void addNegation(List<Object> list, Object ce) throws ParseException {
+        if (ce instanceof OrCondition) {
+            for (Condition alt : ((OrCondition) ce).getAlternatives()) {
+                addNegation(list, alt);
+            }
+        } else if (ce instanceof AndCondition) {
+            list.add(notAndCondition(((AndCondition) ce).getNestedConditionalElement()));
+        } else if (ce instanceof TestCondition) {
+            TestCondition tc = (TestCondition) ce;
+            tc.setNegated(!tc.isNegated());
+            list.add(tc);
+        } else if (ce != null && ce.getClass() == ObjectCondition.class
+                && !((ObjectCondition) ce).getNegated()) {
+            ((ObjectCondition) ce).setNegated(true);
+            list.add(ce);
+        } else if ((ce != null && ce.getClass() == ObjectCondition.class)
+                || ce instanceof NotAndCondition) {
+            List<Object> one = new ArrayList<Object>();
+            one.add(ce);
+            list.add(notAndCondition(one));
+        } else {
+            throw new ParseException("not takes a pattern, an and, an or, a not or a test");
+        }
     }
 
     /** A (not (and ...)) group from its parsed elements: patterns, tests and nested groups. */
@@ -1850,7 +1885,18 @@ void CEType(List<Object> list) :
     group.clear();
   }
 |
-  // (not (test (> 3 2) ) )
+  // (not (or A B)), (not (not A)), (not (test ...)): the negation of the element; they were
+  // taken as calls to functions named or, not and test
+  LOOKAHEAD({ getToken(1).kind == NOTCE && getToken(2).kind == LBRACE && negatableElement(3) })
+  <NOTCE> <LBRACE> CEType(group) <RBRACE>
+  {
+    for (Object negated : group) {
+      addNegation(list, negated);
+    }
+    group.clear();
+  }
+|
+  // (not (> ?x 3)): a call, negated as a test
   <NOTCE> <LBRACE> nested = expr() <RBRACE>
   {
     TestCondition tc = new TestCondition();
