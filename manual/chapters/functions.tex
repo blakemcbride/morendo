@@ -33,7 +33,7 @@ any-eq & (any-eq <value> <value>+) & True if any of the other values equals the 
 assert & (assert (<template> (<slot> <value>)+)) & Asserts a fact; returns its id. Grammar construct: the fact is written inline. \\
 assert-\br{}temporal & (assert-temporal (<template> ...)) & Like \fn{assert}, but the fact is a temporal fact (Chapter~\ref{ch:temporal}). \\
 bind & (bind ?<var> <expr>) & Binds a variable; \fn{(bind ?*g* <expr>)} sets a global. \\
-clear & (clear [objects | deffacts]) & Removes every fact, rule, template and deffacts and resets the fact counter; \fn{objects} removes only asserted Java objects, \fn{deffacts} only the facts that are not objects. \\
+clear & (clear [objects | deffacts]) & Removes every fact, rule, template, deffacts, deffunction and defglobal and resets the fact counter; \fn{objects} removes only asserted Java objects, \fn{deffacts} only the facts that are not objects. \\
 deffacts & (deffacts <name> ["comment"] <fact>+) & Names facts for \fn{reset} to assert. Grammar construct (Section~\ref{sec:deffacts}). \\
 defglobal & (defglobal ?*<name>* [<value>]) & Declares a global variable. Note: no \fn{=} between name and value. \\
 defmodule & (defmodule <name>) & Creates a module. \\

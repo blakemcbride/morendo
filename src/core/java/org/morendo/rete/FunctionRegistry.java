@@ -125,6 +125,8 @@ public class FunctionRegistry {
     void clear() {
         this.functionGroups.clear();
         this.functions.clear();
+        // the deffunctions too: the group is added again by loadBuiltIns, and still listed them
+        this.deffunctions.clear();
     }
 
     void clearMeasures() {

@@ -729,7 +729,9 @@ Morendo> (sum-list (create$ 1 2 3))
 \fn{defglobal} takes the name and an optional initial value, in the
 CLIPS form with \fn{=} or without it, and may declare several globals
 at once; \fn{(bind ?*name* value)} changes one, and \fn{?*name*} reads
-it anywhere, in rule conditions included:
+it anywhere, in rule conditions included. \fn{(reset)} puts every global
+back to its initial value, evaluating a call or a global given as the
+value again; \fn{(clear)} removes them:
 
 \begin{lstlisting}[style=shell]
 Morendo> (defglobal ?*limit* = 18)

@@ -61,4 +61,9 @@ public class DeffunctionGroup implements FunctionGroup {
     public void removeFunction(Function f) {
         this.funcs.remove(f);
     }
+
+    /** Takes out every deffunction, for (clear). */
+    public void clear() {
+        this.funcs.clear();
+    }
 }

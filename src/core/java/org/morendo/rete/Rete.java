@@ -262,6 +262,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.workingMem.getStaticFacts().clear();
         this.workingMem.getDeffactMap().clear();
         this.workingMem.clear();
+        this.workingMem.getDefglobals().clear();
 
         /**
          * Clear out the modules too. Disturbing the working memory upsets the iteration, so build a
@@ -993,6 +994,11 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     public void declareDefglobal(String name, Object value) {
         this.workingMem.getDefglobals().defineDefglobal(name, value);
+    }
+
+    /** A defglobal whose value is an expression, which (reset) evaluates again. */
+    public void declareDefglobal(String name, Object value, @Nullable Parameter expression) {
+        this.workingMem.getDefglobals().defineDefglobal(name, value, expression);
     }
 
     public @Nullable Object getDefglobalValue(String name) {

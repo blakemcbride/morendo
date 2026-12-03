@@ -1544,4 +1544,31 @@ public class Bugs02Test {
                         (facts)
                         """));
     }
+
+    // ---- 3.11: clear removes defglobals and deffunctions; reset evaluates defglobals again
+
+    @Test
+    public void clearAndResetGlobals() {
+        assertEquals(
+                "gen1 gen2|7 7|FALSE",
+                run(
+                        """
+                        (defglobal ?*n* = (gensym*))
+                        (bind ?a ?*n*)
+                        (reset)
+                        (printout t ?a " " ?*n* crlf)
+                        (defglobal ?*b* = 3)
+                        (defglobal ?*c* = ?*b*)
+                        (bind ?*b* 7)
+                        (defglobal ?*b* = 7)
+                        (reset)
+                        (printout t ?*b* " " ?*c* crlf)
+                        (deffunction f () 1)
+                        (clear)
+                        (printout t (numberp (eval "(f)")) crlf)
+                        """));
+        assertThrows(
+                RuntimeException.class,
+                () -> run("(defglobal ?*x* = 5)\n(clear)\n(printout t (+ ?*x* 1) crlf)"));
+    }
 }

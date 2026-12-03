@@ -51,11 +51,16 @@ public class DefglobalFunction implements Function {
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof BoundParam name) {
                     value = org.morendo.rete.Symbol.NIL;
+                    Parameter expression = null;
                     if (idx + 1 < params.length) {
                         value = params[idx + 1].getValue(engine, ValueType.OBJECT);
+                        if (params[idx + 1] instanceof org.morendo.rete.FunctionParam2
+                                || params[idx + 1] instanceof BoundParam) {
+                            expression = params[idx + 1];
+                        }
                         idx++;
                     }
-                    engine.declareDefglobal(name.getVariableName(), value);
+                    engine.declareDefglobal(name.getVariableName(), value, expression);
                 }
             }
         }

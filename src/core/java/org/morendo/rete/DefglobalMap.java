@@ -30,24 +30,36 @@ public class DefglobalMap {
     /** later on we should replace this and have it */
     private Map<String, Object> variables = null;
 
+    private final Rete engine;
+
     public DefglobalMap(Rete engine) {
         super();
+        this.engine = engine;
         variables = engine.newMap();
     }
 
-    /**
-     * The current implementation doesn't check and simply puts the new defglobal into the
-     * underlying HashMap
-     *
-     * @param name
-     * @param value
-     */
     /** The values the defglobal constructs gave, which (reset) restores. */
     private final Map<String, Object> initialValues = new java.util.LinkedHashMap<>();
 
+    /** The expressions (calls, globals) of the constructs, which (reset) evaluates again. */
+    private final Map<String, Parameter> expressions = new java.util.HashMap<>();
+
     /** A defglobal construct: the variable and the value reset goes back to. */
     public void defineDefglobal(String name, Object value) {
+        defineDefglobal(name, value, null);
+    }
+
+    /**
+     * A defglobal construct whose value is an expression: (reset) evaluates it again, as CLIPS does
+     * ((gensym*) and (random ...) kept their first value).
+     */
+    public void defineDefglobal(String name, Object value, Parameter expression) {
         this.initialValues.put(name, value);
+        if (expression != null) {
+            this.expressions.put(name, expression);
+        } else {
+            this.expressions.remove(name);
+        }
         this.variables.put(name, value);
     }
 
@@ -56,9 +68,26 @@ public class DefglobalMap {
         this.variables.put(name, value);
     }
 
-    /** Puts every defglobal back to the value its construct gave (CLIPS reset). */
+    /**
+     * Puts every defglobal back to the value its construct gave (CLIPS reset), evaluating an
+     * expression again, in definition order so one global may read an earlier one.
+     */
     public void resetValues() {
-        this.variables.putAll(this.initialValues);
+        for (Map.Entry<String, Object> entry : this.initialValues.entrySet()) {
+            Parameter expression = this.expressions.get(entry.getKey());
+            Object value =
+                    expression != null
+                            ? expression.getValue(this.engine, ValueType.OBJECT)
+                            : entry.getValue();
+            this.variables.put(entry.getKey(), value == null ? Symbol.NIL : value);
+        }
+    }
+
+    /** Takes out every defglobal, for (clear): they used to keep their values. */
+    public void clear() {
+        this.initialValues.clear();
+        this.expressions.clear();
+        this.variables.clear();
     }
 
     /**
@@ -74,6 +103,7 @@ public class DefglobalMap {
 
     public void removeDefglobal(String name) {
         this.initialValues.remove(name);
+        this.expressions.remove(name);
         this.variables.remove(name);
     }
 
