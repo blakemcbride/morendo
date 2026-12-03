@@ -822,4 +822,27 @@ public class Bugs02Test {
                         (close in)
                         """));
     }
+
+    // ---- 4.2: (bind) of a pattern variable in the actions is seen by every later read
+
+    @Test
+    public void reboundPatternVariableIsSeenEverywhere() {
+        assertEquals(
+                "11 11|w 13|q 13",
+                run(
+                        """
+                        (deftemplate p (slot x))
+                        (deftemplate q (slot y))
+                        (defrule r (p (x ?x))
+                          =>
+                          (bind ?x (+ ?x 10))
+                          (printout t ?x " " (+ ?x 0) crlf)
+                          (while (< ?x 13) (bind ?x (+ ?x 1)))
+                          (printout t "w " ?x crlf)
+                          (assert (q (y ?x))))
+                        (defrule s (q (y ?y)) => (printout t "q " ?y crlf))
+                        (assert (p (x 1)))
+                        (fire)
+                        """));
+    }
 }

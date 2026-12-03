@@ -131,6 +131,9 @@ public interface WorkingMemory {
     /** Restores the focus pushed last; false when nothing was pushed. */
     public boolean popFocus();
 
+    /** True when (bind) gave the variable a new value in the scope running now. */
+    public boolean isRebound(String name);
+
     /** Puts MAIN in focus and forgets every pushed focus, as a reset does. */
     public void resetFocus();
 

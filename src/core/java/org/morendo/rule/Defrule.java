@@ -392,6 +392,10 @@ public class Defrule implements Rule, Scope {
         this.bindValues.put(name, value);
     }
 
+    public boolean isRebound(String name) {
+        return this.bindValues.containsKey(name);
+    }
+
     /**
      * This should be called when the action is being fired. after the rule actions are executed,
      * the trigger facts should be reset. The primary downside of this design decision is it won't

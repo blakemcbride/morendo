@@ -656,6 +656,10 @@ public class DefaultWM implements WorkingMemory {
         }
     }
 
+    public boolean isRebound(String name) {
+        return !this.scopes.isEmpty() && this.scopes.peek().isRebound(name);
+    }
+
     public Map<Object, Object> getDeffactMap() {
         return this.deffactMap;
     }

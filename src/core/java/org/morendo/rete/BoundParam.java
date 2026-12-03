@@ -51,6 +51,9 @@ public final class BoundParam extends AbstractParam {
     /** if the binding is for a multislot, it should be set to true. by default, it is false. */
     protected boolean isMultislot = false;
 
+    /** True for a variable of a rule's actions, which (bind) may give a new value. */
+    protected boolean action = false;
+
     public BoundParam() {
         super();
     }
@@ -124,6 +127,11 @@ public final class BoundParam extends AbstractParam {
                 Object instance = this.fact.getObjectInstance();
                 return instance != null ? instance : this.fact.base();
             }
+            if (this.action && engine.getWorkingMemory().isRebound(this.variableName)) {
+                // (bind ?x ...) in the actions: every later read sees the new value (nested
+                // calls and loop conditions read the fact's slot and saw the old one)
+                return text(engine.getBinding(this.variableName), valueType);
+            }
             return text(this.fact.getSlotValue(this.column), valueType);
         }
         return text(engine.getBinding(this.variableName), valueType);
@@ -134,6 +142,11 @@ public final class BoundParam extends AbstractParam {
         return valueType == ValueType.STRING && value instanceof Symbol symbol
                 ? symbol.name()
                 : value;
+    }
+
+    /** Marks the variable as one of a rule's actions. */
+    public void setAction(boolean action) {
+        this.action = action;
     }
 
     public void setResolvedValue(Object val) {
@@ -271,6 +284,7 @@ public final class BoundParam extends AbstractParam {
         clone.actionType = this.actionType;
         clone.fact = this.fact;
         clone.isMultislot = this.isMultislot;
+        clone.action = this.action;
         clone.resolvedVal = this.resolvedVal;
         clone.variableName = this.variableName;
         return clone;

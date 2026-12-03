@@ -23,4 +23,9 @@ public interface Scope {
     Object getBindingValue(Object key);
 
     void setBindingValue(String name, Object value);
+
+    /** True when (bind) gave the variable a value in this scope. */
+    default boolean isRebound(String name) {
+        return false;
+    }
 }

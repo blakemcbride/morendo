@@ -84,8 +84,28 @@ public class FunctionAction implements Action {
         this.parameters = params;
     }
 
+    /** Marks every variable of the parameters, nested calls included, as one of the actions. */
+    private static void markAction(Parameter[] params) {
+        if (params == null) {
+            return;
+        }
+        for (Parameter p : params) {
+            if (p instanceof BoundParam bp) {
+                bp.setAction(true);
+            } else if (p instanceof FunctionParam2 fp2) {
+                markAction(fp2.getParameters());
+            } else if (p instanceof SlotParam sp && sp.getSlotValue() != null) {
+                Object v = sp.getSlotValue().getValue();
+                if (v instanceof Parameter vp) {
+                    markAction(new Parameter[] {vp});
+                }
+            }
+        }
+    }
+
     /** Configure will lookup the function and set it */
     public void configure(Rete engine, Rule util) {
+        markAction(this.parameters);
         if (this.functionName != null && engine.findFunction(this.functionName) != null) {
             this.faction = engine.findFunction(this.functionName);
         }

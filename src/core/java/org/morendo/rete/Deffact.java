@@ -118,9 +118,12 @@ public class Deffact implements Fact {
                 }
             } else if (this.boundSlots[idx].value instanceof BoundParam) {
                 BoundParam bp = (BoundParam) this.boundSlots[idx].value;
-                if (bp.column > -1) {
+                // a slot variable reads the fact, unless (bind) gave it a new value
+                if (bp.column > -1 && !engine.getWorkingMemory().isRebound(bp.getVariableName())) {
                     bp.setFact(triggerFacts);
                 } else {
+                    // the fact an earlier firing left would be read first
+                    bp.fact = null;
                     bp.setResolvedValue(engine.getBinding(bp.getVariableName()));
                 }
             } else if (this.boundSlots[idx].value instanceof FunctionParam2 fp2) {
