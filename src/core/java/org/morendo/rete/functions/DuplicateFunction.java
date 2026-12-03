@@ -128,9 +128,15 @@ public class DuplicateFunction implements RuleFunction {
         for (int idx = 0; idx < params.length; idx++) {
             slts[idx] = ((SlotParam) params[idx]).getSlotValue();
             int col = templ.getColumnIndex(slts[idx].getName());
-            if (col != -1) {
-                slts[idx].setId(col);
+            if (col == -1) {
+                // an unknown slot changed slot 0 (the parser's id)
+                throw new IllegalArgumentException(
+                        "duplicate: template "
+                                + templ.getName()
+                                + " has no slot named "
+                                + slts[idx].getName());
             }
+            slts[idx].setId(col);
         }
         return slts;
     }
@@ -142,8 +148,15 @@ public class DuplicateFunction implements RuleFunction {
             if (p instanceof SlotParam sp) {
                 String field = sp.getSlotValue().getName();
                 Object value = sp.getSlotValue().getValue();
-                int col = fact.getDeftemplate().getSlot(field).getId();
-                defclass.setFieldValue(col, instance, value);
+                BaseSlot slot = fact.getDeftemplate().getSlot(field);
+                if (slot == null) {
+                    throw new IllegalArgumentException(
+                            "duplicate: template "
+                                    + fact.getDeftemplate().getName()
+                                    + " has no slot named "
+                                    + field);
+                }
+                defclass.setFieldValue(slot.getId(), instance, value);
             }
         }
     }

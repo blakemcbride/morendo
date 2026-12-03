@@ -199,9 +199,15 @@ public class ModifyFunction implements RuleFunction {
         for (int idx = 0; idx < params.length; idx++) {
             slts[idx] = ((SlotParam) params[idx]).getSlotValue();
             int col = templ.getColumnIndex(slts[idx].getName());
-            if (col != -1) {
-                slts[idx].setId(col);
+            if (col == -1) {
+                // an unknown slot changed slot 0 (the parser's id)
+                throw new IllegalArgumentException(
+                        "modify: template "
+                                + templ.getName()
+                                + " has no slot named "
+                                + slts[idx].getName());
             }
+            slts[idx].setId(col);
         }
         return slts;
     }

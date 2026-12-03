@@ -1412,4 +1412,31 @@ public class Bugs02Test {
                         (printout t (retract 99) crlf)
                         """));
     }
+
+    // ---- 3.7: modify and duplicate with an unknown slot
+
+    @Test
+    public void modifyAndDuplicateRejectUnknownSlots() {
+        String tmpl = "(deftemplate p (slot a) (slot b))\n(assert (p (a 1) (b 2)))\n";
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () ->
+                                run(
+                                        tmpl
+                                                + "(defrule m ?f <- (p (a 1)) => (modify ?f (zz"
+                                                + " 9)))\n"
+                                                + "(fire)"));
+        assertEquals("modify: template p has no slot named zz", e.getMessage());
+        e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () ->
+                                run(
+                                        tmpl
+                                                + "(defrule d ?f <- (p (a 1)) => (duplicate ?f (zz"
+                                                + " 9)))\n"
+                                                + "(fire)"));
+        assertEquals("duplicate: template p has no slot named zz", e.getMessage());
+    }
 }
