@@ -1730,17 +1730,32 @@ void conditionElement(List<Object> list) :
 }
 {
   // handle ?var <- (context (name startup) )
-  LOOKAHEAD(<BIND>) exp = <BIND> <ASSIGN> <LBRACE> CEType(list) <RBRACE>
-  {
-    ObjectCondition oc = (ObjectCondition)list.get(list.size() -1);
-    BoundConstraint bc = new BoundConstraint(oc.getTemplateName(),true);
-    bc.setValue(exp.image.substring(1));
-    oc.addConstraint(bc,0);
-  }
+  LOOKAHEAD(<BIND>) boundPattern(list)
 |
   // parse the conditional elements without binding
   <LBRACE> CEType(list) <RBRACE>
   {
+  }
+}
+
+// ?var <- (pattern): the variable holds the fact; also an alternative of or and a member of and
+Token boundPattern(List<Object> list) :
+{
+  Token exp;
+  Token end;
+}
+{
+  exp = <BIND> <ASSIGN> <LBRACE> CEType(list) end = <RBRACE>
+  {
+    Object ce = list.get(list.size() - 1);
+    if (!(ce instanceof ObjectCondition) || ((ObjectCondition) ce).getNegated()) {
+      throw new ParseException("?" + exp.image.substring(1) + " <- must bind a pattern");
+    }
+    ObjectCondition oc = (ObjectCondition) ce;
+    BoundConstraint bc = new BoundConstraint(oc.getTemplateName(),true);
+    bc.setValue(exp.image.substring(1));
+    oc.addConstraint(bc,0);
+    return end;
   }
 }
 
@@ -1768,7 +1783,8 @@ void CEType(List<Object> list) :
 {
   // (or (a) (b)): the parser expands the rule into one rule per alternative
   orTok = <OR1>
-  ( altStart = <LBRACE> CEType(alt) altEnd = <RBRACE>
+  ( ( LOOKAHEAD(<BIND>) { altStart = getToken(1); } altEnd = boundPattern(alt)
+    | altStart = <LBRACE> CEType(alt) altEnd = <RBRACE> )
     {
       if (orc == null) {
         orc = new OrCondition();
@@ -1873,7 +1889,7 @@ void CEType(List<Object> list) :
   }
 |
   // (and A B ...) is A B ...: its members, whatever they are, go into the list
-  <AND1> (<LBRACE> nestedCE(list) <RBRACE>)+
+  <AND1> (LOOKAHEAD(<BIND>) boundPattern(list) | <LBRACE> nestedCE(list) <RBRACE>)+
   {
   }
 |

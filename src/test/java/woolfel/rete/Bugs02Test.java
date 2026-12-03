@@ -915,4 +915,25 @@ public class Bugs02Test {
                         (facts)
                         """));
     }
+
+    // ---- 1.9: ?f <- inside or and and
+
+    @Test
+    public void factAddressInsideOrAndAnd() {
+        assertEquals(
+                "gone|s 3 9|gone|FALSE FALSE",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot x))
+                        (defrule r (or ?f <- (a (x 1)) ?f <- (b (x 1))) => (retract ?f) (printout t "gone" crlf))
+                        (defrule s (and ?g <- (a (x 2)) (b (x ?y&9))) => (printout t "s " (fact-index ?g) " " ?y crlf))
+                        (assert (a (x 1)))
+                        (assert (a (x 2)))
+                        (assert (b (x 9)))
+                        (assert (b (x 1)))
+                        (fire)
+                        (printout t (fact-existp 2) " " (fact-existp 5) crlf)
+                        """));
+    }
 }
