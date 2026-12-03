@@ -258,6 +258,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /** clear all objects and deffacts */
     public void clearAll() {
+        this.workingMem.stopListening();
         this.workingMem.getDynamicFacts().clear();
         this.workingMem.getStaticFacts().clear();
         this.workingMem.getDeffactMap().clear();
@@ -341,6 +342,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         }
         this.closed = true;
         this.output.close(null);
+        // before the objects are dropped: the classes are still declared
+        this.workingMem.stopListening();
         this.workingMem.clear();
         this.templates.clear();
         this.workingMem.getDeffactMap().clear();

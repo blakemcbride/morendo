@@ -99,6 +99,13 @@ public interface WorkingMemory {
     /// ----- methods for getting the Fact map  ----- ///
     Map<Object, Object> getDynamicFacts();
 
+    /**
+     * Stops listening to every dynamic object's property changes, before the objects are dropped by
+     * clear or close (a bean shared between engines kept each closed one reachable, and after a
+     * clear and a new assert its changes reached the engine twice).
+     */
+    void stopListening();
+
     Map<Object, Object> getStaticFacts();
 
     /// ----- methods related to cube ----- ///

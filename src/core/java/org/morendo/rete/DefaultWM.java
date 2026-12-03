@@ -494,6 +494,24 @@ public class DefaultWM implements WorkingMemory {
      * @param id
      * @return
      */
+    /** The engine stops listening to the object's property changes, if it is a bean. */
+    private void removeListener(Object data) {
+        Defclass dc = this.engine.findDefclass(data);
+        if (dc != null && dc.isJavaBean() && dc.getRemoveListenerMethod() != null) {
+            try {
+                dc.getRemoveListenerMethod().invoke(data, new Object[] {this.engine});
+            } catch (InvocationTargetException | IllegalAccessException e) {
+                log.debug(e.toString(), e);
+            }
+        }
+    }
+
+    public void stopListening() {
+        for (Object data : new ArrayList<>(this.getDynamicFacts().keySet())) {
+            removeListener(data);
+        }
+    }
+
     protected Fact createNSFact(Object data, Defclass dclass, long id) throws AssertException {
         // the focus module's template, else any module's (it threw NullPointerException when
         // the class was declared in another module)
@@ -914,14 +932,7 @@ public class DefaultWM implements WorkingMemory {
             Fact ft = (Fact) this.getDynamicFacts().remove(data);
             // the engine stops listening, or a later assert of the object hears every change
             // twice
-            Defclass dc = this.engine.findDefclass(data);
-            if (dc != null && dc.isJavaBean() && dc.getRemoveListenerMethod() != null) {
-                try {
-                    dc.getRemoveListenerMethod().invoke(data, new Object[] {this.engine});
-                } catch (InvocationTargetException | IllegalAccessException e) {
-                    log.debug(e.toString(), e);
-                }
-            }
+            removeListener(data);
             this.retractFact(ft);
             // Note: not sure if this could potentially lead to a slow memory
             // leak under load if we don't clear the shadow fact for an object

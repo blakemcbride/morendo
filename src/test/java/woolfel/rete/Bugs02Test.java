@@ -1966,4 +1966,32 @@ public class Bugs02Test {
                         (printout t (instanceof ?l ArrayList) " " (new BigDecimal "1.5") crlf)
                         """));
     }
+
+    // ---- 5.6: the engine stops listening to beans on clear and close
+
+    /** An account that tells how many listeners it has. */
+    public static class CountedAccount extends woolfel.examples.model.Account {
+        int listenerCount() {
+            return this.listeners.size();
+        }
+    }
+
+    @Test
+    public void engineStopsListeningOnClearAndClose() throws Exception {
+        CountedAccount account = new CountedAccount();
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(CountedAccount.class, "acct");
+            engine.assertObject(account, null, false, true);
+            assertEquals(1, account.listenerCount());
+            load(engine, "(clear)\n");
+            assertEquals(0, account.listenerCount());
+            engine.declareObject(CountedAccount.class, "acct");
+            engine.assertObject(account, null, false, true);
+            assertEquals(1, account.listenerCount());
+        } finally {
+            engine.close();
+        }
+        assertEquals(0, account.listenerCount());
+    }
 }
