@@ -112,6 +112,11 @@ public class HashedEqNJoin extends BaseJoin {
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
         HashedAlphaMemoryImpl rightmem = mem.getBetaRightMemory(this);
         EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(this.binds, rfact));
+        if (!rightmem.isPartialMatch(inx, rfact)) {
+            // a fact this join never saw blocked nothing: unblocking for it passed every
+            // matching tuple on a second time
+            return;
+        }
         // remove the fact from the right
         int after = rightmem.removePartialMatch(inx, rfact);
         if (after == 0) {

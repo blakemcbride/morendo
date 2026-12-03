@@ -31,6 +31,37 @@ public abstract class BaseAlpha extends BaseNode {
     /** The operator to compare two values */
     protected Operator operator = Operator.EQUAL;
 
+    /** The alpha node (or type node) this one hangs off; see {@link #passedFacts}. */
+    protected BaseAlpha alphaParent = null;
+
+    /**
+     * The facts that passed this node, which a new successor is given: its memory. A node without
+     * one (remember-alpha FALSE) re-tests the facts that passed its parent.
+     */
+    protected java.util.List<Fact> passedFacts(WorkingMemory mem) {
+        java.util.List<Fact> facts = new java.util.ArrayList<>();
+        AlphaMemory alpha = mem.getAlphaMemory(this);
+        Iterator<?> itr = alpha.iterator();
+        while (itr.hasNext()) {
+            facts.add((Fact) itr.next());
+        }
+        return facts;
+    }
+
+    /** As {@link #passedFacts} for a node without a memory, testing each with test. */
+    protected java.util.List<Fact> parentFacts(
+            WorkingMemory mem, java.util.function.Predicate<Fact> test) {
+        java.util.List<Fact> facts = new java.util.ArrayList<>();
+        if (this.alphaParent != null) {
+            for (Fact f : this.alphaParent.passedFacts(mem)) {
+                if (test.test(f)) {
+                    facts.add(f);
+                }
+            }
+        }
+        return facts;
+    }
+
     public BaseAlpha(int id) {
         super(id);
     }
@@ -113,21 +144,19 @@ public abstract class BaseAlpha extends BaseNode {
         if (node instanceof LIANode lia) {
             lia.setParent(this);
         }
+        if (node instanceof BaseAlpha child) {
+            child.alphaParent = this;
+        }
         if (addNode(node)) {
             // if there are matches, we propogate the facts to
-            // the new successor only
-            AlphaMemory alpha = mem.getAlphaMemory(this);
-            if (alpha.size() > 0) {
-                Iterator<?> itr = alpha.iterator();
-                while (itr.hasNext()) {
-                    if (node instanceof BaseAlpha next) {
-                        next.assertFact((Fact) itr.next(), engine, mem);
-                    } else if (node instanceof BaseJoin next) {
-                        next.assertRight((Fact) itr.next(), engine, mem);
-                    } else if (node instanceof TerminalNode next) {
-                        Index inx = new Index(new Fact[] {(Fact) itr.next()});
-                        next.assertFacts(inx, engine, mem);
-                    }
+            // the new successor only (a node without memory works them out)
+            for (Fact fact : passedFacts(mem)) {
+                if (node instanceof BaseAlpha next) {
+                    next.assertFact(fact, engine, mem);
+                } else if (node instanceof BaseJoin next) {
+                    next.assertRight(fact, engine, mem);
+                } else if (node instanceof TerminalNode next) {
+                    next.assertFacts(new Index(new Fact[] {fact}), engine, mem);
                 }
             }
         }

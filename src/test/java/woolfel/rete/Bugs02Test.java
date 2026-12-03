@@ -529,4 +529,35 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 2.6: remember-alpha FALSE rules see older facts and fire once
+
+    @Test
+    public void rememberAlphaFalseSeesOlderFacts() {
+        assertEquals(
+                "0|r 1",
+                run(
+                        """
+                        (deftemplate a (slot v))
+                        (deftemplate b (slot v) (slot k))
+                        (bind ?b (assert (b (v 1) (k x))))
+                        (assert (a (v 1)))
+                        (defrule r (declare (remember-alpha FALSE)) (a (v ?v)) (not (b (v ?v) (k x)))
+                          => (printout t "r " ?v crlf))
+                        (printout t (fire) crlf)
+                        (retract ?b)
+                        (fire)
+                        """));
+        assertEquals(
+                "s 2",
+                run(
+                        """
+                        (deftemplate a (slot v) (slot k))
+                        (assert (a (v 2) (k x)))
+                        (assert (a (v 3) (k y)))
+                        (defrule s (declare (remember-alpha FALSE)) (a (v ?v) (k x|z))
+                          => (printout t "s " ?v crlf))
+                        (fire)
+                        """));
+    }
 }

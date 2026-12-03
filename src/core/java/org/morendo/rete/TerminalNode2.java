@@ -56,6 +56,12 @@ public class TerminalNode2 extends TerminalNode {
         if (expired(inx, engine)) {
             return;
         }
+        Map<Index, Activation> tmem = mem.getTerminalMemory(this);
+        if (tmem.get(inx) instanceof LinkedActivation act && !act.isFired()) {
+            // the match is on the agenda already: a second activation replaced it in the memory,
+            // and the first one, out of reach of the retract, fired as well
+            return;
+        }
         activate(inx, engine, mem);
     }
 

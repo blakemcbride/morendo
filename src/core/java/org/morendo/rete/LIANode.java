@@ -19,8 +19,6 @@ package org.morendo.rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
-import java.util.Iterator;
-
 /**
  * @author Peter Lin
  *     <p>LIANode stands for Left Input Adapter Node. Left input adapter node can only only have 1
@@ -107,18 +105,14 @@ public class LIANode extends BaseAlpha {
         if (addNode(node)) {
             // the adapter keeps no memory: replay the facts held by the node it hangs off,
             // so that a rule defined after the facts still sees them
-            AlphaMemory alpha = mem.getAlphaMemory(this.parent != null ? this.parent : this);
-            if (alpha.size() > 0) {
-                Iterator<?> itr = alpha.iterator();
-                while (itr.hasNext()) {
-                    Fact fact = (Fact) itr.next();
-                    if (node instanceof BaseAlpha next) {
-                        next.assertFact(fact, engine, mem);
-                    } else if (node instanceof BaseJoin next) {
-                        next.assertLeft(new Index(new Fact[] {fact}), engine, mem);
-                    } else if (node instanceof TerminalNode next) {
-                        next.assertFacts(new Index(new Fact[] {fact}), engine, mem);
-                    }
+            // (a parent without memory, remember-alpha FALSE, works them out)
+            for (Fact fact : (this.parent != null ? this.parent : this).passedFacts(mem)) {
+                if (node instanceof BaseAlpha next) {
+                    next.assertFact(fact, engine, mem);
+                } else if (node instanceof BaseJoin next) {
+                    next.assertLeft(new Index(new Fact[] {fact}), engine, mem);
+                } else if (node instanceof TerminalNode next) {
+                    next.assertFacts(new Index(new Fact[] {fact}), engine, mem);
                 }
             }
         }

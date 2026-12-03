@@ -266,6 +266,9 @@ public class ObjectTypeNode extends BaseAlpha {
         if (node instanceof LIANode lia) {
             lia.setParent(this);
         }
+        if (node instanceof BaseAlpha child) {
+            child.alphaParent = this;
+        }
         if (node instanceof AlphaNode alphaNode
                 && alphaNode.getOperator() == Operator.EQUAL
                 && !nodeHashMap.containsKey(alphaNode.getHashIndex())) {

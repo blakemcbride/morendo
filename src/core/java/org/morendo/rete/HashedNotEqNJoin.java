@@ -127,6 +127,10 @@ public class HashedNotEqNJoin extends BaseJoin {
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
         NotEqHashIndex inx = new NotEqHashIndex(NodeUtils.getRightBindValues(this.binds, rfact));
         HashedNeqAlphaMemory rightmem = mem.getBetaRightMemory(this);
+        if (!rightmem.isPartialMatch(inx, rfact)) {
+            // a fact this join never saw blocked nothing
+            return;
+        }
         // first we remove the fact from the right
         rightmem.removePartialMatch(inx, rfact);
         // a left tuple that rfact matched is propagated when rfact was its last

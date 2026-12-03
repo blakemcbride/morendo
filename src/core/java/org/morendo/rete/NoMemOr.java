@@ -170,4 +170,10 @@ public class NoMemOr extends BaseAlpha2 {
                 + " - useCount="
                 + this.useCount;
     }
+
+    /** The node keeps no memory: the facts that passed its parent and pass it now. */
+    @Override
+    protected java.util.List<Fact> passedFacts(WorkingMemory mem) {
+        return parentFacts(mem, this::evaluate);
+    }
 }
