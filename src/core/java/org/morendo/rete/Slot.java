@@ -29,6 +29,28 @@ public class Slot extends BaseSlot {
     public Slot() {}
 
     /**
+     * The type a slot declared {@code (type name)} has: INTEGER, SHORT, LONG, FLOAT, DOUBLE,
+     * STRING, BOOLEAN and DATE have their own; NUMBER, symbol, any other word and no type at all
+     * (null) are an untyped OBJECT slot.
+     */
+    public static ValueType typeNamed(String name) {
+        if (name == null) {
+            return ValueType.OBJECT;
+        }
+        return switch (name) {
+            case "INTEGER" -> ValueType.INT_PRIM;
+            case "SHORT" -> ValueType.SHORT_PRIM;
+            case "LONG" -> ValueType.LONG_PRIM;
+            case "FLOAT" -> ValueType.FLOAT_PRIM;
+            case "DOUBLE" -> ValueType.DOUBLE_PRIM;
+            case "STRING" -> ValueType.STRING;
+            case "BOOLEAN" -> ValueType.BOOLEAN_PRIM;
+            case "DATE" -> ValueType.DATE;
+            default -> ValueType.OBJECT;
+        };
+    }
+
+    /**
      * Create a new instance with a given name
      *
      * @param name

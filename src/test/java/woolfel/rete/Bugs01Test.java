@@ -1354,4 +1354,18 @@ public class Bugs01Test {
                         (printout t "graph refused" crlf)
                         """));
     }
+
+    // ---- 10.17: (type NUMBER) is accepted, as an untyped slot
+
+    @Test
+    public void numberIsAnUntypedSlot() {
+        assertEquals(
+                "3 2.5",
+                run(
+                        """
+                        (deftemplate n (slot x (type NUMBER)) (slot y (type NUMBER)))
+                        (assert (n (x 3) (y 2.5)))
+                        (printout t (fact-slot-value 2 x) " " (fact-slot-value 2 y) crlf)
+                        """));
+    }
 }

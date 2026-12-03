@@ -1196,7 +1196,7 @@ Deftemplate templateExpr() :
 void templateBody(List<Object> slots) :
 {
   Token sname;
-  ValueType stype;
+  String stype;
   int sid;
   Slot sl;
   MultiSlot msl;
@@ -1209,7 +1209,7 @@ void templateBody(List<Object> slots) :
     sid = slots.size();
     sl = new Slot(sname.image);
     sl.setId(sid);
-    sl.setValueType(stype);
+    sl.setValueType(Slot.typeNamed(stype));
     sl.setDefaultValue(defaultvalue);
     slots.add(sl);
     sname = null;
@@ -1225,19 +1225,16 @@ void templateBody(List<Object> slots) :
   }
 }
 
-ValueType slotType() :
+/** The type name of a slot, null when it has none; Slot.typeNamed gives its type. */
+String slotType() :
 {
-  ValueType stype = null;
-  ValueType defaultType = ValueType.OBJECT;
+  String stype = null;
 }
 {
   /* the type declaration is optional, so question mark is used to tell javacc */
   (LOOKAHEAD(<LBRACE> <TYPEDEF>) <LBRACE> <TYPEDEF> stype = getType() <RBRACE>)?
   {
-    if (stype != null) {
-      defaultType = stype;
-    }
-    return defaultType;
+    return stype;
   }
 }
 
@@ -1253,66 +1250,15 @@ Object defaultValue() :
   }
 }
 
-ValueType getType() :
+String getType() :
 {
   Token exp = null;
 }
 {
-  exp = <INTEGER>
+  ( exp = <INTEGER> | exp = <SHORT> | exp = <LONG> | exp = <FLOAT> | exp = <DOUBLE>
+  | exp = <NUMBER> | exp = <SYMBOL> | exp = <STRING> | exp = <BOOLEAN> | exp = <IDENTIFIER> )
   {
-    exp = null;
-    return ValueType.INT_PRIM;
-  }
-|
-  exp = <SHORT>
-  {
-    exp = null;
-    return ValueType.SHORT_PRIM;
-  }
-|
-  exp = <LONG>
-  {
-    exp = null;
-    return ValueType.LONG_PRIM;
-  }
-|
-  exp = <FLOAT>
-  {
-    exp = null;
-    return ValueType.FLOAT_PRIM;
-  }
-|
-  exp = <DOUBLE>
-  {
-    exp = null;
-    return ValueType.DOUBLE_PRIM;
-  }
-|
-  exp = <SYMBOL>
-  {
-    exp = null;
-    return ValueType.OBJECT;
-  }
-|
-  exp = <STRING>
-  {
-    exp = null;
-    return ValueType.STRING;
-  }
-|
-  exp = <BOOLEAN>
-  {
-    exp = null;
-    return ValueType.BOOLEAN_PRIM;
-  }
-|
-  exp = <IDENTIFIER>
-  {
-    if (exp.image.equals("DATE")) {
-      return ValueType.DATE;
-    } else {
-      return ValueType.OBJECT;
-    }
+    return exp.image;
   }
 }
 

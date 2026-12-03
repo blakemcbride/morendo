@@ -47,11 +47,11 @@ summarizes the grammar formally.
 
 A template needs at least one slot. \fn{type} is one of \fn{INTEGER},
 \fn{SHORT}, \fn{LONG}, \fn{FLOAT}, \fn{DOUBLE}, \fn{STRING}, \fn{BOOLEAN},
-\fn{symbol} or \fn{DATE}; any other word means an untyped \fn{OBJECT}
-slot, which is also what an untyped slot is. The type is used when
-comparing values (Section~\ref{sec:comparison}) and when a slot holds a
-time (Chapter~\ref{ch:temporal}). \fn{default} takes a number or a string
-and must come after \fn{type}. A \fn{multislot} holds a list of values and
+\fn{symbol} or \fn{DATE}; \fn{NUMBER} or any other word means an untyped
+\fn{OBJECT} slot, which is also what an untyped slot is. The type is used
+when comparing values (Section~\ref{sec:comparison}) and when a slot holds
+a time (Chapter~\ref{ch:temporal}). \fn{default} takes a number or a
+string and must come after \fn{type}. A \fn{multislot} holds a list of values and
 takes neither type nor default; until it is given values it is the empty
 list.
 
