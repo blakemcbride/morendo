@@ -237,7 +237,8 @@ public class NotAndConditionCompiler implements ConditionCompiler {
                     new TupleNotJoin(
                             ruleCompiler.getEngine().nextNodeId(),
                             group.getOuterWidth(),
-                            "not/and");
+                            group.keyword() + "/and",
+                            group.getCount());
             ruleCompiler.attachJoinNode(
                     last, new RightInputAdapter(ruleCompiler.getEngine().nextNodeId(), outer));
             group.setNodes(entries, outer);

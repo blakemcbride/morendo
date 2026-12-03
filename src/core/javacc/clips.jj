@@ -37,6 +37,7 @@ import org.morendo.rete.ShellBoundParam;
 import org.morendo.rete.Deffacts;
 import org.morendo.rete.Slot;
 import org.morendo.rete.ValueParam;
+import org.morendo.rete.TupleNotJoin;
 import org.morendo.rete.functions.ShellFunction;
 import org.morendo.rule.Action;
 import org.morendo.rule.AndCondition;
@@ -1915,10 +1916,11 @@ void CEType(List<Object> list) :
   {
     OnlyCondition only = null;
     if (alpha.size() > 1) {
-      for (int iz=0; iz < alpha.size(); iz++) {
-        only = OnlyCondition.newOnlyCondition((ObjectCondition)alpha.get(iz));
-        list.add(only);
-      }
+      // (only A B ...): exactly one combination matches, counted as (not (and ...)) counts
+      // none (it was one only per pattern); the group's variables stay inside it
+      NotAndCondition onlyGroup = notAndCondition(alpha);
+      onlyGroup.setCount(TupleNotJoin.Count.ONE);
+      list.add(onlyGroup);
     } else {
       only = OnlyCondition.newOnlyCondition((ObjectCondition)alpha.get(0));
       list.add(only);
@@ -1930,10 +1932,10 @@ void CEType(List<Object> list) :
   {
     MultipleCondition multiple = null;
     if (alpha.size() > 1) {
-      for (int iz=0; iz < alpha.size(); iz++) {
-        multiple = MultipleCondition.newMultipleCondition((ObjectCondition)alpha.get(iz));
-        list.add(multiple);
-      }
+      // (multiple A B ...): more than one combination matches
+      NotAndCondition manyGroup = notAndCondition(alpha);
+      manyGroup.setCount(TupleNotJoin.Count.MANY);
+      list.add(manyGroup);
     } else {
       multiple = MultipleCondition.newMultipleCondition((ObjectCondition)alpha.get(0));
       list.add(multiple);

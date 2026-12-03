@@ -396,8 +396,9 @@ error. A \fn{defquery} pattern takes a multislot only whole, as
   since any of the matching facts could supply one, so the actions should
   not use it. \file{samples/exists/} has fifteen variations.
 \item[\fn{(only (pattern)...)}] Holds when \emph{exactly one} combination
-  matches, and binds its variables for the elements after it and the
-  actions. In the first sample of
+  matches. With one pattern it binds its variables for the elements
+  after it and the actions; with several, as with \fn{exists}, a
+  variable first bound inside it stays inside. In the first sample of
   \file{samples/only/} the rule fires because Spiderman is the only
   unoccupied hero; in the second, with two unoccupied heroes, it does
   not fire.

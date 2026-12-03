@@ -52,8 +52,28 @@ public final class NotAndCondition implements Condition {
 
     private TupleNotJoin outer = null;
 
+    /** How many combinations the group wants: none, or for (only A B) one, (multiple A B) more. */
+    private TupleNotJoin.Count count = TupleNotJoin.Count.NONE;
+
     public NotAndCondition(List<? extends Condition> conditions) {
         this.conditions.addAll(conditions);
+    }
+
+    public TupleNotJoin.Count getCount() {
+        return this.count;
+    }
+
+    public void setCount(TupleNotJoin.Count count) {
+        this.count = count;
+    }
+
+    /** The word the group is written with: not, only or multiple. */
+    public String keyword() {
+        return switch (this.count) {
+            case NONE -> "not";
+            case ONE -> "only";
+            case MANY -> "multiple";
+        };
     }
 
     public Condition[] getConditions() {
@@ -95,6 +115,7 @@ public final class NotAndCondition implements Condition {
 
     public boolean compare(Condition cond) {
         if (!(cond instanceof NotAndCondition other)
+                || this.count != other.count
                 || this.conditions.size() != other.conditions.size()) {
             return false;
         }
@@ -129,7 +150,11 @@ public final class NotAndCondition implements Condition {
     }
 
     public String toPPString() {
-        StringBuilder buf = new StringBuilder("  (not (and" + Constants.LINEBREAK);
+        StringBuilder buf =
+                new StringBuilder(
+                        this.count == TupleNotJoin.Count.NONE
+                                ? "  (not (and" + Constants.LINEBREAK
+                                : "  (" + keyword() + " (and" + Constants.LINEBREAK);
         for (Condition c : this.conditions) {
             for (String line : c.toPPString().split("\\R")) {
                 if (!line.isBlank()) {

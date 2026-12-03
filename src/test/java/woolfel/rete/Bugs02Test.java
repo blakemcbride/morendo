@@ -936,4 +936,34 @@ public class Bugs02Test {
                         (printout t (fact-existp 2) " " (fact-existp 5) crlf)
                         """));
     }
+
+    // ---- 1.10: only and multiple over several patterns count combinations
+
+    @Test
+    public void onlyAndMultipleCountCombinations() {
+        assertEquals(
+                "one for 1|exactly one|--|several|one for 2|--|exactly one",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot x))
+                        (deftemplate k (slot x))
+                        (defrule r (only (a (x ?x)) (b (x ?x))) => (printout t "exactly one" crlf))
+                        (defrule m (multiple (a (x ?x)) (b (x ?x))) => (printout t "several" crlf))
+                        (defrule kk (k (x ?k)) (only (a (x ?k)) (b (x ?k)))
+                          => (printout t "one for " ?k crlf))
+                        (assert (a (x 1)))
+                        (assert (a (x 2)))
+                        (assert (b (x 1)))
+                        (assert (k (x 1)))
+                        (assert (k (x 2)))
+                        (fire)
+                        (printout t "--" crlf)
+                        (assert (b (x 2)))
+                        (fire)
+                        (printout t "--" crlf)
+                        (retract 4)
+                        (fire)
+                        """));
+    }
 }

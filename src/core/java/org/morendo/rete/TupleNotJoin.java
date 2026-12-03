@@ -39,14 +39,39 @@ public class TupleNotJoin extends BaseJoin {
     /** What the node was compiled from, for printing: forall or not/and. */
     private final String label;
 
+    /**
+     * How many inner tuples an entering tuple may have to pass: none (forall, not/and), exactly one
+     * (only) or more than one (multiple).
+     */
+    public enum Count {
+        NONE,
+        ONE,
+        MANY;
+
+        boolean passes(int count) {
+            return switch (this) {
+                case NONE -> count == 0;
+                case ONE -> count == 1;
+                case MANY -> count > 1;
+            };
+        }
+    }
+
+    private final Count wanted;
+
     public TupleNotJoin(int id, int prefixWidth) {
         this(id, prefixWidth, "forall");
     }
 
     public TupleNotJoin(int id, int prefixWidth, String label) {
+        this(id, prefixWidth, label, Count.NONE);
+    }
+
+    public TupleNotJoin(int id, int prefixWidth, String label, Count wanted) {
         super(id);
         this.prefixWidth = prefixWidth;
         this.label = label;
+        this.wanted = wanted;
     }
 
     public String getLabel() {
@@ -74,9 +99,11 @@ public class TupleNotJoin extends BaseJoin {
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
         Map<Index, Set<Index>> rightmem = mem.getBetaRightMemory(this);
-        int[] count = new int[] {blockers(rightmem, linx).size()};
+        // the number of inner tuples, and 1 while the tuple is passed on
+        int[] count = new int[] {blockers(rightmem, linx).size(), 0};
         leftmem.put(linx, count);
-        if (count[0] == 0) {
+        if (this.wanted.passes(count[0])) {
+            count[1] = 1;
             propagateAssert(linx, engine, mem);
         }
     }
@@ -84,9 +111,9 @@ public class TupleNotJoin extends BaseJoin {
     public void retractLeft(Index linx, Rete engine, WorkingMemory mem) throws RetractException {
         Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
         int[] count = leftmem.remove(linx);
-        // a count below zero marks a tuple that lost its last blocker while one of its own facts
-        // was being retracted: it was never passed on, so there is nothing to take back
-        if (count != null && count[0] == 0) {
+        // only a tuple that was passed on is taken back (one whose count changed while one of
+        // its own facts was being retracted was not)
+        if (count != null && count[1] == 1) {
             propagateRetract(linx, engine, mem);
         }
     }
@@ -113,13 +140,28 @@ public class TupleNotJoin extends BaseJoin {
         int[] count = leftmem.get(key);
         if (count != null) {
             count[0] = set.size();
-            if (count[0] == 1) {
-                try {
-                    propagateRetract(key, engine, mem);
-                } catch (RetractException e) {
-                    throw new AssertException(this.label + " - " + e.getMessage());
-                }
+            try {
+                update(key, count, engine, mem);
+            } catch (RetractException e) {
+                throw new AssertException(this.label + " - " + e.getMessage());
             }
+        }
+    }
+
+    /**
+     * Passes the tuple on or takes it back when its count crosses what the node wants. A tuple
+     * whose count changed because one of its own facts is being retracted is not passed on: it goes
+     * too (passing it on and taking it back made a rule that had fired fire again).
+     */
+    private void update(Index key, int[] count, Rete engine, WorkingMemory mem)
+            throws AssertException, RetractException {
+        boolean passes = this.wanted.passes(count[0]);
+        if (passes && count[1] == 0 && !dying(key, engine)) {
+            count[1] = 1;
+            propagateAssert(key, engine, mem);
+        } else if (!passes && count[1] == 1) {
+            count[1] = 0;
+            propagateRetract(key, engine, mem);
         }
     }
 
@@ -138,17 +180,10 @@ public class TupleNotJoin extends BaseJoin {
         int[] count = leftmem.get(key);
         if (count != null) {
             count[0] = set.size();
-            if (count[0] == 0 && dying(key, engine)) {
-                // the blocker went because a fact of the tuple itself is being retracted: the
-                // tuple goes too, so it is not unblocked (passing it on and taking it back made a
-                // rule that had fired fire again)
-                count[0] = -1;
-            } else if (count[0] == 0) {
-                try {
-                    propagateAssert(key, engine, mem);
-                } catch (AssertException e) {
-                    throw new RetractException(this.label + " - " + e.getMessage());
-                }
+            try {
+                update(key, count, engine, mem);
+            } catch (AssertException e) {
+                throw new RetractException(this.label + " - " + e.getMessage());
             }
         }
     }
@@ -163,7 +198,7 @@ public class TupleNotJoin extends BaseJoin {
         if (addNode(node)) {
             Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
             for (Map.Entry<Index, int[]> entry : leftmem.entrySet()) {
-                if (entry.getValue()[0] == 0) {
+                if (entry.getValue()[1] == 1) {
                     node.assertLeft(entry.getKey(), engine, mem);
                 }
             }
@@ -175,7 +210,7 @@ public class TupleNotJoin extends BaseJoin {
         if (addNode(node)) {
             Map<Index, int[]> leftmem = mem.getBetaLeftMemory(this);
             for (Map.Entry<Index, int[]> entry : leftmem.entrySet()) {
-                if (entry.getValue()[0] == 0) {
+                if (entry.getValue()[1] == 1) {
                     node.assertFacts(entry.getKey(), engine, mem);
                 }
             }
