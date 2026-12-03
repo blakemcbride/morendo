@@ -37,6 +37,7 @@ import org.morendo.rule.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -153,7 +154,47 @@ public class DefaultQueryCompiler implements QueryCompiler {
             Condition[] newlist = new Condition[conditionList.size()];
             conditions = conditionList.toArray(newlist);
         }
-        return conditions;
+        return positiveFirst(conditions);
+    }
+
+    /**
+     * A query's first condition must be a positive pattern, whose join starts the tuples: leading
+     * negated patterns and tests (which can only use parameters, their own variables and globals)
+     * move after the first positive pattern, which changes no answer; a query with none starts from
+     * the initial fact. A leading (not ...) used to be compiled as a positive pattern.
+     */
+    private Condition[] positiveFirst(Condition[] conditions) {
+        int first = -1;
+        for (int idx = 0; idx < conditions.length; idx++) {
+            Condition c = conditions[idx];
+            boolean negatedOrTest =
+                    c instanceof TestCondition
+                            || (c.getClass() == ObjectCondition.class
+                                    && ((ObjectCondition) c).getNegated());
+            if (!negatedOrTest) {
+                first = idx;
+                break;
+            }
+        }
+        if (first == 0) {
+            return conditions;
+        }
+        List<Condition> ordered = new ArrayList<>();
+        if (first < 0) {
+            ObjectCondition init = new ObjectCondition();
+            init.setTemplateName(engine.getInitFact().getName());
+            init.setTemplate(engine.getInitFact());
+            ordered.add(init);
+            ordered.addAll(java.util.Arrays.asList(conditions));
+        } else {
+            ordered.add(conditions[first]);
+            for (int idx = 0; idx < conditions.length; idx++) {
+                if (idx != first) {
+                    ordered.add(conditions[idx]);
+                }
+            }
+        }
+        return ordered.toArray(new Condition[0]);
     }
 
     /**

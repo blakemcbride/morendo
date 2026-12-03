@@ -596,4 +596,24 @@ public class Bugs02Test {
                           (length$ (run-query q 3)) crlf)
                         """));
     }
+
+    // ---- 6.2: a defquery that opens with (not ...)
+
+    @Test
+    public void queryOpeningWithNotIsNegated() {
+        assertEquals(
+                "1 1|0 0 1",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot y))
+                        (assert (a (x 1)))
+                        (defquery q2 (declare (variables ?x)) (not (b (y 5))) (a (x ?x)))
+                        (defquery q6 (declare (variables ?y)) (not (b (y ?y))))
+                        (printout t (length$ (run-query q2 1)) " " (length$ (run-query q6 5)) crlf)
+                        (assert (b (y 5)))
+                        (printout t (length$ (run-query q2 1)) " " (length$ (run-query q6 5)) " "
+                          (length$ (run-query q6 4)) crlf)
+                        """));
+    }
 }

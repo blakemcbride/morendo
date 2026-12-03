@@ -72,10 +72,11 @@ public class QueryRootNode {
     public void addQueryObjTypeNode(QueryObjTypeNode node) {
         if (node.getDeftemplate().getName().equals(Constants.INITIAL_FACT)) {
             this.initialFactObjTypeNode = node;
-        } else {
-            if (!this.queryObjTypeNodeMap.containsKey(node.getDeftemplate())) {
-                this.queryObjTypeNodeMap.put(node.getDeftemplate(), node);
-            }
+        }
+        // the initial fact's node too: a query that opens with (not ...) starts from it, and it
+        // was never found nor run when kept apart
+        if (!this.queryObjTypeNodeMap.containsKey(node.getDeftemplate())) {
+            this.queryObjTypeNodeMap.put(node.getDeftemplate(), node);
         }
     }
 
