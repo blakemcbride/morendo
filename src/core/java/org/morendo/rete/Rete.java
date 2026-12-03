@@ -1415,14 +1415,16 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 break;
             }
         }
-        if (ft != null) {
-            if (ft.getObjectInstance() != null) {
-                // a shadow fact: the object goes too, so it can be asserted again and a property
-                // change does not bring the fact back
-                retractObject(ft.getObjectInstance());
-            } else {
-                retractFact(ft);
-            }
+        if (ft == null) {
+            // (retract 99) answered TRUE
+            throw new RetractException("no fact f-" + id);
+        }
+        if (ft.getObjectInstance() != null) {
+            // a shadow fact: the object goes too, so it can be asserted again and a property
+            // change does not bring the fact back
+            retractObject(ft.getObjectInstance());
+        } else {
+            retractFact(ft);
         }
     }
 

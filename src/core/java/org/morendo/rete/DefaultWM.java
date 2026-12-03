@@ -856,6 +856,12 @@ public class DefaultWM implements WorkingMemory {
     }
 
     public void retractFact(Fact fact) throws RetractException {
+        // only the fact working memory holds: a fact kept by value (in a global, passed to a
+        // deffunction) after its retract took an equal fact asserted since out of the map, and
+        // its retract went through the network again
+        if (this.deffactMap.get(fact.equalityIndex()) != fact) {
+            return;
+        }
         this.deffactMap.remove(fact.equalityIndex());
         if (this.profileRetract) {
             this.retractFactWProfile(fact);

@@ -1388,4 +1388,28 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 3.5: a fact held by value is retracted only while it is in working memory
+
+    @Test
+    public void staleFactIsNotRetractedAgain() {
+        assertEquals(
+                "TRUE|FALSE|f-1 (_initialFact)|f-3 (a (x 1) )|for a total of 2"
+                        + "|100 grab: f-3|for a total of 1|FALSE",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defglobal ?*f* = nil)
+                        (deffunction kill (?x) (retract ?x))
+                        (defrule grab ?f <- (a (x 1)) => (bind ?*f* ?f))
+                        (assert (a (x 1)))
+                        (fire)
+                        (printout t (kill ?*f*) crlf)
+                        (assert (a (x 1)))
+                        (printout t (kill ?*f*) crlf)
+                        (facts)
+                        (agenda)
+                        (printout t (retract 99) crlf)
+                        """));
+    }
 }

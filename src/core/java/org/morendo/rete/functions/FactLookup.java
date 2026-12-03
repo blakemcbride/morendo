@@ -47,7 +47,9 @@ final class FactLookup {
             value = param.getValue(engine, ValueType.OBJECT);
         }
         if (value instanceof Fact fact) {
-            return fact;
+            // a fact held by value is the fact now, null once retracted (a retracted fact was
+            // retracted again)
+            return engine.currentFact(fact);
         } else if (value instanceof Number n) {
             return engine.getFactById(n.longValue());
         } else if (value != null) {
