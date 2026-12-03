@@ -87,7 +87,20 @@ public class PrintFunction implements Function {
                     }
                 } else {
                     // evaluate once: a nested call may have side effects
-                    Object val = params[idx].getValue(engine, ValueType.OBJECT);
+                    Object val;
+                    if (params[idx] instanceof org.morendo.rete.FunctionParam2 call) {
+                        org.morendo.rete.ReturnVector result =
+                                (org.morendo.rete.ReturnVector)
+                                        call.getValue(engine, ValueType.OBJECT_RETURN);
+                        if (result == null || result.size() == 0) {
+                            // a call that gave no value writes nothing (it threw
+                            // IndexOutOfBoundsException); a Java null writes nil
+                            continue;
+                        }
+                        val = result.firstReturnValue().getValue();
+                    } else {
+                        val = params[idx].getValue(engine, ValueType.OBJECT);
+                    }
                     if (val == null) {
                         engine.writeMessage("nil", output);
                     } else if (org.morendo.rete.Symbol.is(val, Constants.CRLF)) {

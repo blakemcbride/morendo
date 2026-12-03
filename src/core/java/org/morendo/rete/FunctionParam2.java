@@ -180,6 +180,14 @@ public final class FunctionParam2 extends AbstractParam {
             ReturnVector rval = require().executeFunction(engine, this.params);
             if (valueType == ValueType.OBJECT_RETURN) {
                 return rval;
+            } else if (rval == null || rval.size() == 0) {
+                // a call that gives no value (printout, a deffunction ending in one) is no
+                // value, which a number cannot be; it threw IndexOutOfBoundsException
+                if (isNumeric(valueType)) {
+                    throw new IllegalArgumentException(
+                            "(" + this.funcName + ") gives no value where a number is wanted");
+                }
+                return null;
             } else if (valueType == ValueType.BIG_DECIMAL) {
                 return rval.firstReturnValue().getBigDecimalValue();
             } else if (valueType == ValueType.OBJECT || valueType == ValueType.ARRAY) {
@@ -202,6 +210,22 @@ public final class FunctionParam2 extends AbstractParam {
         } else {
             return null;
         }
+    }
+
+    private static boolean isNumeric(ValueType type) {
+        return switch (type) {
+            case BIG_DECIMAL,
+                    INTEGER_OBJECT,
+                    INT_PRIM,
+                    LONG_OBJECT,
+                    LONG_PRIM,
+                    FLOAT_OBJECT,
+                    FLOAT_PRIM,
+                    DOUBLE_OBJECT,
+                    DOUBLE_PRIM ->
+                    true;
+            default -> false;
+        };
     }
 
     protected void checkParameters() {

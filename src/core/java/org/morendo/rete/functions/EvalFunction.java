@@ -22,6 +22,7 @@ import org.morendo.parser.clips.ParseException;
 import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
+import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -52,12 +53,14 @@ public class EvalFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         ReturnVector result = null;
         if (params != null && params.length > 0) {
-            String command = (String) params[0].getValue(engine, ValueType.STRING);
+            Object command = params[0].getValue(engine, ValueType.STRING);
             if (command != null) {
-                result = eval(engine, command);
+                result = eval(engine, command.toString());
             }
         }
-        return result;
+        // no expression (eval ""), or one that gave nothing: an empty vector, not null (the
+        // caller threw NullPointerException)
+        return result != null ? result : new DefaultReturnVector();
     }
 
     public ReturnVector eval(Rete engine, String command) {

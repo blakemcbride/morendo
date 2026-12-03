@@ -1793,4 +1793,22 @@ public class Bugs02Test {
                           " " (eq (sym-cat TRUE) TRUE) crlf)
                         """));
     }
+
+    // ---- 4.9: a call that gives no value, as an argument
+
+    @Test
+    public void callWithNoValueAsArgument() {
+        assertEquals(
+                "[hi|]|[]|hi|ab",
+                run(
+                        """
+                        (deffunction hi () (printout t "hi" crlf))
+                        (printout t "[" (hi) "]" crlf)
+                        (printout t "[" (eval "") "]" crlf)
+                        (printout t (str-cat "a" (hi) "b") crlf)
+                        """));
+        assertThrows(
+                RuntimeException.class,
+                () -> run("(deffunction hi () (printout t \"\"))\n(printout t (+ 1 (hi)))"));
+    }
 }
