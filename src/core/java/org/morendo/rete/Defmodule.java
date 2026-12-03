@@ -188,20 +188,32 @@ public class Defmodule implements Module {
 
     /**
      * Remove a rule from this module. The rule's terminal node is detached, then every node of the
-     * network that no longer leads anywhere (no successors) is taken out, from the bottom up: the
-     * rule's own joins and sub-networks go, and a node another rule still uses keeps its other
-     * successors and stays. This needs no knowledge of how the rule was compiled, so it holds for
-     * every kind of conditional element and for nodes shared between rules.
+     * network that no longer leads anywhere is taken out: the rule's own joins and sub-networks go,
+     * and a node another rule still uses keeps its other successors and stays. A node leads
+     * somewhere when one of its successors does, or it is the end of another rule, or it is a
+     * {@link RightInputAdapter} whose target join does (an adapter feeds its target through a
+     * field, not as a successor, so on successors alone the adapters of another rule's forall or
+     * not/and would look dead). This needs no knowledge of how the rule was compiled, so it holds
+     * for every kind of conditional element and for nodes shared between rules.
      */
     public void removeRule(Rule rl, Rete engine, WorkingMemory mem) {
         this.rules.remove(rl.getName());
         TerminalNode terminal = rl.getTerminalNode();
-        Set<BaseNode> visited = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        List<ObjectTypeNode> roots = new ArrayList<>();
         for (Object otn : engine.getRootNode().getObjectTypeNodes().values()) {
             // the rule network only: queries keep their own networks
             if (otn instanceof ObjectTypeNode typeNode) {
-                prune(typeNode, terminal, visited, mem);
+                roots.add(typeNode);
             }
+        }
+        Set<BaseNode> visited = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (ObjectTypeNode typeNode : roots) {
+            detach(typeNode, terminal, visited);
+        }
+        Map<BaseNode, Boolean> live = new IdentityHashMap<>();
+        visited.clear();
+        for (ObjectTypeNode typeNode : roots) {
+            prune(typeNode, live, visited, mem);
         }
         if (terminal != null) {
             mem.removeNodeMemories(terminal);
@@ -214,30 +226,58 @@ public class Defmodule implements Module {
         }
     }
 
-    /**
-     * Takes the terminal node out of the successors below node, and every successor that is left
-     * with no successors of its own (other than terminal nodes, which are the ends of rules).
-     */
-    private static void prune(
-            BaseNode node, TerminalNode terminal, Set<BaseNode> visited, WorkingMemory mem) {
+    /** Takes the terminal node out of the successors of every node below node. */
+    private static void detach(BaseNode node, TerminalNode terminal, Set<BaseNode> visited) {
         for (Object next : node.getSuccessorNodes().clone()) {
             BaseNode child = (BaseNode) next;
             if (child == terminal) {
                 node.removeNode(child);
-                continue;
-            }
-            if (visited.add(child)) {
-                prune(child, terminal, visited, mem);
-            }
-            // the left input adapter of the initial fact is made with its type node and is
-            // looked up by later rules, so it stays
-            if (!(child instanceof TerminalNode)
-                    && !(child instanceof IFLIANode)
-                    && child.getSuccessorNodes().length == 0) {
-                node.removeNode(child);
-                mem.removeNodeMemories(child);
+            } else if (visited.add(child)) {
+                detach(child, terminal, visited);
             }
         }
+    }
+
+    /** Takes out of the successors below node every successor that leads nowhere. */
+    private static void prune(
+            BaseNode node, Map<BaseNode, Boolean> live, Set<BaseNode> visited, WorkingMemory mem) {
+        for (Object next : node.getSuccessorNodes().clone()) {
+            BaseNode child = (BaseNode) next;
+            if (!leadsSomewhere(child, live)) {
+                node.removeNode(child);
+                mem.removeNodeMemories(child);
+            } else if (visited.add(child)) {
+                prune(child, live, visited, mem);
+            }
+        }
+    }
+
+    /**
+     * True when node is the end of a rule, leads to one through its successors, or is an adapter
+     * whose target does. The left input adapter of the initial fact is made with its type node and
+     * is looked up by later rules, so it always stays.
+     */
+    private static boolean leadsSomewhere(BaseNode node, Map<BaseNode, Boolean> live) {
+        Boolean known = live.get(node);
+        if (known != null) {
+            return known;
+        }
+        // a cycle through adapters leads nowhere unless something else on it does
+        live.put(node, Boolean.FALSE);
+        boolean result = node instanceof TerminalNode || node instanceof IFLIANode;
+        if (!result && node instanceof RightInputAdapter adapter) {
+            result = leadsSomewhere(adapter.getTarget(), live);
+        }
+        if (!result) {
+            for (Object next : node.getSuccessorNodes()) {
+                if (leadsSomewhere((BaseNode) next, live)) {
+                    result = true;
+                    break;
+                }
+            }
+        }
+        live.put(node, result);
+        return result;
     }
 
     /**

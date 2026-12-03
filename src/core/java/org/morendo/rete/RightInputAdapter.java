@@ -32,6 +32,11 @@ public class RightInputAdapter extends BaseJoin {
         this.target = target;
     }
 
+    /** The join this adapter feeds. */
+    public TupleNotJoin getTarget() {
+        return this.target;
+    }
+
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         this.target.assertRightTuple(linx, engine, mem);
     }

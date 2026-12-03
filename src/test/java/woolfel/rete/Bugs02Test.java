@@ -1,0 +1,75 @@
+package woolfel.rete;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+import org.morendo.rete.Rete;
+
+import java.io.ByteArrayInputStream;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+
+/** Regression tests for the defects listed in the second bug analysis (Bugs-02). */
+public class Bugs02Test {
+
+    /** Runs CLIPS text in a fresh engine and returns what it printed, lines joined by '|'. */
+    static String run(String clips) {
+        Rete engine = new Rete();
+        try {
+            StringWriter out = new StringWriter();
+            engine.addPrintWriter("test", out);
+            engine.loadRuleset(new ByteArrayInputStream(clips.getBytes(StandardCharsets.UTF_8)));
+            return out.toString().strip().replace(System.lineSeparator(), "|");
+        } finally {
+            engine.close();
+        }
+    }
+
+    // ---- 2.1: removing a rule keeps other rules' forall and (not (and ...)) sub-networks
+
+    @Test
+    public void undefruleKeepsAnotherRulesNotAnd() {
+        assertEquals(
+                "x|na 2",
+                run(
+                        """
+                        (deftemplate a (slot v))
+                        (deftemplate b (slot v))
+                        (deftemplate c (slot v))
+                        (defrule o1 (b (v ?x)) => (printout t "o1 " ?x crlf))
+                        (defrule na (a (v ?x)) (not (and (b (v ?x)) (c (v ?x))))
+                          => (printout t "na " ?x crlf))
+                        (undefrule o1)
+                        (assert (a (v 2)))
+                        (assert (b (v 2)))
+                        (assert (c (v 2)))
+                        (fire)
+                        (printout t x crlf)
+                        (retract 3)
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void redefiningARuleKeepsAnotherRulesForall() {
+        assertEquals(
+                "fa 2",
+                run(
+                        """
+                        (deftemplate a (slot v))
+                        (deftemplate b (slot v))
+                        (deftemplate c (slot v))
+                        (defrule o1 (b (v ?x)) => (printout t "o1 " ?x crlf))
+                        (defrule fa (a (v ?x)) (forall (b (v ?x)) (c (v ?x)))
+                          => (printout t "fa " ?x crlf))
+                        (defrule o1 (b (v ?x)) => (printout t "o1b " ?x crlf))
+                        (assert (a (v 2)))
+                        (assert (b (v 2)))
+                        (assert (c (v 2)))
+                        (assert (b (v 3)))
+                        (assert (a (v 3)))
+                        (undefrule o1)
+                        (fire)
+                        """));
+    }
+}
