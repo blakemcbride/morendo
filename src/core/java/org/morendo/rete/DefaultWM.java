@@ -172,6 +172,9 @@ public class DefaultWM implements WorkingMemory {
     }
 
     public void assertFact(Fact fact) throws AssertException {
+        if (fact instanceof Deffact d) {
+            d.checkSlotTypes();
+        }
         Fact f = fact;
         if (!this.containsFact(f)) {
             this.deffactMap.put(fact.equalityIndex(), f);

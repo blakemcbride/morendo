@@ -295,9 +295,6 @@ public class Deftemplate implements Template, Serializable {
                 if (values[idx].getName().equals(s.getName())) {
                     if (s.value == null) {
                         values[idx].value = Symbol.NIL;
-                    } else if (values[idx].getValueType() == ValueType.STRING
-                            && !(s.value instanceof BoundParam)) {
-                        values[idx].value = s.value.toString();
                     } else {
                         values[idx].value = s.value;
                     }
@@ -336,10 +333,6 @@ public class Deftemplate implements Template, Serializable {
                     } else {
                         if (s.value == null) {
                             values[idx].value = Symbol.NIL;
-                        } else if (values[idx].getValueType() == ValueType.STRING
-                                && !(s.value instanceof BoundParam)
-                                && !(s.value instanceof FunctionParam2)) {
-                            values[idx].value = s.value.toString();
                         } else if (s.value instanceof BoundParam
                                 || s.value instanceof FunctionParam2) {
                             // a variable or a nested call: resolved when the fact is asserted
@@ -399,11 +392,6 @@ public class Deftemplate implements Template, Serializable {
                     if (values[idx].getName().equals(s.getName())) {
                         if (s.value == null) {
                             values[idx].value = Symbol.NIL;
-                        } else if (values[idx].getValueType() == ValueType.STRING
-                                && !(s.value instanceof BoundParam)) {
-                            values[idx].value = s.value.toString();
-                        } else if (s.value instanceof BoundParam) {
-                            values[idx].value = s.value;
                         } else {
                             values[idx].value = s.value;
                         }
@@ -439,6 +427,83 @@ public class Deftemplate implements Template, Serializable {
     }
 
     /** A slot the template does not have is an error (it used to be dropped silently). */
+    /**
+     * A fact's value for a slot declared with a type, checked as CLIPS checks it when the fact is
+     * asserted: an INTEGER, SHORT or LONG slot takes a whole number, a FLOAT or DOUBLE slot a
+     * number (a whole one becomes a float, 2 is 2.0), a STRING slot a string (a symbol gives its
+     * text), a BOOLEAN slot TRUE or FALSE. nil, an untyped slot and the other types take anything.
+     * They were not checked: abc went into an INTEGER slot and 12 became "12" in a STRING one.
+     *
+     * @throws IllegalArgumentException when the value does not fit
+     */
+    public static Object typedValue(String template, BaseSlot slot, Object value) {
+        if (value == null
+                || value == Symbol.NIL
+                || value instanceof BoundParam
+                || value instanceof FunctionParam2) {
+            return value;
+        }
+        ValueType type = slot.getValueType();
+        switch (type) {
+            case INT_PRIM, SHORT_PRIM, LONG_PRIM -> {
+                if (value instanceof Long
+                        || value instanceof Integer
+                        || value instanceof Short
+                        || value instanceof Byte
+                        || value instanceof java.math.BigInteger) {
+                    return value;
+                }
+                if (value instanceof Number n) {
+                    BigDecimal bd = n instanceof BigDecimal b ? b : new BigDecimal(n.toString());
+                    if (bd.signum() == 0 || bd.stripTrailingZeros().scale() <= 0) {
+                        return bd.setScale(0, java.math.RoundingMode.UNNECESSARY);
+                    }
+                }
+            }
+            case FLOAT_PRIM, DOUBLE_PRIM -> {
+                if (value instanceof BigDecimal bd) {
+                    return bd.scale() > 0 ? bd : bd.setScale(1);
+                }
+                if (value instanceof Double || value instanceof Float) {
+                    return value;
+                }
+                if (value instanceof Number n) {
+                    return new BigDecimal(n.toString()).setScale(1);
+                }
+            }
+            case STRING -> {
+                if (value instanceof String) {
+                    return value;
+                }
+                if (value instanceof Symbol sym) {
+                    return sym.toString();
+                }
+            }
+            case BOOLEAN_PRIM -> {
+                if (value instanceof Boolean) {
+                    return value;
+                }
+                if ((value instanceof Symbol || value instanceof String)
+                        && (value.toString().equalsIgnoreCase("true")
+                                || value.toString().equalsIgnoreCase("false"))) {
+                    return Boolean.valueOf(value.toString().equalsIgnoreCase("true"));
+                }
+            }
+            default -> {
+                return value;
+            }
+        }
+        throw new IllegalArgumentException(
+                "slot "
+                        + slot.getName()
+                        + " of template "
+                        + template
+                        + " takes "
+                        + ConversionUtils.getTypeName(type)
+                        + ", not "
+                        + ConversionUtils.formatSlot(value));
+    }
+
     private void requireSlot(String name) {
         for (BaseSlot slot : this.slots) {
             if (slot.getName().equals(name)) {

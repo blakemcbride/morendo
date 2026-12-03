@@ -255,6 +255,22 @@ public class Deffact implements Fact {
      *
      * @return
      */
+    /**
+     * Checks the single-field values against the types their slots were declared with, as {@link
+     * Deftemplate#typedValue} does, before the fact is asserted. A fact of a Java object has the
+     * types of its properties and is not checked.
+     */
+    public void checkSlotTypes() {
+        if (this.objInstance != null || this.slots == null) {
+            return;
+        }
+        for (BaseSlot slot : this.slots) {
+            if (!(slot instanceof MultiSlot)) {
+                slot.value = Deftemplate.typedValue(this.deftemplate.getName(), slot, slot.value);
+            }
+        }
+    }
+
     public EqualityIndex equalityIndex() {
         if (this.Eindex == null) {
             this.Eindex = new EqualityIndex(this);

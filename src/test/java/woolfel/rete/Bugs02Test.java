@@ -1140,4 +1140,35 @@ public class Bugs02Test {
                         (printout t ?*f* " " ?*g* crlf)
                         """));
     }
+
+    // ---- 1.17: slot types are checked
+
+    @Test
+    public void slotTypesAreChecked() {
+        String tmpl =
+                "(deftemplate t (slot i (type INTEGER)) (slot s (type STRING))"
+                        + " (slot f (type FLOAT)) (slot b (type BOOLEAN)) (slot o))\n";
+        assertThrows(IllegalArgumentException.class, () -> run(tmpl + "(assert (t (i abc)))"));
+        assertThrows(IllegalArgumentException.class, () -> run(tmpl + "(assert (t (i 1.5)))"));
+        assertThrows(IllegalArgumentException.class, () -> run(tmpl + "(assert (t (s 12)))"));
+        assertEquals(
+                "f-2 (t (i 3) (s \"abc\") (f 2.0) (b TRUE) (o 12) )|for a total of 2",
+                run(tmpl
+                                + """
+                                (assert (t (f 2) (s abc) (i 3.0) (b TRUE) (o 12)))
+                                (facts)
+                                """)
+                        .replace("f-1 (_initialFact)|", ""));
+        // a modify to a value of the wrong type leaves the fact as it was
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        run(
+                                tmpl
+                                        + """
+                                        (assert (t (i 3)))
+                                        (defrule m ?x <- (t (i 3)) => (modify ?x (i "x")))
+                                        (fire)
+                                        """));
+    }
 }

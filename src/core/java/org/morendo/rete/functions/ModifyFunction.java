@@ -109,6 +109,8 @@ public class ModifyFunction implements RuleFunction {
                         updated.resolveValues(engine, this.triggerFacts);
                         updated = updated.cloneFact();
                     }
+                    // checked before the retract: a value of the wrong type leaves the fact
+                    updated.checkSlotTypes();
                     // as in CLIPS, a modify that leaves every slot as it was changes nothing: the
                     // fact is not retracted and asserted again, so no rule is activated again
                     // (a rule that modified a fact to the values it had used to loop forever)

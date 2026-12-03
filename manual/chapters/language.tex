@@ -50,7 +50,14 @@ A template needs at least one slot. \fn{type} is one of \fn{INTEGER},
 \fn{symbol} or \fn{DATE}; \fn{NUMBER} or any other word means an untyped
 \fn{OBJECT} slot, which is also what an untyped slot is. The type is used
 when comparing values (Section~\ref{sec:comparison}) and when a slot holds
-a time (Chapter~\ref{ch:temporal}). \fn{default} takes a number or a
+a time (Chapter~\ref{ch:temporal}), and it is checked when a fact is
+asserted, modified or duplicated: an \fn{INTEGER}, \fn{SHORT} or
+\fn{LONG} slot takes a whole number, a \fn{FLOAT} or \fn{DOUBLE} slot
+a number (a whole one becomes a float, \fn{2} is \fn{2.0}), a
+\fn{STRING} slot a string (a symbol gives its text) and a \fn{BOOLEAN}
+slot \fn{TRUE} or \fn{FALSE}; any slot takes \fn{nil}. Another value
+is an error and the fact is not asserted (a modify leaves the fact as it
+was). \fn{default} takes a number or a
 string and must come after \fn{type}. A slot with no default starts, as in
 CLIPS, at 0 when its type is \fn{INTEGER}, \fn{SHORT}, \fn{LONG} or
 \fn{NUMBER}, at 0.0 for \fn{FLOAT} and \fn{DOUBLE}, at \fn{""} for
@@ -810,9 +817,7 @@ doubles. In a pattern a symbol matches the string of its text, so
 symbol from a string, as in CLIPS (\fn{(eq red "red")} is false). Strings
 compare by their text, booleans by value, times by their instant
 (Chapter~\ref{ch:temporal}), lists field by field and anything else
-with \fn{equals}. A slot
-declared \fn{INTEGER} still holds whatever value is asserted into it;
-the declaration does not convert.
+with \fn{equals}.
 
 \section{The agenda and strategies}
 \label{sec:agenda}
