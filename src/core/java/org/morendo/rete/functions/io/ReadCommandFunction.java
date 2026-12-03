@@ -20,20 +20,14 @@ public class ReadCommandFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Object returnObject = null;
-        CommandObject command = null;
+        // the next command waiting from the channel running this one, or nil when none waits
         MessageRouter router = engine.getMessageRouter();
-        while ((command = router.dequeueCommand()) == null) {
-            try {
-                Thread.sleep(10);
-            } catch (InterruptedException e) {
-                engine.writeMessage(e.getMessage());
-            }
-        }
-        if (command.command() != null) {
-            returnObject = command.command();
-        }
-        // Create the DefaultReturnVector to return the result
+        String channel = router.executingChannelId();
+        CommandObject command = channel == null ? null : router.takeCommand(channel);
+        Object returnObject =
+                command == null || command.command() == null
+                        ? org.morendo.rete.Symbol.NIL
+                        : command.command();
         DefaultReturnVector ret = new DefaultReturnVector();
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, returnObject);
         ret.addReturnValue(rv);

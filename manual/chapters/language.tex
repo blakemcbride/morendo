@@ -768,10 +768,12 @@ Output goes to a \emph{router} named by the first argument of
 GUI console, or whatever writers a Java program registered
 (Chapter~\ref{ch:embedding}). Any other name is a file opened with
 \fn{open}, which takes the file, the router name and a mode, \fn{"r"} to
-read (the default), \fn{"w"} to write or \fn{"a"} to append. \fn{close}
+read (the default), \fn{"w"} to write or \fn{"a"} to append; a name
+that is already open is refused (\fn{false}). \fn{close}
 closes one router or all of them. \fn{readline} returns the next line of
 a reader router, \fn{read} the first field of the next line, converted
-as the parser would read it; both answer the symbol \fn{EOF} at the end.
+as the parser would read it; both answer the symbol \fn{EOF} at the end,
+and reading a name that is not open for reading is an error.
 \fn{format} takes a router, a C-style format string and the values, writes
 the text unless the router is \fn{nil}, and returns it either way
 (Appendix~\ref{app:functions} lists the directives).

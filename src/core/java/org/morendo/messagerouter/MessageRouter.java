@@ -186,6 +186,28 @@ public final class MessageRouter {
         }
     }
 
+    /**
+     * The channel whose command the command thread is executing, or null between commands and on
+     * any other thread (getCurrentChannelId falls back on a registered channel).
+     */
+    public String executingChannelId() {
+        return Thread.currentThread() == this.commandThread ? this.currentChannelId : null;
+    }
+
+    /**
+     * Takes the first waiting command of a channel off the queue, or answers null when the channel
+     * has none waiting. It does not wait: read-command waited for the queue, which the shell fills
+     * only after a command ends, so it hung for ever (and took another channel's command).
+     */
+    public CommandObject takeCommand(String channelId) {
+        for (CommandObject command : this.commandQueue) {
+            if (channelId.equals(command.channelId()) && this.commandQueue.remove(command)) {
+                return command;
+            }
+        }
+        return null;
+    }
+
     public void enqueueCommand(Object command, String channelId) {
         commandQueue.add(new CommandObject(command, channelId));
     }

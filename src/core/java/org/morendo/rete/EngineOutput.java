@@ -97,14 +97,16 @@ public class EngineOutput {
 
     /** Opens a file as a router: mode "r" to read, "w" to write, "a" to append. */
     public void open(String router, String file, String mode) throws IOException {
+        if (isOpen(router)) {
+            // as CLIPS: the name stays with its file (the second open replaced it)
+            throw new IllegalArgumentException("router " + router + " is already open");
+        }
         Path path = Path.of(file);
         switch (mode) {
             case "r" -> {
-                close(router);
                 this.readers.put(router, Files.newBufferedReader(path, StandardCharsets.UTF_8));
             }
             case "w", "a" -> {
-                close(router);
                 Writer w =
                         "a".equals(mode)
                                 ? Files.newBufferedWriter(
@@ -165,10 +167,18 @@ public class EngineOutput {
         this.inputSupplier = supplier;
     }
 
-    /** The next line from a reader router, or from the terminal for "t"; null at the end. */
+    /**
+     * The next line from a reader router, or from the terminal for "t" (or "stdin"); null at the
+     * end. A name that is not open for reading is an error: it read the terminal, and with piped
+     * input took the next command line as data.
+     */
     public String readLine(String router) {
+        if (!"t".equals(router) && !"stdin".equals(router) && !this.readers.containsKey(router)) {
+            throw new IllegalArgumentException(
+                    "no router named " + router + " is open for reading");
+        }
         try {
-            if ("t".equals(router) || !this.readers.containsKey(router)) {
+            if (!this.readers.containsKey(router)) {
                 if (this.inputSupplier != null) {
                     return this.inputSupplier.get();
                 }

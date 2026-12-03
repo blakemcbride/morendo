@@ -2158,4 +2158,44 @@ public class Bugs02Test {
             engine.close();
         }
     }
+
+    // ---- 7.2: routers
+
+    @Test
+    public void routers() throws Exception {
+        java.nio.file.Path first = java.nio.file.Files.createTempFile("morendo-r1", ".txt");
+        java.nio.file.Path second = java.nio.file.Files.createTempFile("morendo-r2", ".txt");
+        try {
+            assertEquals(
+                    "TRUE FALSE",
+                    run("(bind ?a (open \""
+                                    + first.toString().replace("\\", "/")
+                                    + "\" f \"w\"))\n"
+                                    + "(bind ?b (open \""
+                                    + second.toString().replace("\\", "/")
+                                    + "\" f \"w\"))\n"
+                                    + "(printout f \"first\" crlf)\n(close f)\n"
+                                    + "(printout t ?a \" \" ?b crlf)")
+                            .replaceAll("^open: [^|]*\\|", ""));
+            assertEquals("first", java.nio.file.Files.readString(first).strip());
+            assertEquals("", java.nio.file.Files.readString(second));
+        } finally {
+            java.nio.file.Files.deleteIfExists(first);
+            java.nio.file.Files.deleteIfExists(second);
+        }
+        assertThrows(RuntimeException.class, () -> run("(readline h)"));
+        assertThrows(RuntimeException.class, () -> run("(read h)"));
+        // no command waits: nil at once (it waited for ever)
+        assertEquals("nil", run("(printout t (read-command) crlf)"));
+        Rete engine = new Rete();
+        try {
+            org.morendo.messagerouter.StringChannel channel =
+                    engine.getMessageRouter().openChannel("bugs02");
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    java.time.Duration.ofSeconds(30),
+                    () -> channel.executeCommand("(bind ?c (read-command))", true));
+        } finally {
+            engine.close();
+        }
+    }
 }
