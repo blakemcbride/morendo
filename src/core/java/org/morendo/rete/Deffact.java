@@ -263,13 +263,10 @@ public class Deffact implements Fact {
     public int slotHash() {
         int hash = 0;
         for (int idx = 0; idx < this.slots.length; idx++) {
-            if (this.slots[idx] instanceof MultiSlot) {
-                hash +=
-                        this.slots[idx].getName().hashCode()
-                                + ((MultiSlot) this.slots[idx]).valueHash();
-            } else {
-                hash += this.slots[idx].getName().hashCode() + this.slots[idx].value.hashCode();
-            }
+            // by value as slotEquals compares, not by Java type and decimal scale
+            hash +=
+                    this.slots[idx].getName().hashCode()
+                            + Evaluate.factKey(this.slots[idx].value).hashCode();
         }
         if (this.objInstance != null) {
             hash += this.objInstance.hashCode();
@@ -365,7 +362,9 @@ public class Deffact implements Fact {
         for (int idx = 0; idx < this.slots.length; idx++) {
             // lists compare by their elements (arrays used to compare by identity, so two
             // facts with equal multislots were never duplicates)
-            if (!java.util.Objects.deepEquals(this.slots[idx].value, cslots[idx].value)) {
+            // and numbers by value (2.5 and 2.50, 3 and the Integer 3 are one value)
+            if (!Evaluate.factKey(this.slots[idx].value)
+                    .equals(Evaluate.factKey(cslots[idx].value))) {
                 eq = false;
                 break;
             }

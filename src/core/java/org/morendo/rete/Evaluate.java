@@ -111,6 +111,46 @@ public class Evaluate {
         return d;
     }
 
+    /**
+     * A slot value's identity for duplicate facts and for a modify that changes nothing: as in
+     * CLIPS, an integer and a float are different values whatever their numbers, but the same
+     * number is the same value whatever its Java type or decimal scale (3 and the Integer 3, 2.5
+     * and 2.50); text keeps a string and a symbol apart, and a list compares field by field. nil
+     * and an unset value are one.
+     */
+    public static Object factKey(Object value) {
+        return switch (value) {
+            case null -> NIL_KEY;
+            case Symbol s when s.equals(Symbol.NIL) -> NIL_KEY;
+            case Double d ->
+                    new NumberKey(true, java.math.BigDecimal.valueOf(d).stripTrailingZeros());
+            case Float f ->
+                    new NumberKey(
+                            true, new java.math.BigDecimal(f.toString()).stripTrailingZeros());
+            case java.math.BigDecimal bd -> new NumberKey(bd.scale() > 0, bd.stripTrailingZeros());
+            case Number n when isIntegral(n) ->
+                    new NumberKey(false, new java.math.BigDecimal(n.toString()));
+            case Object[] list -> {
+                java.util.List<Object> keys = new java.util.ArrayList<>(list.length);
+                for (Object item : list) {
+                    keys.add(factKey(item));
+                }
+                yield keys;
+            }
+            default -> value;
+        };
+    }
+
+    /** A number in {@link #factKey}: the value stripped of trailing zeros, and its type. */
+    private record NumberKey(boolean isFloat, java.math.BigDecimal value) {
+        NumberKey {
+            // 0.0 and 0E+1 strip to different scales
+            if (value.signum() == 0) {
+                value = java.math.BigDecimal.ZERO;
+            }
+        }
+    }
+
     /** Whether two values are equal; symmetric, and consistent with {@link #key}. */
     public static boolean evaluateEqual(Object left, Object right) {
         return key(left).equals(key(right));

@@ -323,4 +323,30 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 3.2: duplicate facts and modify-no-change compare numbers by value
+
+    @Test
+    public void duplicatesCompareNumbersByValue() {
+        assertEquals(
+                "2 2 2 3 4|1",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (printout t (assert (t (x 2.5))) " " (assert (t (x 2.50))) " "
+                          (assert (t (x 2.5000))) " ")
+                        (printout t (assert (t (x 3))) " " (assert (t (x 3.0))) crlf)
+                        (deftemplate p (slot price))
+                        (defrule norm ?f <- (p (price ?v)) => (modify ?f (price (* ?v 1.0))))
+                        (assert (p (price 2.5)))
+                        (printout t (fire 10) crlf)
+                        """));
+        assertEquals(
+                "2 2",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (printout t (assert (t (x 3))) " " (assert (t (x (str-length "abc")))) crlf)
+                        """));
+    }
 }
