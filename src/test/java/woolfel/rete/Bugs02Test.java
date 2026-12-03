@@ -989,4 +989,24 @@ public class Bugs02Test {
                         + " Please make sure the slot is correct. zz slot does not exist.|old|old",
                 out);
     }
+
+    // ---- 1.12: a predicate join in a not reads the other variables of its pattern
+
+    @Test
+    public void notPredicateJoinReadsItsPatternsVariables() {
+        assertEquals(
+                "no wide b 9",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot lo) (slot hi))
+                        (defrule r (a (x ?x)) (not (b (lo ?lo) (hi ?hi&:(> (- ?hi ?lo) ?x))))
+                          => (printout t "no wide b " ?x crlf))
+                        (assert (b (lo 8) (hi 9)))
+                        (assert (b (lo 1) (hi 9)))
+                        (assert (a (x 5)))
+                        (assert (a (x 9)))
+                        (fire)
+                        """));
+    }
 }

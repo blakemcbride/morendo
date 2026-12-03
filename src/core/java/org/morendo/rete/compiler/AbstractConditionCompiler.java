@@ -264,8 +264,10 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                                 }
                             }
                         }
-                        // the slot's own variable reads the right fact, appended to the tuple
+                        // the slot's own variable reads the right fact, appended to the tuple,
+                        // and so do the other variables of its pattern
                         pc.bindOwnVariable(params, position, Constraint.columnOf(pc, tmpl));
+                        pc.bindLocalVariables(params, position);
                         b2.setRightVariable(pc.getVariableName());
                     }
                     binds[idz].setPredJoin(true);
@@ -303,6 +305,9 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                     int rinx = Constraint.columnOf(pc, tmpl);
                     tmpl.incrementColumnUseCount(pc.getName());
                     pc.bindOwnVariable(params, position, rinx);
+                    // the pattern's other variables too: in a negated pattern no rule binding
+                    // reaches them (they were read as nil)
+                    pc.bindLocalVariables(params, position);
                     bind2.setRightIndex(rinx);
                     bind2.setRightVariable(pc.getVariableName());
                 }

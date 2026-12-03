@@ -174,15 +174,26 @@ public final class PredicateConstraint implements Constraint {
 
     /** Points the pattern's other variables at their slots of the fact being tested (row 0). */
     public void bindLocalVariables(Parameter[] params) {
+        bindLocalVariables(params, 0);
+    }
+
+    /**
+     * The same for a join, where the fact being tested sits at the given row: a variable of a
+     * negated pattern is bound by no rule binding, so only this reaches it.
+     */
+    public void bindLocalVariables(Parameter[] params, int row) {
+        if (this.localColumns == null) {
+            return;
+        }
         for (Parameter p : params) {
             if (p instanceof BoundParam bp) {
                 Integer column = this.localColumns.get(bp.getVariableName());
                 if (column != null && !bp.getVariableName().equals(this.varName)) {
                     bp.setColumn(column);
-                    bp.setRow(0);
+                    bp.setRow(row);
                 }
             } else if (p instanceof FunctionParam2 fp && fp.getParameters() != null) {
-                bindLocalVariables(fp.getParameters());
+                bindLocalVariables(fp.getParameters(), row);
             }
         }
     }
