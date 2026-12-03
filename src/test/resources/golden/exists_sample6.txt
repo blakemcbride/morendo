@@ -5,4 +5,4 @@ facts: 4
 next-node-id: 13
 == output ==
 ==> fire: Activation: save_the_day, id-3, id-2 AggrTime-*
-spiderman save the day 
+ save the day 

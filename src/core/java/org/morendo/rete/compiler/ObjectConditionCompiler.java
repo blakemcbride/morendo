@@ -125,7 +125,9 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
                         current = ifn;
                     }
                 } else if (cnstr instanceof PredicateConstraint pcon) {
-                    current = ruleCompiler.compileConstraint(pcon, templ, util, position);
+                    current =
+                            ruleCompiler.compileConstraint(
+                                    pcon, templ, util, position, cond.bindsVariables());
                     if (pcon.isPredicateJoin()) {
                         cond.setHasPredicateJoin(true);
                     }
@@ -292,7 +294,7 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
                     all.add(mc);
                     for (MultifieldConstraint.Element e : mc.getElements()) {
                         for (Constraint ec : e.constraints()) {
-                            if (cond.getNegated() && ec instanceof BoundConstraint bc) {
+                            if (!cond.bindsVariables() && ec instanceof BoundConstraint bc) {
                                 bc.setBindableConstraint(false);
                             }
                             all.add(ec);

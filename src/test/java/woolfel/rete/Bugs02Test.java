@@ -153,4 +153,63 @@ public class Bugs02Test {
                 "no unequal pair|no unequal pair and go",
                 run(rules + "(assert (pair (a 3) (b 3))) (assert (go)) (fire)"));
     }
+
+    // ---- 1.1: variables first bound inside exists, multiple or not stay there
+
+    @Test
+    public void variablesInsideExistsMultipleAndNotStayInside() {
+        assertEquals(
+                "v=right",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot w) (slot y))
+                        (defrule r (go) (exists (a (x ?v))) (b (w ?w) (y ?v))
+                          => (printout t "v=" ?v crlf))
+                        (assert (go))
+                        (assert (a (x 1)))
+                        (assert (b (w wrong) (y right)))
+                        (fire)
+                        """));
+        assertEquals(
+                "r 2",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot y))
+                        (defrule r (exists (a (x ?v))) (b (y ?v)) => (printout t "r " ?v crlf))
+                        (assert (a (x 1)))
+                        (assert (a (x 2)))
+                        (assert (b (y 2)))
+                        (fire)
+                        """));
+        assertEquals(
+                "m 7",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot y))
+                        (defrule m (go) (multiple (a (x ?v))) (b (y ?v)) => (printout t "m " ?v crlf))
+                        (assert (go))
+                        (assert (a (x 1)))
+                        (assert (a (x 2)))
+                        (assert (b (y 7)))
+                        (fire)
+                        """));
+        assertEquals(
+                "x=right",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate p (slot a))
+                        (deftemplate q (slot z) (slot v))
+                        (defrule r (go) (not (p (a ?x&:(> ?x 100)))) (q (z ?z) (v ?x))
+                          => (printout t "x=" ?x crlf))
+                        (assert (go))
+                        (assert (q (z wrong) (v right)))
+                        (fire)
+                        """));
+    }
 }

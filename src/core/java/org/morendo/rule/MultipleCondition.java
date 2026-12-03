@@ -76,9 +76,19 @@ public final class MultipleCondition extends ObjectCondition {
         return CompilerProvider.getInstance(queryCompiler).multipleConditionCompiler;
     }
 
+    /** A variable first bound inside the element has no single value: it is not the rule's. */
+    @Override
+    public boolean bindsVariables() {
+        return false;
+    }
+
     public static MultipleCondition newMultipleCondition(ObjectCondition cond) {
         MultipleCondition multiple = new MultipleCondition();
-        multiple.constraints = cond.constraints;
+        // through addConstraint, which keeps the variables inside the element (they used to
+        // become the rule's, reading whatever row came next)
+        for (Constraint c : cond.constraints) {
+            multiple.addConstraint(c);
+        }
         multiple.negated = cond.negated;
         multiple.nodes = cond.nodes;
         multiple.template = cond.template;

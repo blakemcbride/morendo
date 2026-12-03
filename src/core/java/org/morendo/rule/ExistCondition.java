@@ -75,9 +75,19 @@ public final class ExistCondition extends ObjectCondition {
         return CompilerProvider.getInstance(queryCompiler).existConditionCompiler;
     }
 
+    /** A variable first bound inside the element has no single value: it is not the rule's. */
+    @Override
+    public boolean bindsVariables() {
+        return false;
+    }
+
     public static ExistCondition newExistCondition(ObjectCondition cond) {
         ExistCondition exc = new ExistCondition();
-        exc.constraints = cond.constraints;
+        // through addConstraint, which keeps the variables inside the element (they used to
+        // become the rule's, reading whatever row came next)
+        for (Constraint c : cond.constraints) {
+            exc.addConstraint(c);
+        }
         exc.negated = cond.negated;
         exc.nodes = cond.nodes;
         exc.template = cond.template;

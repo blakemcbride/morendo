@@ -537,6 +537,16 @@ public class DefaultRuleCompiler implements RuleCompiler {
      */
     public BaseAlpha compileConstraint(
             PredicateConstraint cnstr, Template templ, Rule rule, int position) {
+        return compileConstraint(cnstr, templ, rule, position, true);
+    }
+
+    /**
+     * As {@link #compileConstraint(PredicateConstraint, Template, Rule, int)}; bindable is false
+     * for a pattern whose variables are not the rule's (negated, exists, multiple), whose
+     * predicate's variable then stays inside it.
+     */
+    public BaseAlpha compileConstraint(
+            PredicateConstraint cnstr, Template templ, Rule rule, int position, boolean bindable) {
         BaseAlpha current = null;
         // for now we expect the user to write the predicate in this
         // way (> ?bind value), where the binding is first. this
@@ -601,7 +611,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
         bind.setLeftIndex(Constraint.columnOf(cnstr, templ));
         bind.setRowDeclared(position);
         // we only add the binding to the map if it doesn't already exist
-        if (rule.getBinding(cnstr.getVariableName()) == null) {
+        if (bindable && rule.getBinding(cnstr.getVariableName()) == null) {
             rule.addBinding(cnstr.getVariableName(), bind);
         }
         return current;

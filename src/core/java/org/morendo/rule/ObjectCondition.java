@@ -65,6 +65,14 @@ public sealed class ObjectCondition extends AbstractCondition
         }
     }
 
+    /**
+     * Whether the variables first bound in the pattern are the rule's, for later elements and the
+     * actions: not for a negated pattern (nor, in the subclasses, inside exists and multiple).
+     */
+    public boolean bindsVariables() {
+        return !this.negated;
+    }
+
     /** Whether the rule compiler has prepared the pattern's multislot constraints. */
     public boolean isMultifieldExpanded() {
         return this.compiledOnly != null;
