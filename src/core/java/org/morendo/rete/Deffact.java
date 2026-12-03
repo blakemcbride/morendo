@@ -82,6 +82,21 @@ public class Deffact implements Fact {
                 this.hasBinding = true;
                 list.add(this.slots[idx]);
                 fp2.configure(null, util);
+            } else if (this.slots[idx] instanceof MultiSlot ms
+                    && ms.getValue() instanceof Object[] values
+                    && java.util.Arrays.stream(values)
+                            .anyMatch(
+                                    v -> v instanceof BoundParam || v instanceof FunctionParam2)) {
+                // a multislot with variables or calls among its values: it was left out, so
+                // with a bound single slot beside it, (items x ?k y) (n ?k), its variables
+                // were never resolved and read nil
+                this.hasBinding = true;
+                list.add(this.slots[idx]);
+                for (Object v : values) {
+                    if (v instanceof FunctionParam2 fp2) {
+                        fp2.configure(null, util);
+                    }
+                }
             }
         }
         if (list.size() > 0) {

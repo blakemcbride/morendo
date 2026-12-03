@@ -1249,4 +1249,23 @@ public class Bugs02Test {
                 IllegalArgumentException.class,
                 () -> run("(deftemplate a (slot x))\n(deffacts d2 (a (y 1)))"));
     }
+
+    // ---- 1.22: an asserted multislot's variables beside a variable single slot
+
+    @Test
+    public void multislotVariablesBesideAVariableSlot() {
+        assertEquals(
+                "f-3 (st (items x a 7 y) (n 7) )|f-4 (st (items x 7 y) (n 7) )|for a total of 4",
+                run("""
+                (deftemplate st (multislot items) (slot n))
+                (defrule p (st (n 1) (items $?i))
+                  => (bind ?k 7)
+                     (assert (st (items x $?i ?k y) (n ?k)))
+                     (assert (st (items x ?k y) (n ?k))))
+                (assert (st (n 1) (items a)))
+                (fire)
+                (facts)
+                """)
+                        .replace("f-1 (_initialFact)|f-2 (st (items a) (n 1) )|", ""));
+    }
 }
