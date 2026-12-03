@@ -46,12 +46,12 @@ public class DefglobalFunction implements Function {
         DefaultReturnVector ret = new DefaultReturnVector();
         Object value = "false";
         if (params != null && params.length > 0) {
-            // ?*a* [= value] ?*b* [= value] ...: a variable followed by anything but a variable
-            // takes that as its value, otherwise it is declared as nil
+            // ?*a* value ?*b* value ...: the parser gives every global its value (nil when it
+            // was written without one), which may itself be a global
             for (int idx = 0; idx < params.length; idx++) {
                 if (params[idx] instanceof BoundParam name) {
                     value = org.morendo.rete.Symbol.NIL;
-                    if (idx + 1 < params.length && !(params[idx + 1] instanceof BoundParam)) {
+                    if (idx + 1 < params.length) {
                         value = params[idx + 1].getValue(engine, ValueType.OBJECT);
                         idx++;
                     }

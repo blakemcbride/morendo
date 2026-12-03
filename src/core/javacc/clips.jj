@@ -807,6 +807,7 @@ Object expr() :
   Token dfcomment = null;
   ValueParam[] dffact = null;
   List<ValueParam[]> dffacts = new ArrayList<ValueParam[]>();
+  int globalMark = 0;
 }
 {
   exp = <ASSERT> <LBRACE> exp2 = <IDENTIFIER>
@@ -899,15 +900,25 @@ Object expr() :
     return func;
   }
 |
-  // (defglobal ?*x* = 1 ?*y* = 2): the CLIPS form; the "=" is optional
+  // (defglobal ?*x* = 1 ?*y* = 2): the CLIPS form; the "=" is optional. Each global is followed
+  // by its value, nil when it has none, so a value that is a global, ?*a* = ?*b*, is not taken
+  // for another declaration (both were declared nil)
   exp = <DEFGLOBAL>
-  ( exp2 = <BIND3> (<EQ3>)?
+  ( exp2 = <BIND3>
     {
       BoundParam gbp = new BoundParam();
       gbp.setVariableName(exp2.image);
       list.add(gbp);
+      globalMark = list.size();
     }
-    (LOOKAHEAD(2) valueParams(list))?
+    ( <EQ3> valueParams(list)
+    | LOOKAHEAD({ getToken(1).kind != BIND3 && getToken(1).kind != RBRACE }) valueParams(list)
+    )?
+    {
+      if (list.size() == globalMark) {
+        list.add(new ValueParam(ValueType.SYMBOL, Symbol.NIL));
+      }
+    }
   )*
   {
     func = new ShellFunction();

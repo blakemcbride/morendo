@@ -1122,4 +1122,22 @@ public class Bugs02Test {
                         (printout t (undefrule M::r) crlf)
                         """));
     }
+
+    // ---- 1.16: a defglobal whose value is a global
+
+    @Test
+    public void defglobalValueMayBeAGlobal() {
+        assertEquals(
+                "5 5|nil 6 7|5 5",
+                run(
+                        """
+                        (defglobal ?*b* = 5)
+                        (defglobal ?*a* = ?*b*)
+                        (printout t ?*a* " " ?*b* crlf)
+                        (defglobal ?*c* ?*d* = (+ ?*b* 1) ?*e* 7)
+                        (printout t ?*c* " " ?*d* " " ?*e* crlf)
+                        (defglobal ?*f* = ?*b* ?*g* = ?*a*)
+                        (printout t ?*f* " " ?*g* crlf)
+                        """));
+    }
 }
