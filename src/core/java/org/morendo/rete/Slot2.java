@@ -153,6 +153,19 @@ public class Slot2 extends Slot {
         return buf.toString();
     }
 
+    /** The slot's values as part of a node's identity: see {@link BaseNode#valueKey}. */
+    public String key(String andOr) {
+        StringBuilder buf = new StringBuilder("(");
+        for (Object v : this.equalsList) {
+            buf.append(BaseNode.valueKey(v)).append(andOr);
+        }
+        buf.append(")~(");
+        for (Object v : this.notEqualList) {
+            buf.append(BaseNode.valueKey(v)).append(andOr);
+        }
+        return buf.append(')').toString();
+    }
+
     /** A convienance method to clone slots */
     public Object clone() {
         Slot2 newslot = new Slot2();

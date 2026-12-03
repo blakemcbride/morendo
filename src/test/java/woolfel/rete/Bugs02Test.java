@@ -298,4 +298,29 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 2.3: a number and a string of the same text do not share an alpha node
+
+    @Test
+    public void numberAndStringLiteralsDoNotShareANode() {
+        assertEquals(
+                "str|num|ostr|onum",
+                run(
+                        """
+                        (deftemplate t (slot x))
+                        (deftemplate u (slot x))
+                        (defrule num (t (x 1)) => (printout t "num" crlf))
+                        (defrule str (t (x "1")) => (printout t "str" crlf))
+                        (assert (t (x "1")))
+                        (fire)
+                        (assert (t (x 1)))
+                        (fire)
+                        (defrule onum (u (x 1|2)) => (printout t "onum" crlf))
+                        (defrule ostr (u (x "1"|"2")) => (printout t "ostr" crlf))
+                        (assert (u (x "2")))
+                        (fire)
+                        (assert (u (x 2)))
+                        (fire)
+                        """));
+    }
 }

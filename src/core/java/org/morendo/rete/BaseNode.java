@@ -167,6 +167,25 @@ public abstract class BaseNode implements Print {
     }
 
     /**
+     * A literal's text in a node's identity: text (a string or a symbol, which patterns match
+     * alike) in quotes, so that the number 1 and the string "1", which never match each other, do
+     * not share a node.
+     */
+    public static String valueKey(Object value) {
+        if (value instanceof CharSequence text) {
+            return "\"" + text + "\"";
+        }
+        if (value instanceof Object[] list) {
+            StringBuilder buf = new StringBuilder("(");
+            for (Object item : list) {
+                buf.append(valueKey(item)).append(' ');
+            }
+            return buf.append(')').toString();
+        }
+        return String.valueOf(value);
+    }
+
+    /**
      * toPPString should return a string format, but formatted nicely so it's easier for humans to
      * read. Chances are this method will be used in debugging mode, so the more descriptive the
      * string is, the easier it is to figure out what the node does.

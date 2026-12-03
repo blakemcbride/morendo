@@ -149,7 +149,7 @@ public class AlphaNode extends BaseAlpha2 {
     public String hashString() {
         if (this.hashstring == null) {
             this.hashstring =
-                    this.slot.getId() + ":" + this.operator + ":" + String.valueOf(this.slot.value);
+                    this.slot.getId() + ":" + this.operator + ":" + valueKey(this.slot.value);
         }
         return this.hashstring;
     }
