@@ -635,4 +635,25 @@ public class Bugs02Test {
                         (printout t (length$ (run-graph-query ?g g x)) crlf)
                         """));
     }
+
+    // ---- 6.4: query tests use CLIPS truth; a negated test passes the tuples it is false for
+
+    @Test
+    public void queryTestsUseClipsTruth() {
+        assertEquals(
+                "1 1|1",
+                run(
+                        """
+                        (deftemplate n (slot k) (slot v))
+                        (assert (n (k a) (v 5)))
+                        (assert (n (k a) (v 20)))
+                        (defquery q4 (declare (variables ?k)) (n (k ?k) (v ?v)) (not (> ?v 10)))
+                        (defquery q4b (declare (variables ?k)) (n (k ?k) (v ?v)) (test (not (< ?v 10))))
+                        (printout t (length$ (run-query q4 a)) " " (length$ (run-query q4b a)) crlf)
+                        (deftemplate m (slot k) (multislot items))
+                        (assert (m (k a) (items x y)))
+                        (defquery q5 (declare (variables ?k)) (m (k ?k) (items $?i)) (test (member$ y ?i)))
+                        (printout t (length$ (run-query q5 a)) crlf)
+                        """));
+    }
 }

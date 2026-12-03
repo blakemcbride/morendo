@@ -83,7 +83,8 @@ public class QueryTestNode extends QueryBaseJoin {
         if (!leftmem.containsKey(linx)) {
             this.setParameters(linx.getFacts());
             ReturnVector rv = this.func.executeFunction(engine, this.params);
-            if (rv.firstReturnValue().getBooleanValue()) {
+            // CLIPS truth: anything but FALSE (a list from member$, a number) is true
+            if (org.morendo.rete.functions.Truth.isTrue(rv)) {
                 BetaMemory bmem = new BetaMemoryImpl(linx, engine);
                 leftmem.put(bmem.getIndex(), bmem);
                 propogateAssert(linx, engine, mem);
@@ -99,7 +100,7 @@ public class QueryTestNode extends QueryBaseJoin {
 
     /** clear the memory */
     public void clear(WorkingMemory mem) {
-        mem.<Map<?, ?>>getBetaLeftMemory(this).clear();
+        mem.<Map<?, ?>>getQueryBetaMemory(this).clear();
     }
 
     protected void setParameters(Fact[] facts) {

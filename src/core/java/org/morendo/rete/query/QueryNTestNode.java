@@ -80,12 +80,12 @@ public class QueryNTestNode extends QueryBaseJoin {
         if (!leftmem.containsKey(linx)) {
             this.setParameters(linx.getFacts());
             ReturnVector rv = this.func.executeFunction(engine, this.params);
-            if (!rv.firstReturnValue().getBooleanValue()) {
+            // a tuple passes when the call is false, as (not (test ...)) in a rule; it used to
+            // pass only while no tuple at all had been false, so it was inverted and depended on
+            // the order of the facts
+            if (!org.morendo.rete.functions.Truth.isTrue(rv)) {
                 BetaMemory bmem = new BetaMemoryImpl(linx, engine);
                 leftmem.put(bmem.getIndex(), bmem);
-            }
-            // only propogate if left memories count is zero
-            if (leftmem.size() == 0) {
                 propogateAssert(linx, engine, mem);
             }
         }
@@ -102,7 +102,7 @@ public class QueryNTestNode extends QueryBaseJoin {
 
     /** clear the memory */
     public void clear(WorkingMemory mem) {
-        mem.<Map<?, ?>>getBetaLeftMemory(this).clear();
+        mem.<Map<?, ?>>getQueryBetaMemory(this).clear();
     }
 
     protected void setParameters(Fact[] facts) {
