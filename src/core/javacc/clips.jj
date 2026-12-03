@@ -1210,7 +1210,8 @@ void templateBody(List<Object> slots) :
     sl = new Slot(sname.image);
     sl.setId(sid);
     sl.setValueType(Slot.typeNamed(stype));
-    sl.setDefaultValue(defaultvalue);
+    // without a default a typed slot starts as CLIPS's: 0, 0.0 or "" (it was nil)
+    sl.setDefaultValue(defaultvalue != null ? defaultvalue : Slot.derivedDefault(stype));
     slots.add(sl);
     sname = null;
   }

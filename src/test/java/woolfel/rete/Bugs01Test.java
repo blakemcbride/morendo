@@ -1368,4 +1368,27 @@ public class Bugs01Test {
                         (printout t (fact-slot-value 2 x) " " (fact-slot-value 2 y) crlf)
                         """));
     }
+
+    // ---- 10.7: a typed slot without a default starts as in CLIPS (CLIPS 6.4 prints the same)
+
+    @Test
+    public void typedSlotsHaveCLIPSDefaults() {
+        assertEquals(
+                "0 0.0 [] nil 0 5 0|1 0.0 0|yes",
+                run(
+                        """
+                        (deftemplate t (slot i (type INTEGER)) (slot f (type FLOAT))
+                          (slot s (type STRING)) (slot u) (slot n (type NUMBER))
+                          (slot d (type INTEGER) (default 5)) (multislot m))
+                        (assert (t))
+                        (printout t (fact-slot-value 2 i) " " (fact-slot-value 2 f) " ["
+                          (fact-slot-value 2 s) "] " (fact-slot-value 2 u) " "
+                          (fact-slot-value 2 n) " " (fact-slot-value 2 d) " "
+                          (length$ (fact-slot-value 2 m)) crlf)
+                        (printout t (+ (fact-slot-value 2 i) 1) " " (fact-slot-value 2 f) " "
+                          (str-length (fact-slot-value 2 s)) crlf)
+                        (defrule r (t (i ?i&:(< ?i 1))) => (printout t "yes" crlf))
+                        (fire)
+                        """));
+    }
 }

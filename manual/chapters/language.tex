@@ -51,7 +51,10 @@ A template needs at least one slot. \fn{type} is one of \fn{INTEGER},
 \fn{OBJECT} slot, which is also what an untyped slot is. The type is used
 when comparing values (Section~\ref{sec:comparison}) and when a slot holds
 a time (Chapter~\ref{ch:temporal}). \fn{default} takes a number or a
-string and must come after \fn{type}. A \fn{multislot} holds a list of values and
+string and must come after \fn{type}. A slot with no default starts, as in
+CLIPS, at 0 when its type is \fn{INTEGER}, \fn{SHORT}, \fn{LONG} or
+\fn{NUMBER}, at 0.0 for \fn{FLOAT} and \fn{DOUBLE}, at \fn{""} for
+\fn{STRING}, and at \fn{nil} otherwise. A \fn{multislot} holds a list of values and
 takes neither type nor default; until it is given values it is the empty
 list.
 

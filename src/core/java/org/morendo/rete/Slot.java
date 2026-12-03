@@ -51,6 +51,23 @@ public class Slot extends BaseSlot {
     }
 
     /**
+     * The value a slot of the named type holds when neither the template nor the fact gives one, as
+     * in CLIPS: 0 for the integer types and NUMBER, 0.0 for FLOAT and DOUBLE, "" for STRING, and
+     * null (the slot stays nil) for any other type.
+     */
+    public static Object derivedDefault(String name) {
+        if (name == null) {
+            return null;
+        }
+        return switch (name) {
+            case "INTEGER", "SHORT", "LONG", "NUMBER" -> java.math.BigDecimal.ZERO;
+            case "FLOAT", "DOUBLE" -> new java.math.BigDecimal("0.0");
+            case "STRING" -> "";
+            default -> null;
+        };
+    }
+
+    /**
      * Create a new instance with a given name
      *
      * @param name
