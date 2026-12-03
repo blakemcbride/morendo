@@ -232,4 +232,27 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.3: a two-variable predicate that does not name the slot's variable
+
+    @Test
+    public void predicateOnTwoOtherVariablesComparesThem() {
+        assertEquals(
+                "r2 1 3 0|r3 1 9|r4 1 9",
+                run(
+                        """
+                        (deftemplate a (slot x) (slot z))
+                        (deftemplate b (slot y) (slot lo) (slot hi))
+                        (defrule r1 (a (x ?x) (z ?z)) (b (y ?y&:(> ?x ?z)))
+                          => (printout t "r1 " ?x " " ?z " " ?y crlf))
+                        (defrule r2 (a (x ?x)) (b (lo ?lo) (hi ?hi&:(> ?lo ?x)))
+                          => (printout t "r2 " ?x " " ?lo " " ?hi crlf))
+                        (defrule r3 (a (x ?x)) (b (y ?y&:(> ?y ?x))) => (printout t "r3 " ?x " " ?y crlf))
+                        (defrule r4 (a (x ?x)) (b (y ?y&:(< ?x ?y))) => (printout t "r4 " ?x " " ?y crlf))
+                        (assert (a (x 1) (z 5)))
+                        (assert (b (y 9) (lo 0) (hi 100)))
+                        (assert (b (y 0) (lo 3) (hi 0)))
+                        (fire)
+                        """));
+    }
 }

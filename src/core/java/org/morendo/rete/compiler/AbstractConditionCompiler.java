@@ -316,11 +316,16 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
     /** A predicate of exactly two plain variables, (< ?v ?o). */
     private static boolean isTwoVariables(PredicateConstraint pc) {
         List<?> params = pc.getParameters();
+        String own = pc.getVariableName();
+        // one of the two must be the slot's own variable: (b (y ?y&:(> ?x ?z))) compares two
+        // other variables, which only a call evaluates (it used to compare ?z with the slot)
         return params.size() == 2
                 && params.get(0) instanceof BoundParam a
                 && params.get(1) instanceof BoundParam b
                 && !a.getVariableName().startsWith("*")
-                && !b.getVariableName().startsWith("*");
+                && !b.getVariableName().startsWith("*")
+                && own != null
+                && (own.equals(a.getVariableName()) != own.equals(b.getVariableName()));
     }
 
     final Binding[] getBindings(Condition condition, Query query, int position) {
