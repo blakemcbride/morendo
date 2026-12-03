@@ -663,6 +663,17 @@ public class DefaultWM implements WorkingMemory {
         return !this.scopes.isEmpty() && this.scopes.peek().isRebound(name);
     }
 
+    public Object boundValue(String name) {
+        Object val = getBinding(name);
+        if (val == null
+                && !name.startsWith("*")
+                && !this.scopes.isEmpty()
+                && !this.scopes.peek().isBound(name)) {
+            throw new IllegalArgumentException("variable ?" + name + " is unbound");
+        }
+        return val;
+    }
+
     public Map<Object, Object> getDeffactMap() {
         return this.deffactMap;
     }

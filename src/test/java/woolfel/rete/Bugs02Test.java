@@ -1171,4 +1171,82 @@ public class Bugs02Test {
                                         (fire)
                                         """));
     }
+
+    // ---- 1.18: smaller compiler defects
+
+    @Test
+    public void temporalPatternsCompileLikePatterns() {
+        assertEquals(
+                "same 3|m 5|gt 1",
+                run(
+                        """
+                        (deftemplate go (slot n))
+                        (deftemplate p (slot a) (slot b) (multislot m))
+                        (defrule r (go) (temporal (declare ?tv (relative-time 100)) (p (a ?x) (b ?x)))
+                          => (printout t "same " ?x crlf))
+                        (defrule r2 (go) (temporal (declare ?tv (relative-time 100)) (p (m x ?y)))
+                          => (printout t "m " ?y crlf))
+                        (defrule r3 (go)
+                          (temporal (declare ?tv (relative-time 100)) (p (a ?x) (b ?y&:(> ?y ?x))))
+                          => (printout t "gt " ?x crlf))
+                        (assert (go))
+                        (assert (p (a 1) (b 2) (m x 5)))
+                        (assert (p (a 3) (b 3) (m y 6)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void queryPredicateJoinsCallTheFunction() {
+        assertEquals(
+                "1 1 2 2",
+                run(
+                        """
+                        (deftemplate aa (slot k) (slot x))
+                        (deftemplate bb (slot w) (slot z))
+                        (assert (aa (k k1) (x 5)))
+                        (assert (bb (w 5) (z 1)))
+                        (assert (bb (w 3) (z 9)))
+                        (defquery q9 (declare (variables ?k))
+                          (aa (k ?k) (x ?x)) (bb (w ?w&:(> (+ ?w 1) ?x))))
+                        (defquery q10 (declare (variables ?k))
+                          (aa (k ?k) (x ?x)) (bb (w ?w&:(<= ?x ?w 10))))
+                        (defquery q11 (declare (variables ?k))
+                          (aa (k ?k) (x ?x)) (bb (z ?z) (w ?w&:(> (+ ?w ?z) ?x))))
+                        (defquery q12 (declare (variables ?k))
+                          (aa (k ?k) (x ?x)) (bb (w ?w&:(< ?x (* ?w 2)))))
+                        (printout t (length$ (run-query q9 k1)) " " (length$ (run-query q10 k1))
+                          " " (length$ (run-query q11 k1)) " " (length$ (run-query q12 k1)) crlf)
+                        """));
+    }
+
+    @Test
+    public void unboundActionVariableAndUnknownDeffactsTemplate() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        run(
+                                """
+                                (deftemplate st (multislot items) (slot n))
+                                (defrule push ?f <- (st (n 3)) => (modify ?f (items x $?nothing y)))
+                                (assert (st (n 3)))
+                                (fire)
+                                """));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        run(
+                                """
+                                (deftemplate st (multislot items) (slot n))
+                                (defrule p (st (n 1)) => (assert (st (items x $?nothing y) (n 2))))
+                                (assert (st (n 1)))
+                                (fire)
+                                """));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> run("(deftemplate a (slot x))\n(deffacts d1 (zz (x 1)))"));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> run("(deftemplate a (slot x))\n(deffacts d2 (a (y 1)))"));
+    }
 }

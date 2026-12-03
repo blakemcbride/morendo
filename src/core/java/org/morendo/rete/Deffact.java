@@ -109,7 +109,8 @@ public class Deffact implements Fact {
                 for (int mdx = 0; mdx < mvals.length; mdx++) {
                     if (mvals[mdx] instanceof BoundParam) {
                         BoundParam bp = (BoundParam) mvals[mdx];
-                        bp.setResolvedValue(engine.getBinding(bp.getVariableName()));
+                        bp.setResolvedValue(
+                                engine.getWorkingMemory().boundValue(bp.getVariableName()));
                     } else if (mvals[mdx] instanceof FunctionParam2 fp2) {
                         // a call among the values, (l ?k (+ ?k 1))
                         fp2.setEngine(engine);
@@ -124,7 +125,7 @@ public class Deffact implements Fact {
                 } else {
                     // the fact an earlier firing left would be read first
                     bp.fact = null;
-                    bp.setResolvedValue(engine.getBinding(bp.getVariableName()));
+                    bp.setResolvedValue(engine.getWorkingMemory().boundValue(bp.getVariableName()));
                 }
             } else if (this.boundSlots[idx].value instanceof FunctionParam2 fp2) {
                 fp2.setEngine(engine);
@@ -139,7 +140,7 @@ public class Deffact implements Fact {
         for (Object v : values) {
             Object val = v;
             if (v instanceof BoundParam bp) {
-                val = engine.getBinding(bp.getVariableName());
+                val = engine.getWorkingMemory().boundValue(bp.getVariableName());
             } else if (v instanceof FunctionParam2 fp2) {
                 fp2.setEngine(engine);
                 val = fp2.evaluate();

@@ -28,4 +28,9 @@ public interface Scope {
     default boolean isRebound(String name) {
         return false;
     }
+
+    /** False when nothing in this scope binds the variable: no pattern and no (bind). */
+    default boolean isBound(String name) {
+        return true;
+    }
 }

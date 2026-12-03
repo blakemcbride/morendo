@@ -28,18 +28,11 @@ import org.morendo.rete.NotJoin;
 import org.morendo.rete.ObjectTypeNode;
 import org.morendo.rete.QueryCompiler;
 import org.morendo.rete.RuleCompiler;
-import org.morendo.rete.Template;
 import org.morendo.rete.TemporalEqNode;
 import org.morendo.rete.TemporalIntervalNode;
 import org.morendo.rete.exception.AssertException;
-import org.morendo.rule.AndLiteralConstraint;
-import org.morendo.rule.BoundConstraint;
 import org.morendo.rule.Condition;
-import org.morendo.rule.Constraint;
-import org.morendo.rule.LiteralConstraint;
 import org.morendo.rule.ObjectCondition;
-import org.morendo.rule.OrLiteralConstraint;
-import org.morendo.rule.PredicateConstraint;
 import org.morendo.rule.Rule;
 import org.morendo.rule.TemporalCondition;
 
@@ -74,53 +67,12 @@ public class TemporalConditionCompiler extends ObjectConditionCompiler {
             switchMatch = true;
         }
         if (otn != null) {
-            BaseAlpha first = null;
-            BaseAlpha previous = null;
-            BaseAlpha current = null;
-            Template templ = cond.getTemplate();
-
-            Constraint[] constrs = cond.getConstraints();
-            for (int idx = 0; idx < constrs.length; idx++) {
-                Constraint cnstr = constrs[idx];
-                if (cnstr instanceof LiteralConstraint literalConstraint) {
-                    current = ruleCompiler.compileConstraint(literalConstraint, templ, rule);
-                } else if (cnstr instanceof AndLiteralConstraint andLiteralConstraint) {
-                    current = ruleCompiler.compileConstraint(andLiteralConstraint, templ, rule);
-                } else if (cnstr instanceof OrLiteralConstraint orLiteralConstraint) {
-                    current = ruleCompiler.compileConstraint(orLiteralConstraint, templ, rule);
-                } else if (cnstr instanceof BoundConstraint boundConstraint) {
-                    ruleCompiler.compileConstraint(boundConstraint, templ, rule, position);
-                } else if (cnstr instanceof PredicateConstraint predicateConstraint) {
-                    BaseAlpha node =
-                            ruleCompiler.compileConstraint(
-                                    predicateConstraint, templ, rule, position);
-                    if (node == null) {
-                        // a predicate join makes no alpha node: nothing to chain
-                        continue;
-                    }
-                    current = node;
-                }
-                if (current == null) {
-                    continue;
-                }
-                // we add the node to the previous
-                if (first == null) {
-                    first = current;
-                    previous = current;
-                } else if (current != previous) {
-                    try {
-                        previous.addSuccessorNode(
-                                current, ruleCompiler.getEngine(), ruleCompiler.getMemory());
-                        // now set the previous to current
-                        previous = current;
-                    } catch (AssertException e) {
-                        // send an event
-                    }
-                }
-            }
-            if (first != null) {
-                attachAlphaNode(otn, first, cond);
-            }
+            // the alpha side is an ordinary pattern's: multifield sequences, a variable repeated
+            // in the pattern, predicates reading the pattern's other slots (it was compiled
+            // constraint by constraint, without them)
+            CompilerProvider.getInstance(ruleCompiler)
+                    .objectConditionCompiler
+                    .compile(condition, position, rule, alphaMemory);
         }
 
         if (switchMatch) {

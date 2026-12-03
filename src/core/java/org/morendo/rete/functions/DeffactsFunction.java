@@ -38,6 +38,16 @@ public class DeffactsFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean added = Boolean.FALSE;
         if (params != null && params.length == 1 && params[0].getValue() instanceof Deffacts dfs) {
+            // the templates and slots are checked now, as CLIPS does (an unknown one was an
+            // error only at the next reset)
+            for (org.morendo.rete.ValueParam[] entry : dfs.getFacts()) {
+                String template = entry[0].getStringValue();
+                if (!(engine.findTemplate(template) instanceof org.morendo.rete.Deftemplate t)) {
+                    throw new IllegalArgumentException(
+                            "deffacts " + dfs.getName() + ": unknown template " + template);
+                }
+                t.createFact((Object[]) entry[1].getValue(), -1);
+            }
             engine.getCurrentFocus().addDeffacts(dfs);
             added = Boolean.TRUE;
         } else {

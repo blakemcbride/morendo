@@ -358,45 +358,33 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                     }
                 }
             } else if (cst instanceof PredicateConstraint pc) {
-                if (pc.getValue() instanceof BoundParam) {
+                // as in a rule: an operator between the slot's variable and one other variable
+                // is a plain comparison, anything else calls the function with the tuple and the
+                // fact (three arguments or a literal compared the wrong values, and a nested
+                // call's direct variables read no row)
+                if (pc.getValue() instanceof BoundParam bpm) {
                     oc.setHasPredicateJoin(true);
-                    BoundParam bpm = (BoundParam) pc.getValue();
                     String var = bpm.getVariableName();
                     Operator op = ConversionUtils.getOperatorCode(pc.getFunctionName());
-                    // check and make sure the function isn't user defined
-                    if (op != Operator.USERDEFINED) {
-                        // if the first binding in the function is from the
-                        // object type
-                        // we reverse the operator
+                    if (op != Operator.USERDEFINED && isTwoVariables(pc)) {
+                        // if the first binding in the function is from the object type we
+                        // reverse the operator
                         if (pc.getParameters().get(0) != bpm)
                             op = ConversionUtils.getOppositeOperatorCode(op);
                         binds[idz] = query.copyPredicateBinding(var, op);
-                        ((Binding2) binds[idz]).setRightVariable(pc.getVariableName());
-                    } else {
-                        Binding2 b2 = (Binding2) query.copyPredicateBinding(var, op);
-                        if (b2 == null) {
+                        if (binds[idz] == null) {
                             continue;
                         }
+                        ((Binding2) binds[idz]).setRightVariable(pc.getVariableName());
+                    } else {
+                        Binding2 b2 = new Binding2(Operator.EQUAL);
                         binds[idz] = b2;
+                        b2.setVarName(var);
                         b2.setFunction(
                                 queryCompiler.getEngine().findFunction(pc.getFunctionName()));
-                        // the call's arguments read the tuple with the right fact appended, as
-                        // in a rule (it used to get no arguments and never matched)
-                        Parameter[] params = new Parameter[pc.getParameters().size()];
-                        params = pc.getParameters().toArray(params);
+                        Parameter[] params = callParameters(pc, query, position, tmpl);
                         b2.setParams(params);
-                        for (int px = 0; px < params.length; px++) {
-                            if (params[px] instanceof FunctionParam2 nested) {
-                                configureNestedFunctionParam(
-                                        nested, queryCompiler.getEngine(), query);
-                            } else if (params[px] instanceof BoundParam bp) {
-                                Binding binding = query.getBinding(bp.getVariableName());
-                                if (binding != null) {
-                                    bp.setRow(binding.getLeftRow());
-                                    bp.setColumn(binding.getLeftIndex());
-                                }
-                            }
-                        }
+                        b2.setRightVariable(pc.getVariableName());
                     }
                     binds[idz].setPredJoin(true);
                     int rinx = Constraint.columnOf(pc, tmpl);
@@ -405,27 +393,51 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                     tmpl.incrementColumnUseCount(pc.getName());
                     binds[idz].setRightIndex(rinx);
                 } else if (pc.getFunctionName() != null) {
-                    // this means there is a nested function
+                    // this means there is a nested function: a call, joined by calling it (a
+                    // hashed join read the binding's row, -1)
+                    oc.setHasPredicateJoin(true);
                     Binding2 bind2 = new Binding2(Operator.EQUAL);
                     binds[idz] = bind2;
                     Function f = queryCompiler.getEngine().findFunction(pc.getFunctionName());
                     bind2.setFunction(f);
                     bind2.setPredJoin(true);
-                    Parameter[] params = new Parameter[pc.getParameters().size()];
-                    params = pc.getParameters().toArray(params);
+                    Parameter[] params = callParameters(pc, query, position, tmpl);
                     bind2.setParams(params);
-                    for (int px = 0; px < params.length; px++) {
-                        if (params[px] instanceof FunctionParam2) {
-                            configureNestedFunctionParam(
-                                    (FunctionParam2) params[px], queryCompiler.getEngine(), query);
-                        }
-                    }
+                    int rinx = Constraint.columnOf(pc, tmpl);
+                    tmpl.incrementColumnUseCount(pc.getName());
+                    bind2.setRightIndex(rinx);
+                    bind2.setRightVariable(pc.getVariableName());
                 }
             }
         }
         return java.util.Arrays.stream(binds)
                 .filter(java.util.Objects::nonNull)
                 .toArray(Binding[]::new);
+    }
+
+    /**
+     * The arguments of a query's predicate join: variables of earlier patterns read their rows of
+     * the tuple, the slot's own variable and the pattern's other variables the fact appended to it,
+     * nested calls are configured the same way.
+     */
+    private Parameter[] callParameters(
+            PredicateConstraint pc, Query query, int position, Template tmpl) {
+        Parameter[] params = pc.getParameters().toArray(new Parameter[0]);
+        for (Parameter param : params) {
+            if (param instanceof FunctionParam2 nested) {
+                configureNestedFunctionParam(nested, queryCompiler.getEngine(), query);
+            } else if (param instanceof BoundParam bp) {
+                // a global has no binding: it is read when the join runs
+                Binding binding = query.getBinding(bp.getVariableName());
+                if (binding != null) {
+                    bp.setRow(binding.getLeftRow());
+                    bp.setColumn(binding.getLeftIndex());
+                }
+            }
+        }
+        pc.bindOwnVariable(params, position, Constraint.columnOf(pc, tmpl));
+        pc.bindLocalVariables(params, position);
+        return params;
     }
 
     protected void configureNestedFunctionParam(

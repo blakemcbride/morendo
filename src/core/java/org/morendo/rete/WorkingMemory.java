@@ -134,6 +134,13 @@ public interface WorkingMemory {
     /** True when (bind) gave the variable a new value in the scope running now. */
     public boolean isRebound(String name);
 
+    /**
+     * The value of a variable of the scope running now (a rule's actions), or an error when nothing
+     * binds it: a variable no pattern and no (bind) gave a value was read as nil, and in a
+     * multislot as an empty element.
+     */
+    public Object boundValue(String name);
+
     /** Puts MAIN in focus and forgets every pushed focus, as a reset does. */
     public void resetFocus();
 

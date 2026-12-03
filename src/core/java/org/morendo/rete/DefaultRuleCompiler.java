@@ -154,7 +154,9 @@ public class DefaultRuleCompiler implements RuleCompiler {
                     ce.setMessage(Messages.getString("RuleCompiler.assert.error")); // $NON-NLS-1$
                     this.notifyListener(ce);
                     log.debug(e.toString(), e);
+                    // as below: the nodes already attached go with the rule
                     this.pendingInputs.clear();
+                    currentMod.removeRule(rule, engine, engine.getWorkingMemory());
                     return false;
                 } catch (RuntimeException e) {
                     // a rule that fails half-way must leave nothing behind: its pending inputs
