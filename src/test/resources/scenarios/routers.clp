@@ -17,6 +17,6 @@
 (close)
 (open "target/routers_scenario.txt" in)
 (bind ?count 0)
-(while (neq (readline in) "EOF") do (bind ?count (+ ?count 1)))
+(while (neq (readline in) EOF) do (bind ?count (+ ?count 1)))
 (printout t "lines: " ?count crlf)
 (close in)

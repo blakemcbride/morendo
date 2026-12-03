@@ -807,4 +807,19 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 4.1: readline answers the symbol EOF at the end
+
+    @Test
+    public void readlineAnswersTheEofSymbol() {
+        assertEquals(
+                "TRUE TRUE TRUE",
+                run(
+                        """
+                        (open "/dev/null" in "r")
+                        (printout t (eq (readline in) EOF) " " (symbolp (readline in)) " "
+                          (eq (read in) EOF) crlf)
+                        (close in)
+                        """));
+    }
 }

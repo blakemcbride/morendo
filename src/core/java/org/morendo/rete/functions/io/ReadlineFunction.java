@@ -43,7 +43,12 @@ public class ReadlineFunction implements Function {
                         : "t";
         String line = engine.readLine(router);
         DefaultReturnVector ret = new DefaultReturnVector();
-        ret.addReturnValue(new DefaultReturnValue(ValueType.STRING, line == null ? "EOF" : line));
+        // at the end the symbol EOF, as read answers: the string "EOF" never equalled it
+        ret.addReturnValue(
+                line == null
+                        ? new DefaultReturnValue(
+                                ValueType.SYMBOL, org.morendo.rete.Symbol.of("EOF"))
+                        : new DefaultReturnValue(ValueType.STRING, line));
         return ret;
     }
 
