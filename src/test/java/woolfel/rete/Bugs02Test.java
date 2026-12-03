@@ -560,4 +560,22 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 2.7: a slot matched against a fact-address variable
+
+    @Test
+    public void slotMatchesAFactAddressVariable() {
+        assertEquals(
+                "linked 1",
+                run(
+                        """
+                        (deftemplate a (slot v))
+                        (deftemplate b (slot ref))
+                        (defrule mk ?f <- (a (v 1)) => (assert (b (ref ?f))))
+                        (defrule link ?f <- (a (v ?v)) (b (ref ?f)) => (printout t "linked " ?v crlf))
+                        (assert (a (v 1)))
+                        (assert (a (v 2)))
+                        (fire)
+                        """));
+    }
 }

@@ -243,6 +243,16 @@ public class Binding implements Cloneable {
     }
 
     /**
+     * The value this binding reads from a left tuple: the slot, or for a fact-address variable (?f
+     * &lt;- pattern, no column) the fact itself. A slot matched against such a variable used to
+     * read column -1 and throw on every assert.
+     */
+    public Object leftValue(Fact[] left) {
+        Fact fact = left[this.leftrow];
+        return this.leftIndex < 0 ? fact.base() : fact.getSlotValue(this.leftIndex);
+    }
+
+    /**
      * evaluate will extra the values from each side and evaluate it
      *
      * @param left
@@ -253,11 +263,9 @@ public class Binding implements Cloneable {
         // the same fact may match two patterns of a rule, as in CLIPS; the hashed joins never
         // refused it, so refusing it here made the two paths disagree
         if (negated) {
-            return Evaluate.evaluateNotEqual(
-                    left[leftrow].getSlotValue(leftIndex), right.getSlotValue(rightIndex));
+            return Evaluate.evaluateNotEqual(leftValue(left), right.getSlotValue(rightIndex));
         } else {
-            return Evaluate.evaluateEqual(
-                    left[leftrow].getSlotValue(leftIndex), right.getSlotValue(rightIndex));
+            return Evaluate.evaluateEqual(leftValue(left), right.getSlotValue(rightIndex));
         }
     }
 

@@ -76,9 +76,15 @@ public class Evaluate {
             case Number n -> numberKey(n);
             case Object o when isTemporal(o) -> temporalMillis(o);
             case Object o when o.getClass().isArray() -> listKey(o);
+            // a fact address is the fact, whichever object holds it (modify replaces the object
+            // and keeps the id)
+            case Fact f -> new FactKey(f.base().getFactId());
             default -> value;
         };
     }
+
+    /** A fact in {@link #key}: its id. */
+    private record FactKey(long id) {}
 
     /** A list compares field by field: its key is the list of the fields' keys. */
     private static Object listKey(Object array) {

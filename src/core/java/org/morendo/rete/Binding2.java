@@ -89,10 +89,7 @@ public class Binding2 extends Binding {
             ReturnVector rv = this.function.executeFunction(engine, funcParams);
             return org.morendo.rete.functions.Truth.isTrue(rv);
         } else if (left.length > leftrow) {
-            return Evaluate.evaluate(
-                    operator,
-                    left[leftrow].getSlotValue(leftIndex),
-                    right.getSlotValue(rightIndex));
+            return Evaluate.evaluate(operator, leftValue(left), right.getSlotValue(rightIndex));
         } else {
             return false;
         }

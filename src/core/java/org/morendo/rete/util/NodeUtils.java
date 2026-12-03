@@ -30,7 +30,7 @@ public class NodeUtils {
     public static Object[] getLeftValues(Binding[] binds, Fact[] facts) {
         Object[] vals = new Object[binds.length];
         for (int idx = 0; idx < binds.length; idx++) {
-            vals[idx] = facts[binds[idx].getLeftRow()].getSlotValue(binds[idx].getLeftIndex());
+            vals[idx] = binds[idx].leftValue(facts);
         }
         return vals;
     }
@@ -74,10 +74,7 @@ public class NodeUtils {
     public static BindValue[] getLeftBindValues(Binding[] binds, Fact[] facts) {
         BindValue[] vals = new BindValue[binds.length];
         for (int idx = 0; idx < binds.length; idx++) {
-            vals[idx] =
-                    new BindValue(
-                            facts[binds[idx].getLeftRow()].getSlotValue(binds[idx].getLeftIndex()),
-                            binds[idx].negated());
+            vals[idx] = new BindValue(binds[idx].leftValue(facts), binds[idx].negated());
         }
         return vals;
     }
