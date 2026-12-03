@@ -71,7 +71,7 @@ public class PrintFunction implements Function {
                             // a fact address prints as in CLIPS (it printed Deffact@...)
                             engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
                         } else {
-                            engine.writeMessage(v.toString(), output);
+                            engine.writeMessage(text(v), output);
                         }
                     } else {
                         rv.addReturnValue(
@@ -102,12 +102,20 @@ public class PrintFunction implements Function {
                     } else if (val instanceof org.morendo.rete.Fact fact) {
                         engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
                     } else {
-                        engine.writeMessage(val.toString(), output);
+                        engine.writeMessage(text(val), output);
                     }
                 }
             }
         }
         return rv;
+    }
+
+    /** A value as printout writes it: TRUE and FALSE in upper case, as CLIPS and (facts) do. */
+    private static String text(Object value) {
+        if (value instanceof Boolean b) {
+            return b ? "TRUE" : "FALSE";
+        }
+        return String.valueOf(value);
     }
 
     public void writeArray(Object[] arry, Rete engine, String output, boolean linebreak) {
@@ -116,7 +124,7 @@ public class PrintFunction implements Function {
             if (val instanceof Fact f) {
                 engine.writeMessage(f.toFactString() + " ", output);
             } else {
-                engine.writeMessage(arry[idz].toString() + " ", output);
+                engine.writeMessage(text(arry[idz]) + " ", output);
             }
             if (linebreak) {
                 engine.writeMessage(Constants.LINEBREAK, output);
@@ -132,7 +140,7 @@ public class PrintFunction implements Function {
             } else if (val.getClass().isArray()) {
                 writeArray((Object[]) val, engine, output, linebreak);
             } else {
-                engine.writeMessage(array.get(i).toString() + " ", output);
+                engine.writeMessage(text(array.get(i)) + " ", output);
             }
             if (linebreak) {
                 engine.writeMessage(Constants.LINEBREAK, output);

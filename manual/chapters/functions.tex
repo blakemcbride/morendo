@@ -286,7 +286,7 @@ token-match & (token-match <set> <string>) & Counts how many words of the text a
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, any other name a file opened with \fn{open}. \fn{crlf} ends a line. \\
+printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, any other name a file opened with \fn{open}. The symbol \fn{crlf} ends a line; strings are written without their quotes, booleans as \fn{TRUE} and \fn{FALSE}. \\
 open & (open <file> <router> ["r"|"w"|"a"]) & Opens a file under a router name for reading (the default), writing or appending. \\
 close & (close [<router>]) & Closes one file router, or all of them. \\
 readline & (readline [<router>]) & The next line from a file router, or from the terminal for \fn{t}; the symbol \fn{EOF} at the end. \\

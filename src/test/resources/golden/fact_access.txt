@@ -5,8 +5,8 @@ facts: 1
 next-node-id: 9
 == output ==
 a 5 x y 
-item 2 true false
-a false
+item 2 TRUE FALSE
+a FALSE
 ==> fire: Activation: show, id-2 AggrTime-*
 rule item 2 5
-exists after retract false
+exists after retract FALSE

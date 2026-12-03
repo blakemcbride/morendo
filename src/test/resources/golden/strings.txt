@@ -11,4 +11,4 @@ text and sym, A, 1.234568e+04, 0.500000
 id-7 4
 a1b ABC abc
 43 quoted sym
-true true
+TRUE TRUE

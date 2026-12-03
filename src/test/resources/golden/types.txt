@@ -4,10 +4,10 @@ rules: 3
 facts: 4
 next-node-id: 13
 == output ==
-truetruefalse truefalsefalse truefalse truefalsetruetruefalse
-3 -3 3.0 true true
+TRUETRUEFALSE TRUEFALSEFALSE TRUEFALSE TRUEFALSETRUETRUEFALSE
+3 -3 3.0 TRUE TRUE
 3 -3 11 1
-true false true false
+TRUE FALSE TRUE FALSE
 10 x
 5
 ==> fire: Activation: not-three, id-4 AggrTime-*

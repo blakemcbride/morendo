@@ -119,7 +119,7 @@ public class Bugs01Test {
     @Test
     public void andOrNotIfUseClipsTruth() {
         assertEquals(
-                "false true true false|false yes yes",
+                "FALSE TRUE TRUE FALSE|FALSE yes yes",
                 run(
                         """
                         (bind ?d FALSE)
@@ -385,7 +385,7 @@ public class Bugs01Test {
     public void hashedJoinsTypeNodeHashAndNotNilAgreeWithEvaluate() {
         assertEquals(
                 // eq tells a symbol (TRUE) from a string, as CLIPS does (5.18)
-                "joined 2|nil hit|has price|or 1|2|or 1|2|false true false false",
+                "joined 2|nil hit|has price|or 1|2|or 1|2|FALSE TRUE FALSE FALSE",
                 run(
                         """
                         (deftemplate a (slot v))
@@ -839,7 +839,7 @@ public class Bugs01Test {
     @Test
     public void mathFunctionsFollowClips() {
         assertEquals(
-                "3|-3|3.0|3000000000|-2|-1|true|true|3.5|2.0|1024.0|ab-|3|2|a |false|true",
+                "3|-3|3.0|3000000000|-2|-1|TRUE|TRUE|3.5|2.0|1024.0|ab-|3|2|a |FALSE|TRUE",
                 run(
                         """
                         (printout t (round 2.7) crlf)
@@ -878,7 +878,7 @@ public class Bugs01Test {
     @Test
     public void listFunctionsHandleIndexesAndPositions() {
         assertEquals(
-                "2|false|b c |3",
+                "2|FALSE|b c |3",
                 runLenient(
                         """
                         (printout t (member$ b (create$ a b)) crlf)
@@ -1473,15 +1473,14 @@ public class Bugs01Test {
         }
     }
 
-    // ---- 5.18: symbols and strings are distinct types (CLIPS 6.4 gives the same, but prints
-    // booleans in upper case)
+    // ---- 5.18: symbols and strings are distinct types (CLIPS 6.4 prints the same)
 
     @Test
     public void symbolsAndStringsAreDistinct() {
         assertEquals(
-                "a \"b c\" 3 4.5 nil \"q\\\"t\"|4|true true true"
-                        + "|false true true true false true true|true true true ABC true true"
-                        + "|x \"y z\" 1|true true true true|crlf|"
+                "a \"b c\" 3 4.5 nil \"q\\\"t\"|4|TRUE TRUE TRUE"
+                        + "|FALSE TRUE TRUE TRUE FALSE TRUE TRUE|TRUE TRUE TRUE ABC TRUE TRUE"
+                        + "|x \"y z\" 1|TRUE TRUE TRUE TRUE|crlf|"
                         + "f-1 (_initialFact)|f-2 (p (x red) (s \"red\") (m a \"b c\" 3) (u nil) )"
                         + "|for a total of 2|both|both",
                 run(
