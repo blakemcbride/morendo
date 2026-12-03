@@ -119,7 +119,8 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
                 } else if (cnstr instanceof OrLiteralConstraint orLiteralConstraint) {
                     current = ruleCompiler.compileConstraint(orLiteralConstraint, templ, util);
                 } else if (cnstr instanceof BoundConstraint bc) {
-                    BaseAlpha2 ifn = ruleCompiler.compileConstraint(bc, templ, util, position);
+                    BaseAlpha2 ifn =
+                            ruleCompiler.compileConstraint(bc, templ, util, position, local);
                     if (ifn != null) {
                         current = ifn;
                     }

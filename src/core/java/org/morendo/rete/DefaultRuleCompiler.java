@@ -460,6 +460,20 @@ public class DefaultRuleCompiler implements RuleCompiler {
      */
     public BaseAlpha2 compileConstraint(
             BoundConstraint cnstr, Template templ, Rule rule, int position) {
+        return compileConstraint(cnstr, templ, rule, position, java.util.Map.of());
+    }
+
+    /**
+     * As {@link #compileConstraint(BoundConstraint, Template, Rule, int)}; local maps the variables
+     * the pattern itself declares to their columns, which a variable of a negated pattern (never
+     * bound on the rule) is found in.
+     */
+    public BaseAlpha2 compileConstraint(
+            BoundConstraint cnstr,
+            Template templ,
+            Rule rule,
+            int position,
+            java.util.Map<String, Integer> local) {
         BaseAlpha2 current = null;
         if (rule.getBinding(cnstr.getVariableName()) == null) {
             // if the HashMap doesn't already contain the binding, we create
@@ -491,8 +505,16 @@ public class DefaultRuleCompiler implements RuleCompiler {
             IntraFactNode ifnode = new IntraFactNode(engine.nextNodeId());
             BoundConstraint first = cnstr.getFirstIFJ();
             Binding rightbind = (rule.getBinding((String) first.getValue()));
+            Integer column =
+                    rightbind != null
+                            ? Integer.valueOf(rightbind.getLeftIndex())
+                            : local.get((String) first.getValue());
+            if (column == null) {
+                throw new IllegalArgumentException(
+                        "variable ?" + first.getValue() + " is used before it is bound");
+            }
             Slot left = slotOf(cnstr, templ);
-            Slot right = slotAt(templ, rightbind.getLeftIndex());
+            Slot right = slotAt(templ, column);
             ifnode.setSlot(left);
             ifnode.setRightSlot(right);
             ifnode.incrementUseCount();

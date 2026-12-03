@@ -206,9 +206,10 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
             Object cst = Constraints.get(idz);
             if (cst instanceof BoundConstraint bc) {
                 Binding cpy = rule.copyBinding(bc.getVariableName());
-                if (cpy.getLeftRow() >= position) {
+                if (cpy == null || cpy.getLeftRow() >= position) {
                     // bound by this same pattern: an alpha node compares the two slots, and the
-                    // pattern's other joins stay
+                    // pattern's other joins stay. A variable of a negated pattern has no binding
+                    // on the rule at all (it is local to the pattern)
                     continue;
                 } else {
                     binds[idz] = cpy;

@@ -133,4 +133,24 @@ public class Bugs02Test {
                 """)
                         .replace("f-1 (_initialFact)|", ""));
     }
+
+    // ---- 1.5: a variable used twice in a negated pattern that is not the first condition
+
+    @Test
+    public void repeatedVariableInANotPatternCompiles() {
+        String rules =
+                """
+                (deftemplate go (slot n))
+                (deftemplate pair (slot a) (slot b))
+                (defrule r (go) (not (pair (a ?x) (b ?x))) => (printout t "no equal pair" crlf))
+                (defrule s (go) (not (pair (a ?a) (b ?b&~?a))) => (printout t "no unequal pair" crlf))
+                (defrule t (go) (not (and (pair (a ?a) (b ?b&~?a)) (go)))
+                  => (printout t "no unequal pair and go" crlf))
+                """;
+        assertEquals(
+                "no equal pair", run(rules + "(assert (pair (a 1) (b 2))) (assert (go)) (fire)"));
+        assertEquals(
+                "no unequal pair|no unequal pair and go",
+                run(rules + "(assert (pair (a 3) (b 3))) (assert (go)) (fire)"));
+    }
 }
