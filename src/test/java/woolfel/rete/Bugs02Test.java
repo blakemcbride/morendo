@@ -1495,4 +1495,53 @@ public class Bugs02Test {
                         (facts)
                         """));
     }
+
+    // ---- 3.10: deffacts and modules
+
+    @Test
+    public void deffactsBelongToTheirModule() {
+        assertEquals(
+                "f-1 (_initialFact)|f-2 (item (b 1) )|for a total of 2",
+                run(
+                        """
+                        (deftemplate item (slot a))
+                        (defmodule B)
+                        (deftemplate item (slot b))
+                        (deffacts stock (item (b 1)))
+                        (set-focus MAIN)
+                        (reset)
+                        (facts)
+                        """));
+        assertEquals(
+                "d1|d3|M2::d2|for a total of 3|(deffacts M2::d2|  (q (b 1)))|FALSE|TRUE"
+                        + "|f-1 (_initialFact)|f-2 (p (a 3) )|f-3 (q (b 1) )|for a total of 3",
+                run(
+                        """
+                        (deftemplate p (slot a))
+                        (deffacts d1 (p (a 1)) (p (a 2)))
+                        (defmodule M2)
+                        (deftemplate M2::q (slot b))
+                        (deffacts M2::d2 (q (b 1)))
+                        (deffacts MAIN::d3 (p (a 3)))
+                        (list-deffacts)
+                        (ppdeffacts d2)
+                        (printout t (undeffacts d1) crlf)
+                        (printout t (undeffacts MAIN::d1) crlf)
+                        (reset)
+                        (facts)
+                        """));
+        // a deffacts that fails at reset does not stop the others
+        assertEquals(
+                "slot i of template t takes INTEGER, not abc|f-1 (_initialFact)|f-2 (p (a 3) )"
+                        + "|for a total of 2",
+                run(
+                        """
+                        (deftemplate t (slot i (type INTEGER)))
+                        (deftemplate p (slot a))
+                        (deffacts bad (t (i abc)))
+                        (deffacts good (p (a 3)))
+                        (reset)
+                        (facts)
+                        """));
+    }
 }

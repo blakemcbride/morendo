@@ -181,7 +181,10 @@ at~1 when no objects are asserted. Every rule matches the new facts
 afresh, including rules without a left-hand side, so a rule file that
 ends with \fn{(reset)} and \fn{(fire)} runs the same way each time it is
 loaded. Slot values may be literals, global variables or calls, evaluated
-at each reset.
+at each reset. A deffacts belongs to the focus module, or to \fn{M} when
+it is named \fn{M::name}, and its templates are found from that module;
+they and their slots are checked when it is defined. A deffacts whose
+facts fail at a reset is reported and the others are still asserted.
 
 \begin{lstlisting}[style=shell]
 Morendo> (deftemplate person (slot name) (slot age))

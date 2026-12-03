@@ -88,7 +88,7 @@ setgen & (setgen <integer>) & Sets the number the next \fn{gensym} uses. \\
 set-strategy & (set-strategy depth|breadth|recency) & Selects the conflict-resolution strategy of every module; returns the previous name. \\
 spool & (spool <name> <file>), (spool off <name>) & Copies engine output to a file until switched off. Alias: \fn{dribble}. \\
 system & (system <value>+) & Runs the arguments, joined with spaces, as a command of the operating system's shell; prints its output and returns the exit code. \\
-undeffacts & (undeffacts <name>) & Removes a deffacts; facts already asserted stay. \\
+undeffacts & (undeffacts <name>) & Removes a deffacts; facts already asserted stay. Here and in \fn{ppdeffacts} a bare name is looked up in the focus module, \fn{M::name} in module \fn{M}. \\
 undefrule & (undefrule <name>) & Removes a rule. A rule name, here and in \fn{ppdefrule}, \fn{refresh} and \fn{rule-matches}, is looked up in the focus module; \fn{M::name} names a rule of module \fn{M}. \\
 undeftemplate & (undeftemplate <name>) & Removes a template. \\
 unprofile & (unprofile <what>+) & Turns profiling off (same words as \fn{profile}). \\

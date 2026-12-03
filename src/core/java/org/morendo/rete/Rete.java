@@ -603,6 +603,19 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         return getCurrentFocus().findRules(name);
     }
 
+    /**
+     * The deffacts a written name denotes: {@code M::name} in module M, a bare name in the focus
+     * module; null when there is none.
+     */
+    public @Nullable Deffacts findDeffacts(String name) {
+        int sep = name.indexOf("::");
+        if (sep > 0) {
+            Module mod = findModule(name.substring(0, sep));
+            return mod == null ? null : mod.getDeffacts(name.substring(sep + 2));
+        }
+        return getCurrentFocus().getDeffacts(name);
+    }
+
     /** The first of {@link #findRules}, or null. */
     public @Nullable Rule findRule(String name) {
         List<Rule> rules = findRules(name);
@@ -662,6 +675,11 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      */
     public @Nullable Template findTemplate(String name) {
         return this.templates.findTemplate(name);
+    }
+
+    /** {@link #findTemplate(String)} as seen from a module instead of the focus. */
+    public @Nullable Template findTemplate(String name, Module from) {
+        return this.templates.findTemplate(name, from);
     }
 
     // -------- method for declaring an object ------------------ //
@@ -1576,10 +1594,20 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     /** Asserts the facts of every deffacts, module by module, and returns how many. */
     public int assertDeffacts() throws AssertException {
         int count = 0;
+        // one deffacts that fails does not stop the others (an error that was not an
+        // AssertException stopped the reset, and the objects were not asserted again)
+        List<String> errors = new ArrayList<>();
         for (Module mod : this.workingMem.getModules()) {
-            for (Deffacts dfs : mod.getAllDeffacts()) {
-                count += dfs.assertFacts(this);
+            for (Deffacts dfs : new ArrayList<>(mod.getAllDeffacts())) {
+                try {
+                    count += dfs.assertFacts(this);
+                } catch (AssertException | RuntimeException e) {
+                    errors.add(e.getMessage());
+                }
             }
+        }
+        if (!errors.isEmpty()) {
+            throw new AssertException(String.join(Constants.LINEBREAK, errors));
         }
         return count;
     }

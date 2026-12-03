@@ -21,6 +21,7 @@ import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffacts;
 import org.morendo.rete.Function;
+import org.morendo.rete.Module;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -38,17 +39,27 @@ public class DeffactsFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean added = Boolean.FALSE;
         if (params != null && params.length == 1 && params[0].getValue() instanceof Deffacts dfs) {
+            // M::name belongs to module M (the name kept M::, and the deffacts went to the
+            // focus); a bare name to the focus
+            Module mod = engine.getCurrentFocus();
+            int sep = dfs.getName().indexOf("::");
+            if (sep > 0) {
+                String modName = dfs.getName().substring(0, sep);
+                mod = engine.findModule(modName);
+                if (mod == null) {
+                    mod = engine.addModule(modName, false);
+                }
+                dfs =
+                        new Deffacts(
+                                dfs.getName().substring(sep + 2), dfs.getComment(), dfs.getFacts());
+            }
+            dfs.setModule(mod);
             // the templates and slots are checked now, as CLIPS does (an unknown one was an
             // error only at the next reset)
             for (org.morendo.rete.ValueParam[] entry : dfs.getFacts()) {
-                String template = entry[0].getStringValue();
-                if (!(engine.findTemplate(template) instanceof org.morendo.rete.Deftemplate t)) {
-                    throw new IllegalArgumentException(
-                            "deffacts " + dfs.getName() + ": unknown template " + template);
-                }
-                t.createFact((Object[]) entry[1].getValue(), -1);
+                dfs.templateOf(engine, entry).createFact((Object[]) entry[1].getValue(), -1);
             }
-            engine.getCurrentFocus().addDeffacts(dfs);
+            mod.addDeffacts(dfs);
             added = Boolean.TRUE;
         } else {
             engine.writeMessage(

@@ -39,7 +39,7 @@ public class PPDeffactsFunction implements Function {
         Boolean found = Boolean.FALSE;
         if (params != null) {
             for (Parameter p : params) {
-                Deffacts dfs = engine.getCurrentFocus().getDeffacts(p.getStringValue());
+                Deffacts dfs = engine.findDeffacts(p.getStringValue());
                 if (dfs != null) {
                     engine.writeMessage(dfs.toPPString() + Constants.LINEBREAK, "t");
                     found = Boolean.TRUE;

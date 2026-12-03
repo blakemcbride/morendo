@@ -36,7 +36,13 @@ public class UndeffactsFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean removed = Boolean.FALSE;
         if (params != null && params.length == 1) {
-            removed = engine.getCurrentFocus().removeDeffacts(params[0].getStringValue()) != null;
+            // M::name names a deffacts of module M; a bare name one of the focus module
+            org.morendo.rete.Deffacts dfs = engine.findDeffacts(params[0].getStringValue());
+            if (dfs != null && dfs.getModule() != null) {
+                removed = dfs.getModule().removeDeffacts(dfs.getName()) != null;
+            } else if (dfs != null) {
+                removed = engine.getCurrentFocus().removeDeffacts(dfs.getName()) != null;
+            }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, removed));

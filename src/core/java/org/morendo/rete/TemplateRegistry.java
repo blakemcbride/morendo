@@ -49,6 +49,14 @@ public class TemplateRegistry {
 
     /** Finds a template by name in any module, the main module last. */
     public Template findTemplate(String name) {
+        return findTemplate(name, engine.getWorkingMemory().getCurrentFocus());
+    }
+
+    /**
+     * A template by name as seen from a module: {@code MODULE::name} in that module, a bare name in
+     * the module, MAIN, then every module.
+     */
+    public Template findTemplate(String name, Module from) {
         WorkingMemory memory = engine.getWorkingMemory();
         String moduleName = null;
         if (name.indexOf("::") > 0) {
@@ -60,7 +68,7 @@ public class TemplateRegistry {
             Module mod = memory.findModule(moduleName);
             return mod == null ? null : mod.getTemplate(name);
         }
-        Template tmpl = memory.getCurrentFocus().getTemplate(name);
+        Template tmpl = from.getTemplate(name);
         if (tmpl == null) {
             tmpl = memory.getMain().getTemplate(name);
         }

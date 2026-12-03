@@ -32,6 +32,9 @@ public final class Deffacts {
     private final String comment;
     private final List<ValueParam[]> facts;
 
+    /** The module the deffacts belongs to: its templates are found from there. */
+    private Module module = null;
+
     public Deffacts(String name, String comment, List<ValueParam[]> facts) {
         this.name = name;
         this.comment = comment == null ? "" : comment;
@@ -40,6 +43,28 @@ public final class Deffacts {
 
     public String getName() {
         return this.name;
+    }
+
+    public Module getModule() {
+        return this.module;
+    }
+
+    public void setModule(Module module) {
+        this.module = module;
+    }
+
+    /** The template of an entry, found from the deffacts' module (it was the focus at reset). */
+    public Deftemplate templateOf(Rete engine, ValueParam[] entry) {
+        String template = entry[0].getStringValue();
+        Template tmpl =
+                this.module != null
+                        ? engine.findTemplate(template, this.module)
+                        : engine.findTemplate(template);
+        if (!(tmpl instanceof Deftemplate dt)) {
+            throw new IllegalArgumentException(
+                    "deffacts " + this.name + ": unknown template " + template);
+        }
+        return dt;
     }
 
     public String getComment() {
@@ -58,12 +83,7 @@ public final class Deffacts {
     public int assertFacts(Rete engine) throws AssertException {
         int count = 0;
         for (ValueParam[] entry : this.facts) {
-            String template = entry[0].getStringValue();
-            Deftemplate tmpl = (Deftemplate) engine.findTemplate(template);
-            if (tmpl == null) {
-                throw new AssertException(
-                        "deffacts " + this.name + ": unknown template " + template);
-            }
+            Deftemplate tmpl = templateOf(engine, entry);
             Deffact fact = (Deffact) tmpl.createFact((Object[]) entry[1].getValue(), -1);
             if (fact.hasBinding()) {
                 fact.resolveValues(engine, null);
@@ -78,7 +98,11 @@ public final class Deffacts {
     /** The construct as it could be read back. */
     public String toPPString() {
         StringBuilder buf = new StringBuilder();
-        buf.append("(deffacts ").append(this.name);
+        buf.append("(deffacts ");
+        if (this.module != null && !Constants.MAIN_MODULE.equals(this.module.getModuleName())) {
+            buf.append(this.module.getModuleName()).append("::");
+        }
+        buf.append(this.name);
         if (!this.comment.isEmpty()) {
             buf.append(" \"").append(this.comment).append('"');
         }
