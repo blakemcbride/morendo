@@ -287,6 +287,19 @@ public class Defquery implements Query, org.morendo.rete.Scope {
         Object[] values = new Object[parameters == null ? 0 : parameters.length];
         this.parameterValues.clear();
         List<String> names = new ArrayList<>(this.queryParameterNodeMap.keySet());
+        if (values.length != names.size()) {
+            // one value per declared variable: with too few the last run's values were used,
+            // and extra ones were ignored
+            throw new IllegalArgumentException(
+                    "query "
+                            + this.getName()
+                            + " takes "
+                            + names.size()
+                            + " value"
+                            + (names.size() == 1 ? "" : "s")
+                            + ", not "
+                            + values.length);
+        }
         for (int i = 0; i < values.length; i++) {
             values[i] = parameters[i].getValue(engine, org.morendo.rete.ValueType.OBJECT);
             if (i < names.size()) {

@@ -1994,4 +1994,25 @@ public class Bugs02Test {
         }
         assertEquals(0, account.listenerCount());
     }
+
+    // ---- 6.6: query definition and parameters
+
+    @Test
+    public void queryParameters() {
+        String q8 =
+                """
+                (deftemplate n (slot k) (slot v))
+                (assert (n (k a) (v 5)))
+                (assert (n (k a) (v 20)))
+                (defquery q8 (declare (variables ?lim)) (n (k ?k) (v ?v)) (test (> ?v ?lim)))
+                """;
+        assertEquals(
+                "1 2",
+                run(
+                        q8
+                                + "(printout t (length$ (run-query q8 10)) \" \" (length$"
+                                + " (run-query q8 1)) crlf)"));
+        assertThrows(RuntimeException.class, () -> run(q8 + "(run-query q8)"));
+        assertThrows(RuntimeException.class, () -> run(q8 + "(run-query q8 1 2)"));
+    }
 }

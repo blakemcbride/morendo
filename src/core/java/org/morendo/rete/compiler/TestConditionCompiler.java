@@ -139,6 +139,14 @@ public class TestConditionCompiler implements ConditionCompiler {
                 BoundParam bpm = (BoundParam) oldpm[ipm];
                 // now we need to resolve and setup the BoundParam
                 Binding b = query.getBinding(bpm.getVariableName());
+                if (b == null) {
+                    // a query parameter no pattern binds, or a global: read through the query's
+                    // scope when the test runs (it threw NullPointerException at definition)
+                    BoundParam unbound = new BoundParam();
+                    unbound.setVariableName(bpm.getVariableName());
+                    pms[ipm] = unbound;
+                    continue;
+                }
                 BoundParam newpm =
                         new BoundParam(
                                 b.getLeftRow(),

@@ -90,7 +90,8 @@ fact, when they all hold, and none otherwise.
 
 \fn{exists}, \fn{only} and \fn{multiple} (section~\ref{sec:ces})
 work in a query as in a rule. An \fn{exists} or \fn{multiple} adds no
-fact to the tuple; an \fn{only} adds the one fact it found:
+fact to the tuple, except as the first condition, where the tuple starts
+with the first fact it found; an \fn{only} adds the one fact it found:
 
 \begin{lstlisting}[style=shell]
 Morendo> (deftemplate order (slot who) (slot item))
