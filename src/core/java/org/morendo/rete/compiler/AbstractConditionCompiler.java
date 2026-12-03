@@ -17,6 +17,7 @@
 package org.morendo.rete.compiler;
 
 import org.morendo.rete.BaseJoin;
+import org.morendo.rete.BaseNode;
 import org.morendo.rete.Binding;
 import org.morendo.rete.Binding2;
 import org.morendo.rete.BoundParam;
@@ -36,6 +37,7 @@ import org.morendo.rete.Template;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.query.QueryBaseJoin;
 import org.morendo.rete.query.QueryObjTypeNode;
+import org.morendo.rete.query.QueryQuantifierJoin;
 import org.morendo.rule.BoundConstraint;
 import org.morendo.rule.Condition;
 import org.morendo.rule.Constraint;
@@ -73,6 +75,38 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
      * is to connect it to the parent on the right. For the right side, if the objectCondition
      * doesn't have any nodes, we attach it to the objectType node.
      */
+    /**
+     * A query's exists, only or multiple as its first condition (or its only one): a quantifier
+     * join with no left input, fed by the pattern's nodes or the template's node, which passes on
+     * the matching fact as row 0. It is the condition's last node, and a deferred join of the
+     * query, run after the facts are in.
+     */
+    final void compileFirstQuantifier(
+            ObjectCondition cond, Query query, QueryQuantifierJoin.Kind kind)
+            throws AssertException {
+        Rete engine = queryCompiler.getEngine();
+        QueryQuantifierJoin join = new QueryQuantifierJoin(engine.nextNodeId(), kind, true);
+        BaseNode last = cond.getLastNode();
+        if (last != null) {
+            queryCompiler.attachJoinNode(last, join);
+        } else {
+            queryCompiler
+                    .findQueryObjTypeNode(cond.getTemplate())
+                    .addSuccessorNode(join, engine, engine.getWorkingMemory());
+        }
+        cond.addNode(join);
+        query.addJoinNode(join);
+    }
+
+    /** A query's exists, only or multiple after its first condition. */
+    final QueryBaseJoin compileQuantifierJoin(
+            ObjectCondition cond, int position, Query query, QueryQuantifierJoin.Kind kind) {
+        QueryQuantifierJoin join =
+                new QueryQuantifierJoin(queryCompiler.getEngine().nextNodeId(), kind, false);
+        join.setBindings(getBindings(cond, query, position));
+        return join;
+    }
+
     public final void connectJoinNode(
             Condition previousCondition,
             Condition condition,

@@ -69,6 +69,12 @@ public final class ExistCondition extends ObjectCondition {
         return CompilerProvider.getInstance(ruleCompiler).existConditionCompiler;
     }
 
+    /** A query has its own join for the element (it used to be compiled as a plain pattern). */
+    @Override
+    public ConditionCompiler getCompiler(org.morendo.rete.QueryCompiler queryCompiler) {
+        return CompilerProvider.getInstance(queryCompiler).existConditionCompiler;
+    }
+
     public static ExistCondition newExistCondition(ObjectCondition cond) {
         ExistCondition exc = new ExistCondition();
         exc.constraints = cond.constraints;

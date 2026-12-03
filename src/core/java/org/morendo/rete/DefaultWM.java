@@ -21,16 +21,10 @@ import org.apache.logging.log4j.Logger;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.query.QueryCubeQueryJoin;
-import org.morendo.rete.query.QueryExistJoin;
-import org.morendo.rete.query.QueryExistNeqJoin;
 import org.morendo.rete.query.QueryHashedEqJoin;
 import org.morendo.rete.query.QueryHashedEqNot;
 import org.morendo.rete.query.QueryHashedNeqJoin;
 import org.morendo.rete.query.QueryHashedNeqNot;
-import org.morendo.rete.query.QueryMultipleJoin;
-import org.morendo.rete.query.QueryMultipleNeqJoin;
-import org.morendo.rete.query.QueryOnlyJoin;
-import org.morendo.rete.query.QueryOnlyNeqJoin;
 import org.morendo.rete.strategies.Strategies;
 
 import java.lang.reflect.InvocationTargetException;
@@ -625,20 +619,12 @@ public class DefaultWM implements WorkingMemory {
         if (val != null) {
             return (T) val;
         } else {
-            if (key instanceof QueryHashedEqJoin
-                    || key instanceof QueryHashedEqNot
-                    || key instanceof QueryExistJoin
-                    || key instanceof QueryOnlyJoin
-                    || key instanceof QueryMultipleJoin) {
+            if (key instanceof QueryHashedEqJoin || key instanceof QueryHashedEqNot) {
                 String mname = "hnode" + ((BaseNode) key).nodeID;
                 HashedAlphaMemoryImpl alpha = new HashedAlphaMemoryImpl(mname, engine);
                 this.queryRightMemories.put(key, alpha);
                 return (T) alpha;
-            } else if (key instanceof QueryHashedNeqJoin
-                    || key instanceof QueryHashedNeqNot
-                    || key instanceof QueryExistNeqJoin
-                    || key instanceof QueryOnlyNeqJoin
-                    || key instanceof QueryMultipleNeqJoin) {
+            } else if (key instanceof QueryHashedNeqJoin || key instanceof QueryHashedNeqNot) {
                 String mname = "hneq" + ((BaseNode) key).nodeID;
                 HashedNeqAlphaMemory alpha = new HashedNeqAlphaMemory(mname, engine);
                 this.queryRightMemories.put(key, alpha);

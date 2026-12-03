@@ -70,6 +70,12 @@ public final class MultipleCondition extends ObjectCondition {
         return CompilerProvider.getInstance(ruleCompiler).multipleConditionCompiler;
     }
 
+    /** A query has its own join for the element (it used to be compiled as a plain pattern). */
+    @Override
+    public ConditionCompiler getCompiler(org.morendo.rete.QueryCompiler queryCompiler) {
+        return CompilerProvider.getInstance(queryCompiler).multipleConditionCompiler;
+    }
+
     public static MultipleCondition newMultipleCondition(ObjectCondition cond) {
         MultipleCondition multiple = new MultipleCondition();
         multiple.constraints = cond.constraints;

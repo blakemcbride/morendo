@@ -1283,4 +1283,75 @@ public class Bugs01Test {
                         (fire)
                         """));
     }
+
+    // ---- 7.14: exists, only and multiple in a defquery
+
+    @Test
+    public void queriesTakeExistsOnlyAndMultiple() {
+        assertEquals(
+                "exists 2|only 1 3 8|multiple 1 2|pred 2|other 3|first 3 6|any 1 0|one 1 0"
+                        + "|then 3|again 2|after 1 0|not 1 3|[ERROR] defgraphquery gq: exists,"
+                        + " only and multiple are not supported in graph queries|graph refused",
+                runLenient(
+                        """
+                        (deftemplate customer (slot name) (slot region))
+                        (deftemplate order (slot customer) (slot item))
+                        (assert (customer (name ann) (region east)))
+                        (assert (customer (name bob) (region east)))
+                        (assert (customer (name cy) (region east)))
+                        (assert (customer (name dan) (region west)))
+                        (assert (order (customer ann) (item x)))
+                        (assert (order (customer ann) (item y)))
+                        (assert (order (customer bob) (item z)))
+                        (defquery q-exists (declare (variables ?r))
+                          (customer (name ?n) (region ?r)) (exists (order (customer ?n))))
+                        (defquery q-only (declare (variables ?r))
+                          (customer (name ?n) (region ?r)) (only (order (customer ?n))))
+                        (defquery q-multiple (declare (variables ?r))
+                          (customer (name ?n) (region ?r)) (multiple (order (customer ?n))))
+                        (defquery q-pred (declare (variables ?r))
+                          (customer (name ?n) (region ?r))
+                          (exists (order (customer ?c&:(eq ?c ?n)))))
+                        (defquery q-other (declare (variables ?r))
+                          (customer (name ?n) (region ?r)) (exists (order (customer ~?n))))
+                        (defquery q-first (declare (variables ?r))
+                          (exists (order (customer ann))) (customer (region ?r)))
+                        (defquery q-any (declare (variables ?c)) (exists (order (customer ?c))))
+                        (defquery q-one (declare (variables ?c)) (only (order (customer ?c))))
+                        (defquery q-then (declare (variables ?r))
+                          (customer (name ?n) (region ?r)) (exists (order (customer ?n)))
+                          (order (customer ?n) (item ?i)))
+                        (defquery q-not (declare (variables ?r))
+                          (customer (name ?n) (region ?r)) (exists (order (customer ?n)))
+                          (not (order (customer ?n) (item y))))
+                        (printout t "exists " (length$ (run-query q-exists east)) crlf)
+                        (bind ?o (run-query q-only east))
+                        (printout t "only " (length$ ?o) " "
+                          (fact-index (nth$ 1 (nth$ 1 ?o))) " "
+                          (fact-index (nth$ 2 (nth$ 1 ?o))) crlf)
+                        (bind ?m (run-query q-multiple east))
+                        (printout t "multiple " (length$ ?m) " "
+                          (fact-index (nth$ 1 (nth$ 1 ?m))) crlf)
+                        (printout t "pred " (length$ (run-query q-pred east)) crlf)
+                        (printout t "other " (length$ (run-query q-other east)) crlf)
+                        (bind ?f (run-query q-first east))
+                        (printout t "first " (length$ ?f) " "
+                          (fact-index (nth$ 1 (nth$ 1 ?f))) crlf)
+                        (printout t "any " (length$ (run-query q-any ann)) " "
+                          (length$ (run-query q-any dan)) crlf)
+                        (printout t "one " (length$ (run-query q-one bob)) " "
+                          (length$ (run-query q-one ann)) crlf)
+                        (printout t "then " (length$ (run-query q-then east)) crlf)
+                        (printout t "again " (length$ (run-query q-exists east)) crlf)
+                        (retract 8)
+                        (printout t "after " (length$ (run-query q-exists east)) " "
+                          (length$ (run-query q-only east)) crlf)
+                        (assert (order (customer bob) (item z)))
+                        (bind ?n (run-query q-not east))
+                        (printout t "not " (length$ ?n) " "
+                          (fact-index (nth$ 1 (nth$ 1 ?n))) crlf)
+                        (defgraphquery gq (declare (variables ?x)) (exists (Node (id ?x))))
+                        (printout t "graph refused" crlf)
+                        """));
+    }
 }

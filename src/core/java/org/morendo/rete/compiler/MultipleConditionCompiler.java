@@ -29,11 +29,7 @@ import org.morendo.rete.MultiplePredJoin;
 import org.morendo.rete.ObjectTypeNode;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.query.QueryBaseJoin;
-import org.morendo.rete.query.QueryMultipleFrst;
-import org.morendo.rete.query.QueryMultipleFuncJoin;
-import org.morendo.rete.query.QueryMultipleJoin;
-import org.morendo.rete.query.QueryMultipleNeqJoin;
-import org.morendo.rete.query.QueryObjTypeNode;
+import org.morendo.rete.query.QueryQuantifierJoin;
 import org.morendo.rule.Condition;
 import org.morendo.rule.MultipleCondition;
 import org.morendo.rule.ObjectCondition;
@@ -95,26 +91,10 @@ public class MultipleConditionCompiler extends AbstractConditionCompiler {
         cond.addNode(bjoin);
     }
 
+    /** The query's first condition: a quantifier join with no left input. */
     public void compileFirstJoin(Condition condition, Query query) throws AssertException {
-        BaseJoin bjoin = new MultipleJoinFrst(queryCompiler.getEngine().nextNodeId());
-        MultipleCondition cond = (MultipleCondition) condition;
-        BaseNode base = cond.getLastNode();
-        if (base != null) {
-            if (base instanceof BaseAlpha baseAlphaValue) {
-                (baseAlphaValue).addSuccessorNode(bjoin, queryCompiler.getEngine(), null);
-            } else if (base instanceof BaseJoin baseJoinValue) {
-                (baseJoinValue).addSuccessorNode(bjoin, queryCompiler.getEngine(), null);
-            }
-        } else {
-            // the rule doesn't have a literal constraint so we need to add
-            // ExistJoinFrst as a child
-            QueryObjTypeNode otn = queryCompiler.findObjectTypeNode(cond.getTemplateName());
-            otn.addSuccessorNode(bjoin, queryCompiler.getEngine(), null);
-        }
-        // important, do not call this before ExistJoinFrst is added
-        // if it's called first, the arraylist will return index
-        // out of bound, since there's nothing in the list
-        cond.addNode(bjoin);
+        compileFirstQuantifier(
+                (ObjectCondition) condition, query, QueryQuantifierJoin.Kind.MULTIPLE);
     }
 
     /**
@@ -139,18 +119,8 @@ public class MultipleConditionCompiler extends AbstractConditionCompiler {
 
     public QueryBaseJoin compileJoin(
             Condition condition, int position, Query query, Condition previousCond) {
-        MultipleCondition exc = (MultipleCondition) condition;
-        Binding[] binds = getBindings(exc, query, position);
-        QueryBaseJoin joinNode = null;
-        if (exc.isHasPredicateJoin()) {
-            joinNode = new QueryMultipleFuncJoin(queryCompiler.getEngine().nextNodeId());
-        } else if (exc.isHasNotEqual()) {
-            joinNode = new QueryMultipleNeqJoin(queryCompiler.getEngine().nextNodeId());
-        } else {
-            joinNode = new QueryMultipleJoin(queryCompiler.getEngine().nextNodeId());
-        }
-        joinNode.setBindings(binds);
-        return joinNode;
+        return compileQuantifierJoin(
+                (ObjectCondition) condition, position, query, QueryQuantifierJoin.Kind.MULTIPLE);
     }
 
     @Override
@@ -184,27 +154,9 @@ public class MultipleConditionCompiler extends AbstractConditionCompiler {
     }
 
     public void compileSingleCE(Query query) throws AssertException {
-        Condition[] conds = query.getConditions();
-        Condition condition = conds[0];
-        MultipleCondition cond = (MultipleCondition) condition;
-        BaseNode base = cond.getLastNode();
-        QueryBaseJoin bjoin = new QueryMultipleFrst(queryCompiler.getEngine().nextNodeId());
-        if (base != null) {
-            if (base instanceof BaseAlpha) {
-                ((BaseAlpha) base).addSuccessorNode(bjoin, queryCompiler.getEngine(), null);
-            } else if (base instanceof BaseJoin) {
-                ((BaseJoin) base).addSuccessorNode(bjoin, queryCompiler.getEngine(), null);
-            }
-        } else {
-            // the rule doesn't have a literal constraint so we need to add
-            // ExistJoinFrst as a child
-            QueryObjTypeNode otn = queryCompiler.findObjectTypeNode(cond.getTemplateName());
-            otn.addSuccessorNode(bjoin, queryCompiler.getEngine(), null);
-        }
-        // important, do not call this before ExistJoinFrst is added
-        // if it's called first, the arraylist will return index
-        // out of bound, since there's nothing in the list
-        cond.addNode(bjoin);
-        query.addJoinNode(bjoin);
+        compileFirstQuantifier(
+                (ObjectCondition) query.getConditions()[0],
+                query,
+                QueryQuantifierJoin.Kind.MULTIPLE);
     }
 }

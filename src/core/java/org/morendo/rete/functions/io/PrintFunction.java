@@ -28,8 +28,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
-import java.util.ArrayList;
-
 /**
  * @author Peter Lin
  *     <p>PrintFucntion is pretty simple. It can any number of parameters and print it.
@@ -65,8 +63,8 @@ public class PrintFunction implements Function {
                         if (v.getClass().isArray()) {
                             Object[] ary = (Object[]) v;
                             writeArray(ary, engine, output, false);
-                        } else if (v instanceof ArrayList) {
-                            writeList((ArrayList<?>) v, engine, output, false);
+                        } else if (v instanceof java.util.List<?> list) {
+                            writeList(list, engine, output, false);
                         } else if (v instanceof org.morendo.rete.Fact fact) {
                             // a fact address prints as in CLIPS (it printed Deffact@...)
                             engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
@@ -95,6 +93,9 @@ public class PrintFunction implements Function {
                     } else if (val.getClass().isArray()) {
                         Object[] ary = (Object[]) val;
                         writeArray(ary, engine, output, false);
+                    } else if (val instanceof java.util.List<?> list) {
+                        // a query's results, as from a bound variable (it printed Java's text)
+                        writeList(list, engine, output, false);
                     } else if (val instanceof org.morendo.rete.Fact fact) {
                         engine.writeMessage("<Fact-" + fact.getFactId() + ">", output);
                     } else {
@@ -120,7 +121,7 @@ public class PrintFunction implements Function {
         }
     }
 
-    public void writeList(ArrayList<?> array, Rete engine, String output, boolean linebreak) {
+    public void writeList(java.util.List<?> array, Rete engine, String output, boolean linebreak) {
         for (int i = 0; i < array.size(); i++) {
             Object val = array.get(i);
             if (val instanceof Fact f) {

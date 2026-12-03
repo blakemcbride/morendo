@@ -124,6 +124,17 @@ public class GraphQueryCompiler implements QueryCompiler {
      * don't the next rule won't compile correctly.
      */
     public boolean addQuery(Query query) {
+        for (Condition con : query.getConditions()) {
+            if (con instanceof ExistCondition
+                    || con instanceof OnlyCondition
+                    || con instanceof MultipleCondition) {
+                // a graph query does not run deferred joins (a defquery does)
+                throw new IllegalArgumentException(
+                        "defgraphquery "
+                                + query.getName()
+                                + ": exists, only and multiple are not supported in graph queries");
+            }
+        }
         query.resolveTemplates(engine);
         this.currentQuery = (GraphQuery) query;
         QueryRootNode queryRoot = engine.getRootNode().createQueryRoot(engine);

@@ -101,18 +101,6 @@ public class DefaultQueryCompiler implements QueryCompiler {
      * don't the next rule won't compile correctly.
      */
     public boolean addQuery(Query query) {
-        for (Condition con : query.getConditions()) {
-            if (con instanceof ExistCondition
-                    || con instanceof OnlyCondition
-                    || con instanceof MultipleCondition) {
-                // the query side of these elements was never wired up; refuse them rather than
-                // answer as if they were plain patterns
-                throw new IllegalArgumentException(
-                        "defquery "
-                                + query.getName()
-                                + ": exists, only and multiple are not supported in queries");
-            }
-        }
         query.resolveTemplates(engine);
         this.currentQuery = (Defquery) query;
         QueryRootNode queryRoot = engine.getRootNode().createQueryRoot(engine);
@@ -489,14 +477,22 @@ public class DefaultQueryCompiler implements QueryCompiler {
         constraint.bindLocalVariables(parameters);
     }
 
-    /** The row each condition's fact takes in the query's tuples: positive patterns add one. */
+    /**
+     * The row each condition's fact takes in the query's tuples, as in a rule: a positive pattern
+     * and an only add one; an exists or multiple adds none, except as the first condition of
+     * several, whose join passes on the matching fact as row 0.
+     */
     static int[] queryRows(Condition[] conds) {
         int[] rows = new int[conds.length];
         int counter = 0;
         for (int idx = 0; idx < conds.length; idx++) {
             rows[idx] = counter;
             if (conds[idx] instanceof ObjectCondition oc && !oc.getNegated()) {
-                counter++;
+                boolean quantifier =
+                        oc instanceof ExistCondition || oc instanceof MultipleCondition;
+                if (!quantifier || (idx == 0 && conds.length > 1)) {
+                    counter++;
+                }
             }
         }
         return rows;

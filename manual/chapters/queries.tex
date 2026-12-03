@@ -83,6 +83,34 @@ f-3 (guest (name "b") (hobby "x") ) f-2 (guest (name "a") (hobby "x") )
 f-2 (guest (name "a") (hobby "x") ) f-3 (guest (name "b") (hobby "x") )
 \end{lstlisting}
 
+\fn{exists}, \fn{only} and \fn{multiple} (section~\ref{sec:ces})
+work in a query as in a rule. An \fn{exists} or \fn{multiple} adds no
+fact to the tuple; an \fn{only} adds the one fact it found:
+
+\begin{lstlisting}[style=shell]
+Morendo> (deftemplate order (slot who) (slot item))
+true
+Morendo> (assert (order (who "a") (item "pen")))
+4
+Morendo> (assert (order (who "a") (item "ink")))
+5
+Morendo> (assert (order (who "b") (item "pad")))
+6
+Morendo> (defquery buyers (declare (variables ?h))
+  (guest (name ?n) (hobby ?h))
+  (exists (order (who ?n))))
+true
+Morendo> (defquery one-order (declare (variables ?h))
+  (guest (name ?n) (hobby ?h))
+  (only (order (who ?n))))
+true
+Morendo> (run-query buyers "x")
+f-2 (guest (name "a") (hobby "x") )
+f-3 (guest (name "b") (hobby "x") )
+Morendo> (run-query one-order "x")
+f-3 (guest (name "b") (hobby "x") ) f-6 (order (who "b") (item "pad") )
+\end{lstlisting}
+
 A query's facts are those in working memory at the time it runs; unlike
 a rule it keeps no activation, and its network is emptied before every
 run, so running it again after facts change gives the new answer.

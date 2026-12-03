@@ -55,6 +55,12 @@ public final class OnlyCondition extends ObjectCondition {
         return CompilerProvider.getInstance(ruleCompiler).onlyConditionCompiler;
     }
 
+    /** A query has its own join for the element (it used to be compiled as a plain pattern). */
+    @Override
+    public ConditionCompiler getCompiler(org.morendo.rete.QueryCompiler queryCompiler) {
+        return CompilerProvider.getInstance(queryCompiler).onlyConditionCompiler;
+    }
+
     public static OnlyCondition newOnlyCondition(ObjectCondition cond) {
         OnlyCondition only = new OnlyCondition();
         only.constraints = cond.constraints;

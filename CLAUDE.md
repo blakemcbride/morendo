@@ -270,6 +270,11 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   used in several patterns has one `QueryParameterNode` per pattern (`Defquery.parameterNodes`);
   a predicate relating two patterns compiles to a `QueryFuncJoin`, not an alpha node. Bound
   constraints that are not parameters produce no node at all.
+- `exists`, `only` and `multiple` in a `defquery` compile to one deferred join,
+  `rete/query/QueryQuantifierJoin` (a `QueryBaseNot`, run by `executeJoin` once the facts are in,
+  in definition order with the not joins); as the first condition it has no left input and passes
+  the first matching fact as row 0. Query rows follow the rule's (`DefaultQueryCompiler.queryRows`).
+  `defgraphquery` refuses them (graph queries run no deferred joins).
 - `(slot ?x&~?y)` parses as an intra-fact chain; `ObjectConditionCompiler.expandCrossPatternBindings`
   turns the entries whose variable another pattern bound into ordinary (negated) bound
   constraints, i.e. join bindings.
