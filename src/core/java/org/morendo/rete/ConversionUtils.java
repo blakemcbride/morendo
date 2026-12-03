@@ -487,6 +487,25 @@ public class ConversionUtils {
                 + magnitude;
     }
 
+    /**
+     * A list as CLIPS prints it: in parentheses, strings quoted, a fact as {@code <Fact-n>}. A
+     * primitive array (from a bean) is taken element by element.
+     */
+    public static String formatList(Object list) {
+        Object[] items = (Object[]) Defclass.boxArray(list);
+        StringBuilder buf = new StringBuilder("(");
+        for (int i = 0; i < items.length; i++) {
+            if (i > 0) {
+                buf.append(' ');
+            }
+            buf.append(
+                    items[i] instanceof Fact fact
+                            ? "<Fact-" + fact.getFactId() + ">"
+                            : formatSlot(items[i]));
+        }
+        return buf.append(')').toString();
+    }
+
     public static String formatSlot(Object s) {
         if (s != null) {
             if (s instanceof Boolean) {

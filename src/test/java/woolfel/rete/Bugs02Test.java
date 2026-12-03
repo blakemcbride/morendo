@@ -1669,4 +1669,46 @@ public class Bugs02Test {
                         (facts)
                         """));
     }
+
+    // ---- 4.4: printout of a list
+
+    @Test
+    public void printoutOfAList() {
+        assertEquals(
+                "[(a \"b c\" 3)]|(a nil b)|()|(<Fact-2> 2.5)",
+                run(
+                        """
+                        (printout t "[" (create$ a "b c" 3) "]" crlf)
+                        (bind ?l (create$ a nil b))
+                        (printout t ?l crlf (create$) crlf)
+                        (deftemplate t (slot x))
+                        (bind ?f (assert (t (x 1))))
+                        (defrule r ?g <- (t) => (printout t (create$ ?g 2.50) crlf))
+                        (fire)
+                        """));
+    }
+
+    /** A bean with a primitive array property. */
+    public static class ArrayBean {
+        public int[] getXs() {
+            return new int[] {1, 2};
+        }
+    }
+
+    @Test
+    public void printoutOfAPrimitiveArray() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(ArrayBean.class, "ab");
+            engine.assertObject(new ArrayBean(), null, false, false);
+            assertEquals(
+                    "(1 2)|(1 2)",
+                    load(
+                            engine,
+                            "(defrule p (ab (xs $?x)) ?o <- (ab) => (printout t ?x crlf"
+                                    + " (fact-slot-value ?o xs) crlf))\n(fire)\n"));
+        } finally {
+            engine.close();
+        }
+    }
 }

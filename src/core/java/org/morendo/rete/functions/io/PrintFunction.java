@@ -61,8 +61,10 @@ public class PrintFunction implements Function {
                     Object v = engine.getBinding(bp.getVariableName());
                     if (v != null) {
                         if (v.getClass().isArray()) {
-                            Object[] ary = (Object[]) v;
-                            writeArray(ary, engine, output, false);
+                            // as CLIPS: (a "b c" 3); it printed a b c 3 with a trailing space,
+                            // and a bean's primitive array threw ClassCastException
+                            engine.writeMessage(
+                                    org.morendo.rete.ConversionUtils.formatList(v), output);
                         } else if (v instanceof java.util.List<?> list) {
                             writeList(list, engine, output, false);
                         } else if (org.morendo.rete.Symbol.is(v, Constants.CRLF)) {
@@ -94,8 +96,8 @@ public class PrintFunction implements Function {
                     } else if (val instanceof String string) {
                         engine.writeMessage(string, output);
                     } else if (val.getClass().isArray()) {
-                        Object[] ary = (Object[]) val;
-                        writeArray(ary, engine, output, false);
+                        engine.writeMessage(
+                                org.morendo.rete.ConversionUtils.formatList(val), output);
                     } else if (val instanceof java.util.List<?> list) {
                         // a query's results, as from a bound variable (it printed Java's text)
                         writeList(list, engine, output, false);

@@ -177,7 +177,7 @@ public class Bugs01Test {
     @Test
     public void createMixesTypesAndFlattens() {
         assertEquals(
-                "a 1 |3|a b c|b",
+                "(a 1)|3|a b c|b",
                 run(
                         """
                         (printout t (create$ a 1) crlf)
@@ -839,7 +839,7 @@ public class Bugs01Test {
     @Test
     public void mathFunctionsFollowClips() {
         assertEquals(
-                "3|-3|3.0|3000000000|-2|-1|TRUE|TRUE|3.5|2.0|1024.0|ab-|3|2|a |FALSE|TRUE",
+                "3|-3|3.0|3000000000|-2|-1|TRUE|TRUE|3.5|2.0|1024.0|ab-|3|2|(a)|FALSE|TRUE",
                 run(
                         """
                         (printout t (round 2.7) crlf)
@@ -878,7 +878,7 @@ public class Bugs01Test {
     @Test
     public void listFunctionsHandleIndexesAndPositions() {
         assertEquals(
-                "2|FALSE|b c |3",
+                "2|FALSE|(b c)|3",
                 runLenient(
                         """
                         (printout t (member$ b (create$ a b)) crlf)
