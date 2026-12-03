@@ -13,10 +13,10 @@ or behaves differently. It is written against \Morendo\ \version.
 \item COOL is absent: \fn{definstances}, \fn{defclass} with slots,
   \fn{defmessage-handler}, \fn{send}, \fn{defgeneric} and \fn{defmethod}.
   \fn{defclass} in \Morendo\ declares a Java class as a template.
-\item A template takes \fn{type} and \fn{default} on a slot and nothing
-  else: no \fn{extends}, \fn{allowed-values}, \fn{range},
-  \fn{cardinality} or \fn{default-dynamic}, and a default is a number or
-  a string.
+\item A template takes \fn{type} and \fn{default} on a slot or a
+  multislot and nothing else: no \fn{extends}, \fn{allowed-values},
+  \fn{range}, \fn{cardinality} or \fn{default-dynamic}, and a slot's
+  default is a number or a string.
 \item \fn{defmodule} takes no \fn{export} or \fn{import} lists; every
   template is visible from every module, and \fn{defmodule} makes the
   new module current.
