@@ -1773,4 +1773,24 @@ public class Bugs02Test {
                         (printout t (str-cat (create$ a b)) crlf)
                         """));
     }
+
+    // ---- 4.8: only FALSE is false, in if and while alike; eq compares text exactly
+
+    @Test
+    public void onlyFalseIsFalse() {
+        assertEquals(
+                "yes 3 3 yes no no|FALSE FALSE TRUE TRUE",
+                run(
+                        """
+                        (bind ?a 0)
+                        (while "" do (bind ?a (+ ?a 1)) (if (> ?a 2) then (break)))
+                        (bind ?b 0)
+                        (while (create$ a) (bind ?b (+ ?b 1)) (if (> ?b 2) then (break)))
+                        (printout t (if "FALSE" then yes else no) " " ?a " " ?b " "
+                          (if nil then yes else no) " " (if (sym-cat FALSE) then yes else no)
+                          " " (if FALSE then yes else no) crlf)
+                        (printout t (eq "true" "TRUE") " " (eq True TRUE) " " (eq TRUE true)
+                          " " (eq (sym-cat TRUE) TRUE) crlf)
+                        """));
+    }
 }

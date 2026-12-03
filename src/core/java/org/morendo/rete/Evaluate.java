@@ -177,7 +177,24 @@ public class Evaluate {
                 && (isLexeme(left) || isLexeme(right))) {
             return false;
         }
+        // text exactly: patterns take "true" in any case for TRUE (a Java boolean's text), eq
+        // does not ((eq "true" "TRUE") and (eq True TRUE) were TRUE)
+        if (isText(left) && isText(right)) {
+            return text(left).equals(text(right));
+        }
         return evaluateEqual(left, right);
+    }
+
+    private static boolean isText(Object value) {
+        return value instanceof String || value instanceof Symbol || value instanceof Boolean;
+    }
+
+    /** The text eq compares: a boolean as the symbol TRUE or FALSE. */
+    private static String text(Object value) {
+        if (value instanceof Boolean b) {
+            return b ? "TRUE" : "FALSE";
+        }
+        return value instanceof Symbol s ? s.name() : (String) value;
     }
 
     private static boolean isLexeme(Object value) {

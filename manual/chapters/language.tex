@@ -32,7 +32,8 @@ summarizes the grammar formally.
 \item \textbf{Booleans} are \fn{TRUE}/\fn{FALSE} or \fn{true}/\fn{false};
   the null value is the symbol \fn{nil} (lower case). It is a value like any
   other: a variable may hold it, it prints as \fn{nil}, and it is true in
-  a condition (only \fn{FALSE} is false). A Java property set to \fn{nil}
+  a condition (only \fn{FALSE} is false, in \fn{if} and \fn{while} alike:
+  the string \fn{"FALSE"} and \fn{""} are true). A Java property set to \fn{nil}
   becomes \fn{null}.
 \item \textbf{Reserved words} include the construct names and the words
   used inside them (\fn{slot}, \fn{declare}, \fn{salience}, \fn{not},

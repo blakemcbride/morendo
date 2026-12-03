@@ -4,6 +4,7 @@ import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.Symbol;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
@@ -24,9 +25,9 @@ public final class Truth {
             return b;
         } else if (value instanceof ReturnVector rv) {
             return rv.size() > 0 && isTrue(rv.firstReturnValue().getValue());
-        } else if (value instanceof CharSequence s) {
-            // a string or a symbol
-            return !s.toString().equalsIgnoreCase("false");
+        } else if (value instanceof Symbol s) {
+            // as in CLIPS only the symbol FALSE is false: a string "FALSE" is true
+            return !s.name().equals("FALSE");
         }
         return true;
     }

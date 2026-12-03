@@ -10,6 +10,7 @@ import org.morendo.rete.ReturnValue;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.functions.Truth;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -35,20 +36,15 @@ final class Control {
         return param == null ? null : param.getValue();
     }
 
-    /** True for TRUE/true, a non-null non-false value, and a return vector whose first value is. */
+    /**
+     * The truth of a condition, as if takes it (Truth): only FALSE is false. A string "FALSE", ""
+     * and nil stopped a while loop, and so did any value of a call but TRUE.
+     */
     static boolean isTrue(Object value) {
-        if (value instanceof ReturnVector rv) {
-            return rv.size() > 0 && rv.firstReturnValue().getBooleanValue();
-        } else if (value instanceof ReturnValue rval) {
-            return rval.getBooleanValue();
-        } else if (value instanceof Boolean b) {
-            return b;
-        } else if (value instanceof CharSequence s) {
-            // a string or a symbol
-            String text = s.toString();
-            return !("false".equalsIgnoreCase(text) || "nil".equals(text) || text.isEmpty());
+        if (value instanceof ReturnValue rval) {
+            return Truth.isTrue(rval.getValue());
         }
-        return value != null;
+        return Truth.isTrue(value);
     }
 
     /** Runs the body arguments in order; a break or return unwinds through here. */

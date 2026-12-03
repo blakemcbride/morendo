@@ -42,7 +42,7 @@ defstrategy & (defstrategy <classname>) & Instantiates a user class implementing
 deftemplate & (deftemplate <name> (slot <name> [(type T)] [(default v)])+) & Declares a template. Grammar construct. \\
 duplicate & (duplicate ?<fact> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed. \\
 echo & (echo <value>+) & Echoes its arguments. \\
-eq & (eq <value>+) & True if all arguments are equal. \\
+eq & (eq <value>+) & True if all arguments are equal: a string never equals a symbol, and text compares exactly (\fn{(eq "true" "TRUE")} is false). \\
 eval & (eval <string>) & Evaluates CLIPS text held in a string. \\
 exit & (exit) & Closes the engine; the shell then ends. Does not call \fn{System.exit}. \\
 fact-count & (fact-count) & Number of facts in working memory. \\
