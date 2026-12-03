@@ -88,11 +88,15 @@ public final class OrExpansion {
             }
         }
         String base = rule.getName();
+        // M::r: the members are named M::r&1 ... so the compiler puts them in M, where the
+        // module prefix is taken off their names; the group's name is r, as they are found by
+        int sep = base.indexOf("::");
+        String group = sep > 0 ? base.substring(sep + 2) : base;
         Defrule[] result = new Defrule[members.size()];
         for (int i = 0; i < result.length; i++) {
             Defrule member = members.get(i);
             member.setName(base + "&" + (i + 1));
-            member.setOrGroup(base, i + 1);
+            member.setOrGroup(group, i + 1);
             member.setSourceText(source);
             result[i] = member;
         }

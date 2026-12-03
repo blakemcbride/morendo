@@ -1081,4 +1081,24 @@ public class Bugs02Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.15: an or rule written M::r is the group r of module M
+
+    @Test
+    public void orRuleInAModuleIsNamedWithoutTheModule() {
+        assertEquals(
+                "new|TRUE|FALSE",
+                run(
+                        """
+                        (defmodule M)
+                        (deftemplate a (slot x))
+                        (defrule M::r (or (a (x 1)) (a (x 2))) => (printout t "old" crlf))
+                        (defrule M::r (a (x 1)) => (printout t "new" crlf))
+                        (assert (a (x 1)))
+                        (fire)
+                        (defrule M::s (or (a (x 1)) (a (x 2))) => (printout t "s" crlf))
+                        (printout t (undefrule s) crlf)
+                        (printout t (undefrule s) crlf)
+                        """));
+    }
 }
