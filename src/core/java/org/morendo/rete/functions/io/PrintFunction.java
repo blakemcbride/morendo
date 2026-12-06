@@ -18,7 +18,6 @@ package org.morendo.rete.functions.io;
 
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
-import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Function;
@@ -58,7 +57,7 @@ public class PrintFunction implements Function {
             for (int idx = 1; idx < params.length; idx++) {
                 if (params[idx] instanceof BoundParam) {
                     BoundParam bp = (BoundParam) params[idx];
-                    Object v = engine.getBinding(bp.getVariableName());
+                    Object v = engine.getWorkingMemory().boundValue(bp.getVariableName());
                     if (v != null) {
                         if (v.getClass().isArray()) {
                             // as CLIPS: (a "b c" 3); it printed a b c 3 with a trailing space,
@@ -76,14 +75,7 @@ public class PrintFunction implements Function {
                             engine.writeMessage(text(v), output);
                         }
                     } else {
-                        rv.addReturnValue(
-                                new DefaultReturnValue(
-                                        ValueType.STRING,
-                                        "Error: Variable "
-                                                + bp.getVariableName()
-                                                + " is not bound"));
-                        rv.addReturnValue(
-                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
+                        engine.writeMessage("nil", output);
                     }
                 } else {
                     // evaluate once: a nested call may have side effects

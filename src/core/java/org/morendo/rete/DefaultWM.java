@@ -752,13 +752,16 @@ public class DefaultWM implements WorkingMemory {
 
     public Object boundValue(String name) {
         Object val = getBinding(name);
-        if (val == null
-                && !name.startsWith("*")
-                && !this.scopes.isEmpty()
-                && !this.scopes.peek().isBound(name)) {
+        if (val == null && !isBound(name)) {
             throw new IllegalArgumentException("variable ?" + name + " is unbound");
         }
         return val;
+    }
+
+    public boolean isBound(String name) {
+        return this.scopes.isEmpty() || name.startsWith("*")
+                ? getDefglobals().isDefined(name)
+                : this.scopes.peek().isBound(name);
     }
 
     public Map<Object, Object> getDeffactMap() {

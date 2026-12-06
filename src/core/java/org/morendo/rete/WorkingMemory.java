@@ -161,6 +161,9 @@ public interface WorkingMemory {
      */
     public Object boundValue(String name);
 
+    /** Whether the variable has a value where the engine is now, were it null. */
+    boolean isBound(String name);
+
     /** Puts MAIN in focus and forgets every pushed focus, as a reset does. */
     public void resetFocus();
 

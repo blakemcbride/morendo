@@ -1711,4 +1711,36 @@ public class Bugs03Test {
                 """)
                         .trim());
     }
+
+    // ---- 4.10: a variable without a value is an error wherever it is read
+
+    @Test
+    public void readingAnUnboundVariableIsAnError() {
+        String facts = "(deftemplate a (slot x))\n(assert (a (x 1)))\n";
+        for (String wrong :
+                new String[] {
+                    "(defrule r (a) => (printout t \"w\" ?never))\n(fire)",
+                    "(defrule r (a) => (printout t (str-cat \"a\" ?never)))\n(fire)",
+                    "(defrule r (a) => (if (eq ?never 1) then (printout t yes)))\n(fire)",
+                    "(defrule r (exists (a (x ?x))) => (printout t ?x))\n(fire)",
+                    "(deffunction g () (str-cat \"g\" ?zz))\n(g)",
+                    "(deffunction g () ?zz)\n(printout t (g))",
+                    "(str-cat \"top\" ?zz)",
+                    "(printout t ?zz)",
+                    "(printout t ?*zz*)"
+                }) {
+            RuntimeException e =
+                    assertThrows(RuntimeException.class, () -> run(facts + wrong), wrong);
+            assertTrue(e.getMessage().contains("unbound"), wrong + ": " + e.getMessage());
+        }
+        // foreach and defglobal take the variable itself
+        assertEquals(
+                "ab 3",
+                run(
+                        """
+                        (defglobal ?*new* = 3)
+                        (foreach ?e (create$ a b) (printout t ?e))
+                        (printout t " " ?*new* crlf)
+                        """));
+    }
 }

@@ -33,7 +33,7 @@ any-eq & (any-eq <value> <value>+) & True if any of the other values equals the 
 assert & (assert (<template> (<slot> <value>)*)+) & Asserts one or more facts; returns the id of the last. Grammar construct: the facts are written inline. \\
 assert-string & (assert-string <string>) & Asserts the fact the string writes, \fn{"(order (id 1))"}; returns its id. \\
 assert-\br{}temporal & (assert-temporal (<template> ...)) & Like \fn{assert}, but the fact is a temporal fact (Chapter~\ref{ch:temporal}). \\
-bind & (bind ?<var> <expr>) & Binds a variable and returns the value (\fn{\$?x} and \fn{?x} are one variable); \fn{(bind ?*g* <expr>)} sets a global. \fn{(bind ?x)} takes the value away: the variable is unbound, or has the value of its pattern, parameter or defglobal again. \\
+bind & (bind ?<var> <expr>) & Binds a variable and returns the value (\fn{\$?x} and \fn{?x} are one variable); \fn{(bind ?*g* <expr>)} sets a global. \fn{(bind ?x)} takes the value away: the variable is unbound, or has the value of its pattern, parameter or defglobal again. Reading an unbound variable is an error. \\
 clear-\br{}focus-\br{}stack & (clear-focus-stack) & Empties the focus stack; \fn{MAIN} stays in focus. \\
 clear & (clear [objects | deffacts]) & Removes every fact, rule, template, deffacts, deffunction and defglobal and resets the fact counter; \fn{objects} removes only asserted Java objects, \fn{deffacts} only the facts that are not objects. \\
 deffacts & (deffacts <name> ["comment"] <fact>+) & Names facts for \fn{reset} to assert. Grammar construct (Section~\ref{sec:deffacts}). \\

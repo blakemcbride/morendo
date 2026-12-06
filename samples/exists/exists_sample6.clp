@@ -15,7 +15,8 @@
     (emergency true)
   )
 =>
-  (printout t ?name " save the day " crlf)
+  ;; ?name belongs to the exists: the actions cannot read it
+  (printout t " save the day " crlf)
 )
 (assert (goal (emergency true) ) )
 (assert (hero (name "spiderman") (status "unoccupied") ) )

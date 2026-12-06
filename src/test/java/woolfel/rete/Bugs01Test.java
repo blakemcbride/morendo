@@ -1,6 +1,7 @@
 package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -99,19 +100,21 @@ public class Bugs01Test {
 
     @Test
     public void bindValuesDoNotLeakIntoTheNextFiring() {
-        assertEquals(
-                "1 v=hello|2 v=",
-                run(
-                        """
-                        (deftemplate p (slot x))
-                        (defrule r (p (x ?x))
-                          => (if (eq ?x 1) then (bind ?v hello))
-                             (printout t ?x " v=" ?v crlf))
-                        (assert (p (x 1)))
-                        (fire)
-                        (assert (p (x 2)))
-                        (fire)
-                        """));
+        String first =
+                """
+                (deftemplate p (slot x))
+                (defrule r (p (x ?x))
+                  => (if (eq ?x 1) then (bind ?v hello))
+                     (printout t ?x " v=" ?v crlf))
+                (assert (p (x 1)))
+                (fire)
+                """;
+        assertEquals("1 v=hello", run(first));
+        // the second firing has no ?v, which is an error, as in CLIPS
+        RuntimeException e =
+                assertThrows(
+                        RuntimeException.class, () -> run(first + "(assert (p (x 2)))\n(fire)\n"));
+        assertTrue(e.getMessage().contains("?v is unbound"), e.getMessage());
     }
 
     // ---- 17: CLIPS truth in and/or/not/if/test

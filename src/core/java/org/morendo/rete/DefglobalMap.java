@@ -115,6 +115,11 @@ public class DefglobalMap {
         return this.variables.get(name);
     }
 
+    /** Whether the variable has a value, were it null. */
+    public boolean isDefined(String name) {
+        return this.variables.containsKey(name);
+    }
+
     public void removeDefglobal(String name) {
         this.initialValues.remove(name);
         this.expressions.remove(name);

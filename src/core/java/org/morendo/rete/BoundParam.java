@@ -117,13 +117,25 @@ public final class BoundParam extends AbstractParam {
                         && engine.getWorkingMemory().isRebound(this.variableName);
         if ((this.fact == null || this.rebound) && this.variableName != null) {
             this.resolvedVal = engine.getBinding(this.variableName);
+            this.unbound =
+                    this.resolvedVal == null
+                            && !engine.getWorkingMemory().isBound(this.variableName);
         }
     }
 
-    /** Get the value of the given slot */
+    /** Whether resolveBinding found no value; reading the parameter is an error then. */
+    private boolean unbound = false;
+
+    /**
+     * The value of the slot, or the one resolveBinding found. An unbound variable is an error, as
+     * in CLIPS (it was read as nothing); only {@code foreach} and {@code defglobal}, which take the
+     * variable itself, leave it unread.
+     */
     public Object getValue() {
         if (fact != null && !this.rebound) {
             return this.fact.getSlotValue(this.column);
+        } else if (this.unbound) {
+            throw new IllegalArgumentException("variable ?" + this.variableName + " is unbound");
         } else {
             return this.resolvedVal;
         }
@@ -144,7 +156,7 @@ public final class BoundParam extends AbstractParam {
             }
             return text(this.fact.getSlotValue(this.column), valueType);
         }
-        return text(engine.getBinding(this.variableName), valueType);
+        return text(engine.getWorkingMemory().boundValue(this.variableName), valueType);
     }
 
     /** A function asking for text takes a symbol's name. */
@@ -161,6 +173,7 @@ public final class BoundParam extends AbstractParam {
 
     public void setResolvedValue(Object val) {
         this.resolvedVal = val;
+        this.unbound = false;
     }
 
     /**
