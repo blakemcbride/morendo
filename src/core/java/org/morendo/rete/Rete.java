@@ -924,6 +924,17 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         return this.templates.findDefclass(key);
     }
 
+    /**
+     * The Defclass to read and write an object with: that of the template it was asserted under,
+     * which may be a superclass's, or of its own class when it isn't asserted.
+     */
+    public @Nullable Defclass defclassOf(Object instance) {
+        Fact fact = getShadowFact(instance);
+        Defclass asserted =
+                fact == null ? null : findDefclassByTemplate(fact.getDeftemplate().getName());
+        return asserted != null ? asserted : findDefclass(instance);
+    }
+
     public @Nullable Defclass findDefclassByName(String key) {
         return this.templates.findDefclassByName(key);
     }

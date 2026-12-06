@@ -509,8 +509,9 @@ public class DefaultWM implements WorkingMemory {
      * @return
      */
     /** The engine stops listening to the object's property changes, if it is a bean. */
+    /** The engine stops listening to an object; called while its fact is still there. */
     private void removeListener(Object data) {
-        Defclass dc = this.engine.findDefclass(data);
+        Defclass dc = this.engine.defclassOf(data);
         if (dc != null && dc.isJavaBean() && dc.getRemoveListenerMethod() != null) {
             try {
                 dc.getRemoveListenerMethod().invoke(data, new Object[] {this.engine});
@@ -839,7 +840,9 @@ public class DefaultWM implements WorkingMemory {
                         ? this.getDynamicFacts()
                         : this.getStaticFacts().containsKey(data) ? this.getStaticFacts() : null;
         if (objects != null) {
-            Defclass dc = this.engine.findDefclass(data);
+            // not by the object's class: one asserted under its superclass's template has no
+            // defclass of its own, and its fact was lost
+            Defclass dc = this.engine.defclassOf(data);
             // first we retract the fact
             Fact ft = (Fact) objects.remove(data);
             // check to see if the fact is a temporal fact
@@ -958,10 +961,10 @@ public class DefaultWM implements WorkingMemory {
                 ft.clear();
             }
         } else if (this.getDynamicFacts().containsKey(data)) {
-            Fact ft = (Fact) this.getDynamicFacts().remove(data);
             // the engine stops listening, or a later assert of the object hears every change
             // twice
             removeListener(data);
+            Fact ft = (Fact) this.getDynamicFacts().remove(data);
             this.retractFact(ft);
             // Note: not sure if this could potentially lead to a slow memory
             // leak under load if we don't clear the shadow fact for an object

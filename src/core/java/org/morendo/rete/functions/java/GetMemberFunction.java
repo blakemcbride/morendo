@@ -62,7 +62,7 @@ public class GetMemberFunction implements Function {
         }
         Object instance = params[0].getValue(engine, ValueType.OBJECT);
         String property = params[1].getValue(engine, ValueType.STRING).toString();
-        Defclass dc = instance == null ? null : engine.findDefclass(instance);
+        Defclass dc = instance == null ? null : engine.defclassOf(instance);
         if (dc == null) {
             throw new IllegalArgumentException(
                     "get-member: "

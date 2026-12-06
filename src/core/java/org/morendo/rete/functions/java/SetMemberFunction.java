@@ -64,7 +64,7 @@ public class SetMemberFunction implements Function {
             String property = String.valueOf(params[1].getValue(engine, ValueType.OBJECT));
             Object value =
                     org.morendo.rete.Symbol.toJava(params[2].getValue(engine, ValueType.OBJECT));
-            Defclass dc = engine.findDefclass(instance);
+            Defclass dc = engine.defclassOf(instance);
             // we check to make sure the Defclass exists
             if (dc != null) {
                 Method setm = dc.getWriteMethod(property);
