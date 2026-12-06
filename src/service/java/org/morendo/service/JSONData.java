@@ -10,12 +10,9 @@ import org.apache.logging.log4j.Logger;
 import org.morendo.rete.Rete;
 import org.morendo.rete.util.IOUtilities;
 
-import java.io.FileReader;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.List;
 
 /**
@@ -159,54 +156,31 @@ public class JSONData<T> implements InitialData {
 
     @JsonIgnore private final transient EngineObjects engines = new EngineObjects();
 
+    /**
+     * Reads a list of the class: from a URL, a {@code classpath:} resource or a file, as the other
+     * kinds of data, or a {@code /WEB-INF} resource of the servlet context. Null if that fails.
+     */
     @JsonIgnore
     public List<Object> loadJsonData(String url, Class<?> T) {
-        try {
-            if (url.startsWith("http://")) {
-                try {
-                    URL urlObject = IOUtilities.toURL(url);
-                    InputStream input = urlObject.openStream();
-                    @SuppressWarnings("unchecked")
-                    List<Object> data =
-                            (List<Object>)
-                                    mapper.readValue(
-                                            input,
-                                            mapper.getTypeFactory()
-                                                    .constructCollectionType(List.class, T));
-                    return data;
-                } catch (MalformedURLException e) {
-                    Logger log = LogManager.getLogger(JSONData.class);
-                    log.fatal(e.toString(), e);
-                } catch (IOException e) {
-                    Logger log = LogManager.getLogger(JSONData.class);
-                    log.fatal(e.toString(), e);
-                }
-            } else if (url.startsWith("/WEB-INF")) {
-                InputStream input = this.servletCtx.getResourceAsStream(url);
-                @SuppressWarnings("unchecked")
-                List<Object> data =
-                        (List<Object>)
-                                mapper.readValue(
-                                        input,
-                                        mapper.getTypeFactory()
-                                                .constructCollectionType(List.class, T));
-                return data;
-            } else {
-                try (Reader fileReader = new FileReader(url)) {
-                    @SuppressWarnings("unchecked")
-                    List<Object> data =
-                            (List<Object>)
-                                    mapper.readValue(
-                                            fileReader,
-                                            mapper.getTypeFactory()
-                                                    .constructCollectionType(List.class, T));
-                    return data;
-                }
-            }
+        try (InputStream input = open(url)) {
+            return mapper.readValue(
+                    input, mapper.getTypeFactory().constructCollectionType(List.class, T));
         } catch (Exception e) {
             Logger log = LogManager.getLogger(JSONData.class);
             log.fatal(e.toString(), e);
         }
         return null;
+    }
+
+    private InputStream open(String url) throws IOException {
+        if (this.servletCtx != null && url.startsWith("/WEB-INF")) {
+            InputStream input = this.servletCtx.getResourceAsStream(url);
+            if (input == null) {
+                throw new FileNotFoundException(url);
+            }
+            return input;
+        }
+        // (an https:, file: or classpath: location was taken for a file name)
+        return IOUtilities.open(url);
     }
 }
