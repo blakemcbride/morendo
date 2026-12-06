@@ -93,7 +93,7 @@ public class DuplicateFunction implements RuleFunction {
                     exec = Boolean.TRUE;
                 }
             } catch (AssertException | NumberFormatException e) {
-                engine.writeMessage(e.getMessage());
+                engine.writeMessage(e.getMessage() + System.lineSeparator());
             }
         }
 

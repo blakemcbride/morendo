@@ -183,7 +183,7 @@ public class MathFunctions implements FunctionGroup {
                 funcs.add(f);
             }
         } catch (FunctionException e) {
-            engine.writeMessage(e.getMessage());
+            engine.writeMessage(e.getMessage() + System.lineSeparator());
         }
     }
 

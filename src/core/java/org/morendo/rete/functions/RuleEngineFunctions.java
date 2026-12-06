@@ -414,7 +414,7 @@ public class RuleEngineFunctions implements FunctionGroup {
             funcs.add(innf);
             loadClipsFunctions(engine);
         } catch (FunctionException e) {
-            engine.writeMessage(e.getMessage());
+            engine.writeMessage(e.getMessage() + System.lineSeparator());
         }
     }
 

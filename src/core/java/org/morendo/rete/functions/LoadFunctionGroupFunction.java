@@ -52,7 +52,7 @@ public class LoadFunctionGroupFunction implements Function {
                     engine.declareFunctionGroup(func);
                     load = Boolean.TRUE;
                 } catch (ClassNotFoundException e) {
-                    engine.writeMessage(e.getMessage());
+                    engine.writeMessage(e.getMessage() + System.lineSeparator());
                     load = Boolean.TRUE;
                 }
             }

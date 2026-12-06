@@ -159,7 +159,7 @@ public class ModifyFunction implements RuleFunction {
                     exec = Boolean.TRUE;
                 }
             } catch (RetractException | AssertException | NumberFormatException e) {
-                engine.writeMessage(e.getMessage());
+                engine.writeMessage(e.getMessage() + System.lineSeparator());
             }
         }
 

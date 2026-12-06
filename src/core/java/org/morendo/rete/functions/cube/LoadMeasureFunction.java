@@ -51,17 +51,19 @@ public class LoadMeasureFunction implements Function {
                             "Could not find the class. Please double check and make sure it is the"
                                     + " fully qualified class name.");
                 } catch (InstantiationException e) {
-                    engine.writeMessage("Could not create new instance of the class.");
+                    engine.writeMessage(
+                            "Could not create new instance of the class." + System.lineSeparator());
                 } catch (IllegalAccessException e) {
-                    engine.writeMessage("Could not create new instance of the class.");
+                    engine.writeMessage(
+                            "Could not create new instance of the class." + System.lineSeparator());
                 } catch (IllegalArgumentException e) {
-                    engine.writeMessage(e.getMessage());
+                    engine.writeMessage(e.getMessage() + System.lineSeparator());
                 } catch (InvocationTargetException e) {
-                    engine.writeMessage(e.getMessage());
+                    engine.writeMessage(e.getMessage() + System.lineSeparator());
                 } catch (NoSuchMethodException e) {
-                    engine.writeMessage(e.getMessage());
+                    engine.writeMessage(e.getMessage() + System.lineSeparator());
                 } catch (SecurityException e) {
-                    engine.writeMessage(e.getMessage());
+                    engine.writeMessage(e.getMessage() + System.lineSeparator());
                 }
             }
         }

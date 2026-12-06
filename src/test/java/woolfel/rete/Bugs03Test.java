@@ -1438,4 +1438,19 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 3.6: a message is a line of its own
+
+    @Test
+    public void messagesEndTheirLine() {
+        assertEquals(
+                "modify: f-2 does not exist|next",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (assert (a (x 1)))
+                        (defrule r ?f <- (a) => (retract ?f) (modify ?f (x 2)) (printout t "next"))
+                        (fire)
+                        """));
+    }
 }
