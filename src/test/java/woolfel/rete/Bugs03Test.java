@@ -861,4 +861,34 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 1.4: (slot ~TRUE)
+
+    @Test
+    public void aSlotThatIsNotTrue() {
+        assertEquals(
+                "not-true FALSE|not-false TRUE|not-true nil|not-false nil|multi|query 2",
+                run(
+                        """
+                        (deftemplate a (slot x) (slot id))
+                        (deftemplate m (multislot l))
+                        (defrule nt (a (id ?i) (x ~TRUE)) (a (id ?i) (x ?x))
+                          => (printout t "not-true " ?x crlf))
+                        (defrule nf (a (id ?i) (x ~FALSE)) (a (id ?i) (x ?x))
+                          => (printout t "not-false " ?x crlf))
+                        (defrule ml (m (l ~true b)) => (printout t "multi" crlf))
+                        (defquery q (declare (variables ?d)) (a (id ~?d) (x ~TRUE)))
+                        (assert (a (id 1) (x FALSE)))
+                        (fire)
+                        (assert (a (id 2) (x TRUE)))
+                        (fire)
+                        (assert (a (id 3)))
+                        (fire)
+                        (assert (m (l TRUE b)))
+                        (assert (m (l a b)))
+                        (fire)
+                        (bind ?r (run-query q 0))
+                        (printout t "query " (length$ ?r) crlf)
+                        """));
+    }
 }

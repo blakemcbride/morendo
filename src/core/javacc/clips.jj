@@ -2519,6 +2519,16 @@ void propertyType(List<Object> list, Token identifier) :
       list.add(vc);
   }
 |
+  // (slot ~TRUE)
+  LOOKAHEAD(<TILDA>(<TRUE>|<TRUE2>|<FALSE>|<FALSE2>)) <TILDA> bval = trueFalse()
+  {
+    vc = new LiteralConstraint();
+    vc.setName(identifier.image);
+    vc.setValue(bval);
+    vc.setNegated(true);
+    list.add(vc);
+  }
+|
   LOOKAHEAD(<TILDA><NIL>) <TILDA> <NIL>
   {
       vc = new LiteralConstraint();
