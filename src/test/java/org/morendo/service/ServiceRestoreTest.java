@@ -347,4 +347,37 @@ public class ServiceRestoreTest {
             service.close();
         }
     }
+
+    // ---- Bugs-03 8.11: an application with a cube
+
+    @Test
+    public void aRestoreKeepsTheCube() throws Exception {
+        RuleService service =
+                service(
+                        """
+                        (deftemplate sale (slot region) (slot amount))
+                        (deftemplate ask (slot region))
+                        (defcube S <- (sale (region ?r) (amount ?a)) (dimension Region ?r)
+                          (Total (sum ?a)))
+                        (assert (sale (region east) (amount 10)))
+                        (defrule total (ask (region ?r)) (cubequery (S (Region ?r) (Total ?t)))
+                          => (printout t ?t crlf))
+                        """);
+        try {
+            String sale = "(assert (sale (region east) (amount 5)))\n";
+            String ask = "(assert (ask (region east)))\n(fire)\n";
+            assertEquals("15", run(service, sale + ask));
+            assertEquals("10", run(service, ask));
+            // the same when the request retracts the ruleset's fact
+            assertEquals(
+                    "5",
+                    run(
+                            service,
+                            "(do-for-all-facts ((?s sale)) TRUE (retract ?s))\n" + sale + ask));
+            assertEquals("10", run(service, ask));
+            assertEquals("15", run(service, sale + ask));
+        } finally {
+            service.close();
+        }
+    }
 }

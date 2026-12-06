@@ -104,6 +104,15 @@ public class MLTerminalNode extends TerminalNode2 {
         }
     }
 
+    /**
+     * As for any no-agenda rule there is nothing to refresh: the match was put on the agenda and
+     * counted as not fired, so a cube kept the row of a fact retracted after it.
+     */
+    @Override
+    public int refresh(Rete engine, WorkingMemory mem) {
+        return this.noAgenda ? 0 : super.refresh(engine, mem);
+    }
+
     /** A fired match stays in the memory, marked fired; see {@link #retractFacts}. */
     public void removeActivation(WorkingMemory mem, LinkedActivation activation) {
         activation.setFired(true);

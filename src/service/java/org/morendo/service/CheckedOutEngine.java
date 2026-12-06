@@ -2,6 +2,7 @@ package org.morendo.service;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.morendo.rete.Cube;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Module;
 import org.morendo.rete.Rete;
@@ -40,11 +41,18 @@ public final class CheckedOutEngine {
     public CheckedOutEngine(Rete engine) {
         this.engine = engine;
         for (Fact fact : engine.getAllFacts()) {
-            this.initial.add(fact);
+            if (isData(fact)) {
+                this.initial.add(fact);
+            }
             this.mark = Math.max(this.mark, fact.getFactId());
         }
         this.rules = rules(engine);
         this.definitions = definitions(engine);
+    }
+
+    /** A cube's fact is not data: it is replaced whenever a source fact comes or goes. */
+    private static boolean isData(Fact fact) {
+        return !(fact.getObjectInstance() instanceof Cube);
     }
 
     private static <T> Set<T> identitySet() {
@@ -140,7 +148,7 @@ public final class CheckedOutEngine {
                     for (Fact fact : new ArrayList<>(this.engine.getAllFacts())) {
                         if (fact.getFactId() > this.mark) {
                             retract(fact);
-                        } else {
+                        } else if (isData(fact)) {
                             remaining.add(fact);
                         }
                     }

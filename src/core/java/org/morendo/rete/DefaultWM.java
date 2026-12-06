@@ -417,7 +417,10 @@ public class DefaultWM implements WorkingMemory {
         }
     }
 
-    /** Clear the objects from the working memory */
+    /**
+     * Retracts the objects. The cubes stay, as definitions whose rows follow the facts (their facts
+     * went too, and no cubequery matched any more).
+     */
     public synchronized void clearObjects() {
         if (this.getDynamicFacts().size() > 0) {
             try {
@@ -425,7 +428,9 @@ public class DefaultWM implements WorkingMemory {
                 Iterator<?> itr = objects.iterator();
                 while (itr.hasNext()) {
                     Object obj = itr.next();
-                    retractObject(obj);
+                    if (!(obj instanceof Cube)) {
+                        retractObject(obj);
+                    }
                 }
             } catch (RetractException e) {
                 // log.debug(e);
@@ -437,7 +442,9 @@ public class DefaultWM implements WorkingMemory {
                 Iterator<?> itr = objects.iterator();
                 while (itr.hasNext()) {
                     Object obj = itr.next();
-                    retractObject(obj);
+                    if (!(obj instanceof Cube)) {
+                        retractObject(obj);
+                    }
                 }
             } catch (RetractException e) {
                 // log.debug(e);
