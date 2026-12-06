@@ -79,14 +79,14 @@ public abstract class QuantifierJoin extends BaseJoin {
     }
 
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
         if (leftmem.containsKey(linx)) {
             return;
         }
         BetaMemory bmem = new BetaMemoryImpl(linx, engine);
         leftmem.put(linx, bmem);
-        Map<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
-        for (Fact f : rightmem.keySet()) {
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        for (Fact f : rightmem.matching(leftmem.indexOf(linx))) {
             if (evaluate(linx.getFacts(), f, engine)) {
                 bmem.addMatch(f);
             }
@@ -97,13 +97,13 @@ public abstract class QuantifierJoin extends BaseJoin {
     }
 
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
         if (rightmem.containsKey(rfact)) {
             return;
         }
         rightmem.put(rfact, rfact);
-        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
-        for (BetaMemory bmem : new ArrayList<>(leftmem.values())) {
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : new ArrayList<>(leftmem.matching(rightmem.indexOf(rfact)))) {
             if (evaluate(bmem.getLeftFacts(), rfact, engine)) {
                 try {
                     change(bmem, rfact, true, engine, mem);
@@ -124,12 +124,13 @@ public abstract class QuantifierJoin extends BaseJoin {
     }
 
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
-        Map<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        EqHashIndex inx = rightmem.indexOf(rfact);
         if (rightmem.remove(rfact) == null) {
             return;
         }
-        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
-        for (BetaMemory bmem : new ArrayList<>(leftmem.values())) {
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : new ArrayList<>(leftmem.matching(inx))) {
             if (bmem.matched(rfact)) {
                 try {
                     change(bmem, rfact, false, engine, mem);

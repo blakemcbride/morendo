@@ -20,7 +20,6 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.util.NodeUtils;
 
-import java.util.Iterator;
 import java.util.Map;
 
 /**
@@ -68,18 +67,14 @@ public class HashedEqNJoin extends BaseJoin {
         EqHashIndex inx = new EqHashIndex(NodeUtils.getRightValues(this.binds, rfact));
         rightmem.addPartialMatch(inx, rfact, engine);
         int after = rightmem.count(inx);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
-            if (this.evaluate(linx.getFacts(), rfact)) {
-                if (after == 1) {
-                    // we have to retract
-                    try {
-                        this.propagateRetract(linx, engine, mem);
-                    } catch (RetractException e) {
-                        throw new AssertException("NotJion - " + e.getMessage());
-                    }
+        if (after == 1) {
+            // the first fact that blocks these tuples
+            JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+            for (Index linx : leftmem.matching(inx)) {
+                try {
+                    this.propagateRetract(linx, engine, mem);
+                } catch (RetractException e) {
+                    throw new AssertException("NotJion - " + e.getMessage());
                 }
             }
         }
@@ -120,44 +115,16 @@ public class HashedEqNJoin extends BaseJoin {
         // remove the fact from the right
         int after = rightmem.removePartialMatch(inx, rfact);
         if (after == 0) {
-            // now we see the left memory matched and remove it also
-            Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-            Iterator<?> itr = leftmem.values().iterator();
-            while (itr.hasNext()) {
-                Index linx = (Index) itr.next();
-                if (this.evaluate(linx.getFacts(), rfact)) {
-                    try {
-                        propagateAssert(linx, engine, mem);
-                    } catch (AssertException e) {
-                        throw new RetractException("NotJion - " + e.getMessage());
-                    }
+            // nothing blocks these tuples any more
+            JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+            for (Index linx : leftmem.matching(inx)) {
+                try {
+                    propagateAssert(linx, engine, mem);
+                } catch (AssertException e) {
+                    throw new RetractException("NotJion - " + e.getMessage());
                 }
             }
-            inx = null;
         }
-    }
-
-    /**
-     * Method will use the right binding to perform the evaluation of the join. Since we are
-     * building joins similar to how CLIPS and other rule engines handle it, it means 95% of the
-     * time the right fact list only has 1 fact.
-     *
-     * @param leftlist
-     * @param right
-     * @return
-     */
-    public boolean evaluate(Fact[] leftlist, Fact right) {
-        boolean eval = true;
-        // we iterate over the binds and evaluate the facts
-        for (int idx = 0; idx < this.binds.length; idx++) {
-            // we got the binding
-            Binding bnd = binds[idx];
-            eval = bnd.evaluate(leftlist, right);
-            if (!eval) {
-                break;
-            }
-        }
-        return eval;
     }
 
     /**

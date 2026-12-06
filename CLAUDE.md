@@ -383,6 +383,11 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   `getAlphaMemory / getBetaLeftMemory / getBetaRightMemory` (`<T> T`, keyed by node; the node that
   created a memory knows its type), plus facts, deffacts, defglobals, modules, cubes, and the
   `Agenda`. `Rete.newMap()` and friends are generic factories for those maps.
+- `JoinMemory` is the left memory of `HashedEqBNode`, `HashedEqNJoin`, `NotJoin` and
+  `QuantifierJoin`, and the right memory of the last two: a map in order of arrival whose
+  `matching(index)` gives the entries with the same values of the join's equality bindings
+  (`BaseJoin.leftKey`/`rightKey`; a key without values matches every entry). An entry stays under the
+  values it came with. `PredicateBNode` and the not-equal joins still scan.
 - `rete/query` mirrors the node set (`QueryRootNode`, `QueryObjTypeNode`, `QueryHashedEqJoin`, ...) for
   `defquery` / graph queries; `DefaultQueryCompiler` and `GraphQueryCompiler` reuse the same condition
   compilers through their `Query` overloads.

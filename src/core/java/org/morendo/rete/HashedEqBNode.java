@@ -42,7 +42,7 @@ public class HashedEqBNode extends BaseJoin {
      * @param engine
      */
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
         leftmem.put(linx, linx);
         EqHashIndex inx = new EqHashIndex(NodeUtils.getLeftValues(this.binds, linx.getFacts()));
         HashedAlphaMemoryImpl rightmem = mem.getBetaRightMemory(this);
@@ -70,18 +70,9 @@ public class HashedEqBNode extends BaseJoin {
         rightmem.addPartialMatch(inx, rfact, engine);
         // now that we've added the facts to the list, we
         // proceed with evaluating the fact
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        // since there may be key collisions, we iterate over the
-        // values of the HashMap. If we used keySet to iterate,
-        // we could encounter a ClassCastException in the case of
-        // key collision.
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
-            if (this.evaluate(linx.getFacts(), rfact)) {
-                // now we propogate
-                this.propagateAssert(linx.add(rfact), engine, mem);
-            }
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        for (Index linx : leftmem.matching(inx)) {
+            this.propagateAssert(linx.add(rfact), engine, mem);
         }
     }
 
@@ -121,37 +112,10 @@ public class HashedEqBNode extends BaseJoin {
         // first we remove the fact from the right
         rightmem.removePartialMatch(inx, rfact);
         // now we see the left memory matched and remove it also
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
-            if (this.evaluate(linx.getFacts(), rfact)) {
-                propagateRetract(linx.add(rfact), engine, mem);
-            }
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        for (Index linx : leftmem.matching(inx)) {
+            propagateRetract(linx.add(rfact), engine, mem);
         }
-    }
-
-    /**
-     * Method will use the right binding to perform the evaluation of the join. Since we are
-     * building joins similar to how CLIPS and other rule engines handle it, it means 95% of the
-     * time the right fact list only has 1 fact.
-     *
-     * @param leftlist
-     * @param right
-     * @return
-     */
-    public boolean evaluate(Fact[] leftlist, Fact right) {
-        boolean eval = true;
-        // we iterate over the binds and evaluate the facts
-        for (int idx = 0; idx < this.binds.length; idx++) {
-            // we got the binding
-            Binding bnd = binds[idx];
-            eval = bnd.evaluate(leftlist, right);
-            if (!eval) {
-                break;
-            }
-        }
-        return eval;
     }
 
     /** Basic implementation will return string format of the betaNode */

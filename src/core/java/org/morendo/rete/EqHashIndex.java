@@ -52,6 +52,11 @@ public class EqHashIndex implements HashIndex {
         }
     }
 
+    /** Whether it holds no values: the index of a join that compares none for equality. */
+    boolean isEmpty() {
+        return this.keys == null || this.keys.length == 0;
+    }
+
     public void clear() {
         this.values = null;
         this.keys = null;

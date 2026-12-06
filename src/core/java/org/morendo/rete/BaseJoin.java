@@ -18,8 +18,11 @@ package org.morendo.rete;
 
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
+import org.morendo.rete.util.NodeUtils;
 
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -31,6 +34,8 @@ public abstract class BaseJoin extends BaseNode {
     /** */
     /** binding for the join */
     protected Binding[] binds = null;
+
+    private Binding[] equalities = null;
 
     /**
      * @param id
@@ -84,6 +89,32 @@ public abstract class BaseJoin extends BaseNode {
      */
     public void setBindings(Binding[] binds) {
         this.binds = binds;
+        this.equalities = null;
+    }
+
+    /** The bindings a {@link JoinMemory} is hashed by: a slot equal to a variable. */
+    private Binding[] equalities() {
+        if (this.equalities == null) {
+            List<Binding> found = new ArrayList<>();
+            for (Binding bind : this.binds) {
+                // a Binding2 is a call or a comparison
+                if (!(bind instanceof Binding2) && !bind.negated()) {
+                    found.add(bind);
+                }
+            }
+            this.equalities = found.toArray(new Binding[0]);
+        }
+        return this.equalities;
+    }
+
+    /** The values a left tuple is found by in a {@link JoinMemory}. */
+    EqHashIndex leftKey(Index tuple) {
+        return new EqHashIndex(NodeUtils.getLeftValues(equalities(), tuple.getFacts()));
+    }
+
+    /** The values a right fact is found by in a {@link JoinMemory}. */
+    EqHashIndex rightKey(Fact fact) {
+        return new EqHashIndex(NodeUtils.getRightValues(equalities(), fact));
     }
 
     public void addSuccessorNode(BaseNode node, Rete engine, WorkingMemory mem)

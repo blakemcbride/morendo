@@ -2,6 +2,7 @@ package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -821,5 +823,42 @@ public class Bugs03Test {
                                 + ")\n(bind ?b "
                                 + later.strip()
                                 + ")\n(printout t ?a \" \" ?b crlf)\n"));
+    }
+
+    // ---- 2.4: a fact finds the tuples it joins without reading the whole memory
+
+    @Test
+    public void joinsDoNotScanTheirMemories() {
+        int count = 20000;
+        StringBuilder text =
+                new StringBuilder(
+                        """
+                        (deftemplate a (slot x) (slot y))
+                        (deftemplate b (slot x) (slot y))
+                        (defrule same (a (x ?x)) (b (x ?x)) =>)
+                        (defrule no (a (x ?x)) (not (b (x ?x))) =>)
+                        (defrule no-pred (a (x ?x) (y ?y)) (not (b (x ?x) (y ?z&:(>= ?z ?y)))) =>)
+                        (defrule some (a (x ?x)) (exists (b (x ?x))) =>)
+                        """);
+        for (String template : new String[] {"a", "b"}) {
+            for (int i = 0; i < count; i++) {
+                text.append("(assert (" + template + " (x " + i + ") (y 1)))\n");
+            }
+        }
+        // the last b goes: its a is left to the two nots
+        text.append("(retract " + (2 * count + 1) + ")\n");
+        Rete engine = new Rete();
+        try {
+            // about 30 seconds when every fact read all the tuples, a fraction of one now
+            assertTimeout(
+                    Duration.ofSeconds(12),
+                    () ->
+                            engine.loadRuleset(
+                                    new ByteArrayInputStream(
+                                            text.toString().getBytes(StandardCharsets.UTF_8))));
+            assertEquals(2 * (count - 1) + 2, engine.getCurrentFocus().getActivationCount());
+        } finally {
+            engine.close();
+        }
     }
 }

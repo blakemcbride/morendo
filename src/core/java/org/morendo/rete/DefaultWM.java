@@ -624,6 +624,12 @@ public class DefaultWM implements WorkingMemory {
         if (m == null) {
             String mname = "blmem" + ((BaseNode) key).nodeID;
             m = engine.newBetaMemoryMap(mname);
+            if (key instanceof HashedEqBNode
+                    || key instanceof HashedEqNJoin
+                    || key instanceof NotJoin
+                    || key instanceof QuantifierJoin) {
+                m = new JoinMemory<>((Map<Index, Object>) m, ((BaseJoin) key)::leftKey);
+            }
             this.betaLeftMemories.put(key, m);
         }
         return (T) m;
@@ -655,25 +661,20 @@ public class DefaultWM implements WorkingMemory {
         if (val != null) {
             return (T) val;
         } else {
-            if (key instanceof QuantifierJoin) {
-                // exists, only and multiple keep the facts that entered them
-                Map<Object, Object> right = new java.util.LinkedHashMap<>();
+            if (key instanceof QuantifierJoin || key instanceof NotJoin) {
+                // these keep the facts that entered them
+                String mname = "brmem" + ((BaseNode) key).nodeID;
+                JoinMemory<Fact, Fact> right =
+                        new JoinMemory<>(
+                                engine.newAlphaMemoryMap(mname), ((BaseJoin) key)::rightKey);
                 this.betaRightMemories.put(key, right);
                 return (T) right;
-            } else if (key instanceof HashedEqBNode
-                    || key instanceof HashedEqNJoin
-                    || key instanceof ExistJoin
-                    || key instanceof OnlyJoin
-                    || key instanceof MultipleJoin) {
+            } else if (key instanceof HashedEqBNode || key instanceof HashedEqNJoin) {
                 String mname = "hnode" + ((BaseNode) key).nodeID;
                 HashedAlphaMemoryImpl alpha = new HashedAlphaMemoryImpl(mname, engine);
                 this.betaRightMemories.put(key, alpha);
                 return (T) alpha;
-            } else if (key instanceof HashedNotEqBNode
-                    || key instanceof HashedNotEqNJoin
-                    || key instanceof ExistNeqJoin
-                    || key instanceof OnlyNeqJoin
-                    || key instanceof MultipleNeqJoin) {
+            } else if (key instanceof HashedNotEqBNode || key instanceof HashedNotEqNJoin) {
                 String mname = "hneq" + ((BaseNode) key).nodeID;
                 HashedNeqAlphaMemory alpha = new HashedNeqAlphaMemory(mname, engine);
                 this.betaRightMemories.put(key, alpha);

@@ -19,7 +19,6 @@ package org.morendo.rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
-import java.util.Iterator;
 import java.util.Map;
 
 /**
@@ -40,19 +39,8 @@ public class NotJoin extends BaseJoin {
 
     /** clear will clear the lists */
     public void clear(WorkingMemory mem) {
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        Map<?, ?> leftmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = leftmem.keySet().iterator();
-        // first we iterate over the list for each fact
-        // and clear it.
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) leftmem.get(itr.next());
-            bmem.clear();
-        }
-        // now that we've cleared the list for each fact, we
-        // can clear the Map.
-        leftmem.clear();
-        rightmem.clear();
+        mem.<Map<?, ?>>getBetaLeftMemory(this).clear();
+        mem.<Map<?, ?>>getBetaRightMemory(this).clear();
     }
 
     /**
@@ -63,16 +51,13 @@ public class NotJoin extends BaseJoin {
      * @param engine
      */
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
         // we create a new list for storing the matches.
         // any fact that isn't in the list will be evaluated.
         BetaMemory bmem = new BetaMemoryImpl(linx, engine);
         leftmem.put(bmem.getIndex(), bmem);
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        // int prevCount = bmem.matchCount(); Unused
-        Iterator<?> itr = rightmem.values().iterator();
-        while (itr.hasNext()) {
-            Fact rfcts = (Fact) itr.next();
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        for (Fact rfcts : rightmem.matching(leftmem.indexOf(linx))) {
             if (this.evaluate(linx.getFacts(), rfcts, engine)) {
                 // it matched, so we add it to the beta memory
                 bmem.addMatch(rfcts);
@@ -94,14 +79,12 @@ public class NotJoin extends BaseJoin {
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
         // we only proceed if the fact hasn't already entered
         // the join node
-        Map<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
         rightmem.put(rfact, rfact);
         // now that we've added the facts to the list, we
         // proceed with evaluating the fact
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) itr.next();
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : leftmem.matching(rightmem.indexOf(rfact))) {
             Index linx = bmem.getIndex();
             int prevCount = bmem.matchCount();
             if (this.evaluate(linx.getFacts(), rfact, engine)) {
@@ -151,13 +134,12 @@ public class NotJoin extends BaseJoin {
      * @param engine
      */
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        EqHashIndex inx = rightmem.indexOf(rfact);
         if (rightmem.remove(rfact) != null) {
             // now we see the left memory matched and remove it also
-            Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-            Iterator<?> itr = leftmem.values().iterator();
-            while (itr.hasNext()) {
-                BetaMemory bmem = (BetaMemory) itr.next();
+            JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+            for (BetaMemory bmem : leftmem.matching(inx)) {
                 int prevCount = bmem.matchCount();
                 if (bmem.matched(rfact)) {
                     // we remove the fact from the memory
