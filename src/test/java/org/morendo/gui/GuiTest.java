@@ -108,4 +108,47 @@ public class GuiTest {
             engine.close();
         }
     }
+
+    // ---- Bugs-03 7.8: the tabs read the engine while rules run
+
+    @Test
+    @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void theEngineIsReadBetweenCommands() throws Exception {
+        Rete engine = new Rete();
+        try {
+            StringChannel busy = engine.getMessageRouter().openChannel("busy");
+            busy.executeCommand(
+                    "(deftemplate p (slot n)) (defrule r ?f <- (p (n ?n&:(< ?n 100))) => (assert (p"
+                            + " (n (+ ?n 1)))))",
+                    true);
+            List<CompletableFuture<Integer>> shown = new ArrayList<>();
+            for (int i = 0; i < 50; i++) {
+                busy.executeCommand("(reset) (assert (p (n 0))) (fire)");
+                CompletableFuture<Integer> size = new CompletableFuture<>();
+                shown.add(size);
+                EngineCommands.read(
+                        engine,
+                        e -> new ArrayList<>(e.getAllFacts()),
+                        facts ->
+                                size.complete(
+                                        SwingUtilities.isEventDispatchThread()
+                                                ? facts.size()
+                                                : -1));
+            }
+            for (CompletableFuture<Integer> size : shown) {
+                assertEquals(102, size.get(30, TimeUnit.SECONDS));
+            }
+            // a reader that fails does not end the command thread
+            EngineCommands.read(
+                    engine,
+                    e -> {
+                        throw new IllegalStateException("the test's own");
+                    },
+                    nothing -> {});
+            busy.executeCommand("(+ 1 1)", true);
+            assertTrue(engine.getMessageRouter().isRunning());
+        } finally {
+            engine.close();
+        }
+    }
 }

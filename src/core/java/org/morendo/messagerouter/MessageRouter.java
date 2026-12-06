@@ -13,6 +13,7 @@
  */
 package org.morendo.messagerouter;
 
+import org.apache.logging.log4j.LogManager;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 
@@ -101,6 +102,14 @@ public final class MessageRouter {
         try {
             while (!Thread.currentThread().isInterrupted()) {
                 CommandObject next = commandQueue.take();
+                if (next.command() instanceof EngineTask task) {
+                    try {
+                        task.step().run();
+                    } catch (RuntimeException | Error e) {
+                        LogManager.getLogger(MessageRouter.class).error("task failed", e);
+                    }
+                    continue;
+                }
                 currentChannelId = next.channelId();
                 try {
                     postMessageEvent(
@@ -241,6 +250,17 @@ public final class MessageRouter {
                 return;
             }
         }
+    }
+
+    /** Java code in the place of a command; it posts no events. */
+    private record EngineTask(Runnable step) {}
+
+    /**
+     * Runs the step on the command thread, between two commands, and returns at once. This is how
+     * another thread reads the engine: nothing changes it in the meantime.
+     */
+    public void execute(Runnable step) {
+        this.commandQueue.add(new CommandObject(new EngineTask(step), ""));
     }
 
     /** Queues a command; the latch opens once it has run or another command has taken it. */

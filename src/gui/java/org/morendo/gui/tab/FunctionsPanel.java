@@ -13,6 +13,7 @@
  */
 package org.morendo.gui.tab;
 
+import org.morendo.gui.EngineCommands;
 import org.morendo.gui.JamochaGui;
 import org.morendo.gui.TableMap;
 import org.morendo.gui.TableSorter;
@@ -26,9 +27,10 @@ import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import javax.swing.JButton;
 import javax.swing.JPanel;
@@ -108,31 +110,20 @@ public final class FunctionsPanel extends AbstractJamochaPanel
     }
 
     private void initFunctionsList() {
-        Collection<?> c = gui.getEngine().getAllFunctions();
-        Function[] func = c.toArray(new Function[0]);
-        List<Function> funcs = new ArrayList<>();
-        boolean larger = false;
-        funcs.add(0, func[0]);
-        for (int idx = 1; idx <= func.length - 1; idx++) {
-            int bound = funcs.size();
-            larger = true;
-            for (int indx = 0; indx < bound; indx++) {
-                int cmpvalue = func[idx].getName().compareTo(funcs.get(indx).getName());
-                if (cmpvalue < 0) {
-                    funcs.add(indx, func[idx]);
-                    indx = bound;
-                    larger = false;
-                } else if (cmpvalue == 0) {
-                    indx = bound;
-                    larger = false;
-                }
-            }
-            if (larger) {
-                funcs.add(func[idx]);
-            }
-        }
-        dataModel.setFunctions(funcs);
-        functionsTable.getColumnModel().getColumn(0).setPreferredWidth(50);
+        EngineCommands.read(
+                gui.getEngine(),
+                engine -> {
+                    // by name, each name once
+                    Map<String, Function> functions = new TreeMap<>();
+                    for (Function function : engine.getAllFunctions()) {
+                        functions.putIfAbsent(function.getName(), function);
+                    }
+                    return new ArrayList<>(functions.values());
+                },
+                functions -> {
+                    dataModel.setFunctions(functions);
+                    functionsTable.getColumnModel().getColumn(0).setPreferredWidth(50);
+                });
     }
 
     public void setFocus() {

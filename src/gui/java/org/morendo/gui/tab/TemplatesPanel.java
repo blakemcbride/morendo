@@ -13,6 +13,7 @@
  */
 package org.morendo.gui.tab;
 
+import org.morendo.gui.EngineCommands;
 import org.morendo.gui.JamochaGui;
 import org.morendo.gui.TableMap;
 import org.morendo.gui.TableSorter;
@@ -31,7 +32,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -46,6 +46,7 @@ import javax.swing.JTextArea;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.TableColumnModel;
 
 /**
  * This Panel shows all Templates of all Modules currently in the Engine. You can add new Templates
@@ -120,18 +121,23 @@ public final class TemplatesPanel extends AbstractJamochaPanel
     }
 
     private void initTemplatesList() {
-        dataModel.clear();
-        Collection<Module> modules = gui.getEngine().getWorkingMemory().getModules();
-        // dataModel.setTemplates(modules);
-        for (Module module : modules) {
-            Collection<Template> templates = module.getTemplates();
-            dataModel.addTemplates(templates, module);
-        }
-        templatesTable.getColumnModel().getColumn(0).setPreferredWidth(100);
-        templatesTable
-                .getColumnModel()
-                .getColumn(1)
-                .setPreferredWidth(templatesTable.getWidth() - 100);
+        EngineCommands.read(
+                gui.getEngine(),
+                engine -> {
+                    List<ExtTemplate> templates = new LinkedList<>();
+                    for (Module module : engine.getWorkingMemory().getModules()) {
+                        for (Template template : module.getTemplates()) {
+                            templates.add(new ExtTemplate(template, module));
+                        }
+                    }
+                    return templates;
+                },
+                templates -> {
+                    dataModel.setTemplates(templates);
+                    TableColumnModel columns = templatesTable.getColumnModel();
+                    columns.getColumn(0).setPreferredWidth(100);
+                    columns.getColumn(1).setPreferredWidth(templatesTable.getWidth() - 100);
+                });
     }
 
     private void initPopupMenu() {
@@ -185,16 +191,8 @@ public final class TemplatesPanel extends AbstractJamochaPanel
 
         private List<ExtTemplate> templates = new LinkedList<>();
 
-        private void clear() {
-            templates = new LinkedList<>();
-            fireTableDataChanged();
-        }
-
-        private void addTemplates(Collection<Template> templates, Module module) {
-            for (Template template : templates) {
-                ExtTemplate exttemp = new ExtTemplate(template, module);
-                this.templates.add(exttemp);
-            }
+        private void setTemplates(List<ExtTemplate> templates) {
+            this.templates = templates;
             fireTableDataChanged();
         }
 

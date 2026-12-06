@@ -13,6 +13,7 @@
  */
 package org.morendo.gui.tab;
 
+import org.morendo.gui.EngineCommands;
 import org.morendo.gui.JamochaGui;
 import org.morendo.gui.TableMap;
 import org.morendo.gui.TableSorter;
@@ -29,6 +30,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -44,6 +46,7 @@ import javax.swing.JTextArea;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.TableColumnModel;
 
 /**
  * This Panel shows all facts currently in the Jamocha engine. You can assert new facts or retract
@@ -117,10 +120,15 @@ public final class FactsPanel extends AbstractJamochaPanel
     }
 
     private void initFactsList() {
-        List<Fact> facts = gui.getEngine().getAllFacts();
-        dataModel.setFacts(facts);
-        factsTable.getColumnModel().getColumn(0).setPreferredWidth(50);
-        factsTable.getColumnModel().getColumn(1).setPreferredWidth(factsTable.getWidth() - 50);
+        EngineCommands.read(
+                gui.getEngine(),
+                engine -> new ArrayList<>(engine.getAllFacts()),
+                facts -> {
+                    dataModel.setFacts(facts);
+                    TableColumnModel columns = factsTable.getColumnModel();
+                    columns.getColumn(0).setPreferredWidth(50);
+                    columns.getColumn(1).setPreferredWidth(factsTable.getWidth() - 50);
+                });
     }
 
     private void initPopupMenu() {
