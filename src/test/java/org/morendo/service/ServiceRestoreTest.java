@@ -9,9 +9,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.morendo.rete.Rete;
 
+import woolfel.examples.model.Account;
+
+import java.io.ObjectOutputStream;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** A pooled engine is put back as the application made it (Bugs-02 8.1, 8.2; Bugs-03 8). */
@@ -19,17 +24,22 @@ public class ServiceRestoreTest {
 
     /** A service of one application, its rules given as CLIPS text, with a pool of one engine. */
     static RuleService service(String clips) throws Exception {
+        return service(clips, "");
+    }
+
+    /** The same with more of the application's JSON, each part ending in a comma. */
+    static RuleService service(String clips, String more) throws Exception {
         Path config = Files.createTempFile("morendo-service", ".json");
         String contents = clips.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
         Files.writeString(
                 config,
                 """
-                {"applications": [{"rulesets": [{"contents": "%s"}],
+                {"applications": [{%s"rulesets": [{"contents": "%s"}],
                   "minPool": 1, "maxPool": 1, "initialPool": 1, "checkoutTimeout": 2000,
                   "name": "restore"}],
                  "serviceName": "restore"}
                 """
-                        .formatted(contents));
+                        .formatted(more, contents));
         try {
             RuleService service = RuleServiceImpl.createInstance(config.toString());
             service.initialize();
@@ -630,6 +640,47 @@ public class ServiceRestoreTest {
                 assertEquals("line", Files.readString(file));
                 assertEquals("3 r2|r1", request(service, engine));
             }
+        } finally {
+            service.close();
+        }
+    }
+
+    // ---- Bugs-03 8.6: the objects the rulesets asserted were lost in a full restore
+
+    private static final String ACCOUNTS =
+            "\"models\": [{\"classList\": [\"woolfel.examples.model.Account\"]}], ";
+
+    @Test
+    public void restoreBringsBackTheRulesetsObjects(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("accounts.ser");
+        Account account = new Account();
+        account.setFirst("ann");
+        try (ObjectOutputStream out = new ObjectOutputStream(Files.newOutputStream(file))) {
+            out.writeObject(new ArrayList<>(List.of(account)));
+        }
+        RuleService service =
+                service(
+                        """
+                        (deftemplate item (slot n))
+                        (assert (item (n 1)))
+                        (batch-objects "%s")
+                        (assert (item (n 2)))
+                        (defrule take ?f <- (item (n ?n)) => (printout t "take " ?n crlf) (retract ?f))
+                        (defrule who ?a <- (woolfel.examples.model.Account (first ?x&~"bob"))
+                          => (printout t ?x crlf) (modify ?a (first "bob")))
+                        """
+                                .formatted(file.toString().replace('\\', '/')),
+                        ACCOUNTS);
+        try {
+            String first = request(service, null);
+            assertEquals("4 ann|take 2|take 1", first);
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete engine = ctx.getRuleEngine();
+            assertEquals(1, engine.getObjects().size());
+            ctx.close();
+            assertEquals(first, request(service, engine));
+            assertEquals(first, request(service, engine));
         } finally {
             service.close();
         }
