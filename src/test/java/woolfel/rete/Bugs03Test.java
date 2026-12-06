@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** Regression tests for the defects listed in the third bug analysis (Bugs-03). */
 public class Bugs03Test {
@@ -1475,5 +1476,41 @@ public class Bugs03Test {
                           (delete-member$ (create$ a b a a b b) (create$ a b)) " "
                           (delete-member$ ?l z "a") crlf)
                         """));
+    }
+
+    // ---- 4.5: format follows C's printf and refuses what is wrong
+
+    private static String format(String arguments) {
+        return run("(printout t \"[\" (format nil " + arguments + ") \"]\" crlf)\n");
+    }
+
+    @Test
+    public void formatFollowsC() {
+        assertEquals("[5 18446744073709551615]", format("\"%u %u\" 5 -1"));
+        assertEquals("[100000000000000000000]", format("\"%d\" 1e20"));
+        assertEquals("[42   |+5|005|     005]", format("\"%-05d|%+ d|%.3d|%8.3d\" 42 5 5 5"));
+        assertEquals("[ff|0xff|010|0x00ff]", format("\"%+x|%#x|%#o|%#06x\" 255 255 8 255"));
+        assertEquals("[   ab|a|3]", format("\"%05s|%-s|%-d\" ab a 3"));
+        // the double nearest to the number, a tie to the even digit, whatever the locale
+        Locale locale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            assertEquals(
+                    "[1.00 0.12 2 -0.5]", format("\"%.2f %.2f %.0f %.1f\" 1.005 0.125 2.5 -0.5"));
+            assertEquals("[1.23e+04 1.5e-07 0]", format("\"%.2e %g %g\" 12345 0.00000015 0"));
+        } finally {
+            Locale.setDefault(locale);
+        }
+        assertEquals("[\t50%]", format("\"%t%d%%\" 50"));
+        // a string that holds a number is one, as in arithmetic
+        assertEquals("[12]", format("\"%d\" \"12\""));
+        for (String wrong :
+                new String[] {
+                    "\"%d\" abc", "\"%f\" \"\"", "\"%x\" TRUE", "\"%g\" nil", "\"%z\" 5",
+                            "\"100%\"",
+                    "\"%5\"", "\"%ld\" 5", "\"%d\"", "\"%d\" 1 2", "\"x\" 1", "\"%99999999d\" 1"
+                }) {
+            assertThrows(RuntimeException.class, () -> format(wrong), wrong);
+        }
     }
 }

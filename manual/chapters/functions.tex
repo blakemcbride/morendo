@@ -255,18 +255,20 @@ format & (format <router> <format> <value>*) & Formats the values with the direc
 \end{longtable}
 
 The directives of \fn{format} are those of C's \fn{printf}; a width and
-a precision may follow the \fn{\%}, as in \fn{\%8.3f} and \fn{\%-10s}.
-A directive with no argument left is an error:
+a precision may follow the \fn{\%}, as in \fn{\%8.3f} and \fn{\%-10s},
+and the flags \fn{- + 0 \#} and a space before them. An unknown directive,
+a value that is no number where one is needed, and more or fewer values
+than directives are errors:
 
 \begin{center}
 \begin{tabular}{ll}
 \toprule
 \fn{\%d} & an integer (a float is truncated) \\
-\fn{\%x}, \fn{\%o} & an integer in hexadecimal or octal \\
+\fn{\%u}, \fn{\%x}, \fn{\%o} & an integer without a sign, in hexadecimal or in octal; a negative one as its 64-bit complement \\
 \fn{\%f}, \fn{\%e}, \fn{\%g} & a number in fixed, exponent or shortest notation (\fn{\%g} as in C: \fn{0.5}, \fn{1e+06}) \\
 \fn{\%s} & any value as text; a list as its elements separated by spaces \\
 \fn{\%c} & a character: the first of a string, or the character with a numeric code \\
-\fn{\%n} & a line break \\
+\fn{\%n}, \fn{\%r}, \fn{\%t}, \fn{\%v} & a line break, a carriage return, a tab, a vertical tab \\
 \fn{\%\%} & a percent sign \\
 \bottomrule
 \end{tabular}
