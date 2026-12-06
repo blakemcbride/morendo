@@ -137,17 +137,10 @@ public class RuleApplicationImpl implements RuleApplication {
                 }
             }
         }
-        if (urls.size() > 0) {
-            URL[] urllist = new URL[urls.size()];
-            urllist = urls.toArray(urllist);
-            return URLClassLoader.newInstance(urllist, ClassLoader.getSystemClassLoader());
-        } else {
-            // if there aren't any url's it means the jar files are in the WAR package
-            // in that case, create a new URLClassloader with the current classloader
-            // as the parent. The server should have loaded all of the jars in the WAR in
-            // a new URLClassloader and this instance should belong to that instance
-            return URLClassLoader.newInstance(new URL[0], this.getClass().getClassLoader());
-        }
+        // the parent is the loader Morendo is in, the web application's in a container. The system
+        // class loader has no Morendo there, and a function package needs its Function
+        return URLClassLoader.newInstance(
+                urls.toArray(new URL[0]), this.getClass().getClassLoader());
     }
 
     @JsonIgnore

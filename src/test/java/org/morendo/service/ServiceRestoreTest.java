@@ -482,4 +482,68 @@ public class ServiceRestoreTest {
             service.close();
         }
     }
+
+    // ---- Bugs-03 8.4: in a servlet container the system class loader has no Morendo
+
+    /** As in a container: the JUnit launcher keeps the tests' class path in a loader of its own. */
+    @Test
+    public void aFunctionPackageLoadsInAWebApplication() throws Exception {
+        Path dir = Files.createTempDirectory("morendo-function");
+        Path source = dir.resolve("morendotest/Twice.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(
+                source,
+                """
+                package morendotest;
+                import org.morendo.rete.*;
+                public class Twice implements Function {
+                    public String getName() { return "twice"; }
+                    public ValueType getReturnType() { return ValueType.OBJECT; }
+                    public Class<?>[] getParameter() { return new Class<?>[] {ValueParam.class}; }
+                    public String toPPString(Parameter[] params, int indents) { return "(twice)"; }
+                    public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+                        Number n = (Number) params[0].getValue(engine, ValueType.OBJECT);
+                        DefaultReturnVector answer = new DefaultReturnVector();
+                        answer.addReturnValue(
+                            new DefaultReturnValue(ValueType.OBJECT, 2 * n.longValue()));
+                        return answer;
+                    }
+                }
+                """);
+        Path core = Path.of(Rete.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        assertEquals(
+                0,
+                javax.tools.ToolProvider.getSystemJavaCompiler()
+                        .run(
+                                null,
+                                null,
+                                null,
+                                "-proc:none",
+                                "-cp",
+                                core.toString(),
+                                source.toString()));
+        Path config = dir.resolve("config.json");
+        Files.writeString(
+                config,
+                """
+                {"applications": [{
+                  "functionGroups": [{"classNames": ["morendotest.Twice"], "url": "%s"}],
+                  "rulesets": [{"contents": "(defrule r => (printout t (twice 21) crlf))"}],
+                  "minPool": 1, "maxPool": 1, "initialPool": 1, "name": "twice"}],
+                 "serviceName": "twice"}
+                """
+                        .formatted(dir.toUri().toString()));
+        RuleService service = RuleServiceImpl.createInstance(config.toString());
+        try {
+            service.initialize();
+            assertEquals("1 42", request(service, null));
+        } finally {
+            service.close();
+            try (java.util.stream.Stream<Path> files = Files.walk(dir)) {
+                for (Path file : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(file);
+                }
+            }
+        }
+    }
 }
