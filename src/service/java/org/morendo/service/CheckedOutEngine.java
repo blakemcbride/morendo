@@ -8,6 +8,8 @@ import org.morendo.rete.DefglobalMap;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Module;
 import org.morendo.rete.Rete;
+import org.morendo.rete.Strategy;
+import org.morendo.rete.WorkingMemory;
 import org.morendo.rule.Rule;
 
 import java.util.ArrayList;
@@ -47,6 +49,42 @@ public final class CheckedOutEngine {
 
     private final Set<AutoCloseable> resources;
 
+    private final Settings settings;
+
+    /** The strategy, what is watched and the open files. */
+    private record Settings(
+            Strategy strategy,
+            boolean activations,
+            boolean facts,
+            boolean rules,
+            Set<String> routers) {
+
+        static Settings of(Rete engine) {
+            WorkingMemory memory = engine.getWorkingMemory();
+            return new Settings(
+                    memory.getStrategy(),
+                    memory.getAgenda().watch(),
+                    memory.watchFact(),
+                    memory.watchRules(),
+                    engine.getRouters());
+        }
+
+        void restore(Rete engine) {
+            WorkingMemory memory = engine.getWorkingMemory();
+            if (memory.getStrategy() != this.strategy) {
+                memory.setStrategy(this.strategy);
+            }
+            memory.getAgenda().setWatch(this.activations);
+            memory.setWatchFact(this.facts);
+            memory.setWatchRules(this.rules);
+            for (String router : engine.getRouters()) {
+                if (!this.routers.contains(router)) {
+                    engine.closeRouter(router);
+                }
+            }
+        }
+    }
+
     public CheckedOutEngine(Rete engine) {
         this.engine = engine;
         for (Fact fact : engine.getAllFacts()) {
@@ -60,6 +98,7 @@ public final class CheckedOutEngine {
         this.agenda = new AgendaSnapshot(engine);
         this.globals = engine.getDefglobalMap().snapshot();
         this.resources = engine.getResources();
+        this.settings = Settings.of(engine);
     }
 
     /** A cube's fact is not data: it is replaced whenever a source fact comes or goes. */
@@ -148,10 +187,12 @@ public final class CheckedOutEngine {
      * Puts the engine back to the state its application gave it: the facts the request added go
      * (those above the fact-id mark); if the request retracted or modified a fact of the initial
      * data, every fact goes and the initial data is asserted again; the defglobals and the
-     * variables of the top level, the agenda and the focus are those of the check-out. False when
-     * the initial data did not load.
+     * variables of the top level, the strategy, the watches, the agenda and the focus are those of
+     * the check-out, and files the request left open are closed. False when the initial data did
+     * not load.
      */
     private boolean restore(EnginePool pool) {
+        this.settings.restore(this.engine);
         Set<Fact> remaining = identitySet();
         // no rule reacts to the facts going: a no-agenda rule that became true half-way asserted
         // a fact about this request's data, which the next request found

@@ -561,7 +561,8 @@ request retracted or modified any of the initial data, every fact goes
 and a fresh initial fact, the facts the rulesets asserted and the
 initial data come back; the defglobals, and the variables bound outside
 rules, have the values of the check-out again, and message clients the
-request created are closed; and the agenda and the focus are again those of the check-out, so the engine
+request created and files it left open are closed; the strategy and the
+\fn{watch} settings are put back; and the agenda and the focus are again those of the check-out, so the engine
 fires the same matches in the same order as a new one. No rule fires
 while this happens, except \fn{no-agenda} rules on initial data that is
 loaded again. Call \fn{keepFacts()} on the context first to leave everything in

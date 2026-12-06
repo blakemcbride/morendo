@@ -30,7 +30,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -155,6 +157,13 @@ public class EngineOutput {
             }
         }
         return closed;
+    }
+
+    /** The names of the open routers. */
+    public Set<String> routers() {
+        Set<String> names = new HashSet<>(this.writers.keySet());
+        names.addAll(this.readers.keySet());
+        return names;
     }
 
     /** True when the name is an open router. */

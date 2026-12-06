@@ -1462,6 +1462,11 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.output.open(router, writer);
     }
 
+    /** The names of the routers (open) or openRouter opened and nothing has closed yet. */
+    public java.util.Set<String> getRouters() {
+        return this.output.routers();
+    }
+
     /** Closes one router, or all of them when the name is null. */
     public boolean closeRouter(@Nullable String router) {
         return this.output.close(router);

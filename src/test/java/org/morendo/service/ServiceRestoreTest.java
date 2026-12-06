@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.morendo.rete.Rete;
 
 import java.io.StringWriter;
@@ -598,5 +599,39 @@ public class ServiceRestoreTest {
             engine.removePrintWriter("eval");
         }
         return out.toString().strip();
+    }
+
+    // ---- Bugs-03 8.12: the settings a request leaves
+
+    @Test
+    public void theSettingsOfARequestEndWithIt(@TempDir Path dir) throws Exception {
+        RuleService service =
+                service(
+                        """
+                        (deftemplate item (slot n))
+                        (defrule r (item (n ?n)) => (printout t "r" ?n crlf))
+                        (assert (item (n 1)))
+                        (assert (item (n 2)))
+                        """);
+        try {
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete engine = ctx.getRuleEngine();
+            ctx.close();
+            assertEquals("3 r2|r1", request(service, engine));
+            for (int i = 0; i < 2; i++) {
+                ctx = service.getEngine(app.getName(), app.getVersion());
+                Path file = dir.resolve("out" + i);
+                load(
+                        engine,
+                        "(set-strategy breadth) (watch all) (open \"" + file + "\" log \"w\")");
+                load(engine, "(printout log \"line\")");
+                ctx.close();
+                assertEquals("line", Files.readString(file));
+                assertEquals("3 r2|r1", request(service, engine));
+            }
+        } finally {
+            service.close();
+        }
     }
 }
