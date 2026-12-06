@@ -220,4 +220,16 @@ public class Bugs03Test {
         assertEquals("1 0", rows("(b (x ?v) (z ?w&~?p&~?v))", 9, 4));
         assertEquals("1", graphRows("(Node (nodeType ~?p) (id ?i))"));
     }
+
+    // ---- 6.3: a predicate on a parameter or a repeated variable keeps the equality
+
+    @Test
+    public void aQueryPredicateKeepsItsVariablesEquality() {
+        assertEquals("0 1 0", rows("(b (z ?p&:(<= ?p 4)))", 0, 4, 5));
+        assertEquals("1 0", rows("(b (y ?v) (x ?p&:(= 2 ?v)))", 1, 3));
+        assertEquals("1 0", rows("(a (z ?v)) (b (x ?v&:(neq ?p 2)))", 1, 2));
+        assertEquals("1", rows("(b (x ?v) (y ?v&:(> ?v 1)))", 0));
+        assertEquals("0", rows("(b (x ?v) (y ?v&:(> ?v 3)))", 0));
+        assertEquals("1 0", rows("(a (x ?w)) (c (x ?p&:(> ?p ?w)))", 2, 1));
+    }
 }

@@ -95,7 +95,7 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             BaseAlpha current = null;
             Template templ = cond.getTemplate();
 
-            addImpliedEqualities(cond, templ, util);
+            addImpliedEqualities(cond, templ, util::getBinding, name -> false);
             Constraint[] constrs = cond.getConstraints();
             // the variables this pattern declares, with their slots: a later use of one in this
             // pattern tests the fact itself (an alpha node), not a join
@@ -242,16 +242,20 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
     /**
      * A predicate on a variable an earlier pattern bound, {@code (b (y ?x&:(> ?x 3)))}, also
      * requires the slot to equal that variable: the equality becomes a bound constraint, which the
-     * join tests.
+     * join tests. The same holds for a query's parameter.
      */
-    private static void addImpliedEqualities(ObjectCondition cond, Template templ, Rule rule) {
+    private static void addImpliedEqualities(
+            ObjectCondition cond,
+            Template templ,
+            java.util.function.Function<String, Binding> bindings,
+            java.util.function.Predicate<String> parameter) {
         for (Constraint c : cond.getConstraints()) {
             if (c instanceof PredicateConstraint pc
                     && pc.getVariableName() != null
                     && templ.getSlot(pc.getName()) != null) {
-                Binding earlier = rule.getBinding(pc.getVariableName());
-                if (earlier != null
-                        && earlier.getLeftIndex() >= 0
+                Binding earlier = bindings.apply(pc.getVariableName());
+                if ((parameter.test(pc.getVariableName())
+                                || (earlier != null && earlier.getLeftIndex() >= 0))
                         && !hasBoundConstraint(cond, pc, pc.getVariableName())) {
                     BoundConstraint eq = new BoundConstraint();
                     eq.setName(pc.getName());
@@ -329,17 +333,25 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         return ifnode;
     }
 
-    /** The same node in a query's network. */
-    private static QueryBaseAlpha repeatedVariableNode(
-            BoundConstraint bc,
+    /**
+     * The node of a query's network comparing the slot with the slot that declared the constraint's
+     * variable in the same pattern.
+     */
+    private static QueryBaseAlpha intraFactNode(
+            Constraint c,
+            boolean negated,
             Map<String, Integer> local,
             Template templ,
             AbstractQueryCompiler compiler) {
+        String var =
+                c instanceof PredicateConstraint pc
+                        ? pc.getVariableName()
+                        : ((BoundConstraint) c).getVariableName();
         QueryIntraFactNode ifnode = new QueryIntraFactNode(compiler.getEngine().nextNodeId());
-        ifnode.setSlot(DefaultRuleCompiler.slotOf(bc, templ));
-        ifnode.setRightSlot(DefaultRuleCompiler.slotAt(templ, local.get(bc.getVariableName())));
+        ifnode.setSlot(DefaultRuleCompiler.slotOf(c, templ));
+        ifnode.setRightSlot(DefaultRuleCompiler.slotAt(templ, local.get(var)));
         ifnode.incrementUseCount();
-        ifnode.setOperator(bc.getNegated() ? Operator.NOTEQUAL : Operator.EQUAL);
+        ifnode.setOperator(negated ? Operator.NOTEQUAL : Operator.EQUAL);
         return ifnode;
     }
 
@@ -490,11 +502,12 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         }
         rejectMultifields(cond);
         splitChains(cond);
+        java.util.function.Predicate<String> parameter =
+                query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
+        addImpliedEqualities(cond, templ, query::getBinding, parameter);
         Constraint[] constrs = cond.getConstraints();
         // a predicate joins only through a variable an earlier pattern bound: the pattern's own
         // variables test the fact and the parameters come from the query
-        java.util.function.Predicate<String> parameter =
-                query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
         Map<String, Integer> local = localVariables(constrs, templ, query::getBinding);
         local.keySet().removeIf(parameter);
         for (Constraint c : constrs) {
@@ -514,10 +527,15 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             } else if (cnstr instanceof BoundConstraint bound
                     && isRepeatedLocal(bound, local, templ)) {
                 // (pair (a ?x) (b ?x)) compares two slots of the fact (nothing compared them)
-                node = repeatedVariableNode(bound, local, templ, compiler);
+                node = intraFactNode(bound, bound.getNegated(), local, templ, compiler);
             } else if (cnstr instanceof BoundConstraint bound) {
                 node = compiler.compileConstraint(bound, templ, query, position);
             } else if (cnstr instanceof PredicateConstraint predicate) {
+                Integer declaring = local.get(predicate.getVariableName());
+                if (declaring != null && declaring != Constraint.columnOf(predicate, templ)) {
+                    // (pair (a ?x) (b ?x&:(> ?x 1))): the predicate, and the two slots equal
+                    nodes.add(intraFactNode(predicate, false, local, templ, compiler));
+                }
                 node = compiler.compileConstraint(predicate, templ, query, position);
             }
             if (node != null) {
