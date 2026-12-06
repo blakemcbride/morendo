@@ -16,7 +16,9 @@
  */
 package org.morendo.rete;
 
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -139,32 +141,20 @@ public class HashedNeqAlphaMemory extends HashedAlphaMemoryImpl {
     /** Return an iterator of the values */
     public Object[] iterator(NotEqHashIndex index) {
         Map<Object, Object> matches = this.memory.get(index);
-        Object[] list = new Object[this.counter];
-        Object[] trim = null;
-        int idz = 0;
-        if (matches != null) {
-            Iterator<?> itr = matches.keySet().iterator();
-            while (itr.hasNext()) {
-                Object key = itr.next();
-                // a sub-bucket qualifies only when every negated value differs
-                // from the sub-index (~?x on several slots means all of them
-                // must be different, not merely "not all equal")
-                if (index.getSubIndex().notEquals(key)) {
-                    Map<?, ?> submatch = (Map<?, ?>) matches.get(key);
-                    Iterator<?> itr2 = submatch.keySet().iterator();
-                    while (itr2.hasNext()) {
-                        list[idz] = itr2.next();
-                        idz++;
-                    }
-                }
-            }
-            trim = new Object[idz];
-            System.arraycopy(list, 0, trim, 0, idz);
-            list = null;
-            return trim;
-        } else {
+        if (matches == null) {
             return null;
         }
+        // (a list: an array as long as the whole memory was made for every tuple that came)
+        List<Object> list = new ArrayList<>();
+        for (Map.Entry<Object, Object> entry : matches.entrySet()) {
+            // a sub-bucket qualifies only when every negated value differs
+            // from the sub-index (~?x on several slots means all of them
+            // must be different, not merely "not all equal")
+            if (index.getSubIndex().notEquals(entry.getKey())) {
+                list.addAll(((Map<?, ?>) entry.getValue()).keySet());
+            }
+        }
+        return list.toArray();
     }
 
     /**

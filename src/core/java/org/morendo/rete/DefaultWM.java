@@ -626,7 +626,10 @@ public class DefaultWM implements WorkingMemory {
             m = engine.newBetaMemoryMap(mname);
             if (key instanceof HashedEqBNode
                     || key instanceof HashedEqNJoin
+                    || key instanceof HashedNotEqBNode
+                    || key instanceof HashedNotEqNJoin
                     || key instanceof NotJoin
+                    || key instanceof PredicateBNode
                     || key instanceof QuantifierJoin) {
                 m = new JoinMemory<>((Map<Index, Object>) m, ((BaseJoin) key)::leftKey);
             }
@@ -661,7 +664,9 @@ public class DefaultWM implements WorkingMemory {
         if (val != null) {
             return (T) val;
         } else {
-            if (key instanceof QuantifierJoin || key instanceof NotJoin) {
+            if (key instanceof QuantifierJoin
+                    || key instanceof NotJoin
+                    || key instanceof PredicateBNode) {
                 // these keep the facts that entered them
                 String mname = "brmem" + ((BaseNode) key).nodeID;
                 JoinMemory<Fact, Fact> right =

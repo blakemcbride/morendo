@@ -47,7 +47,7 @@ public class PredicateBNode extends BaseJoin {
     /** clear will clear the lists */
     public void clear(WorkingMemory mem) {
         Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        HashedAlphaMemoryImpl rightmem = mem.getBetaRightMemory(this);
+        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
         Iterator<?> itr = leftmem.keySet().iterator();
         // first we iterate over the list for each fact
         // and clear it.
@@ -72,16 +72,12 @@ public class PredicateBNode extends BaseJoin {
         Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
         BetaMemory bmem = new BetaMemoryImpl(linx, engine);
         leftmem.put(linx, bmem);
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = rightmem.keySet().iterator();
-        if (itr != null) {
-            while (itr.hasNext()) {
-                Fact vl = (Fact) itr.next();
-                // we have to evaluate the function
-                if (vl != null && evaluate(linx.getFacts(), vl, engine)) {
-                    bmem.addMatch(vl);
-                    this.propagateAssert(linx.add(vl), engine, mem);
-                }
+        // the facts with the values the join compares for equality; each of them is evaluated
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        for (Fact rfact : rightmem.matching(leftKey(linx))) {
+            if (evaluate(linx.getFacts(), rfact, engine)) {
+                bmem.addMatch(rfact);
+                this.propagateAssert(linx.add(rfact), engine, mem);
             }
         }
     }
@@ -93,12 +89,10 @@ public class PredicateBNode extends BaseJoin {
      * @param engine
      */
     public void assertRight(Fact rfact, Rete engine, WorkingMemory mem) throws AssertException {
-        Map<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
         rightmem.put(rfact, rfact);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) itr.next();
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : leftmem.matching(rightmem.indexOf(rfact))) {
             if (this.evaluate(bmem.getLeftFacts(), rfact, engine)) {
                 // now we propogate
                 bmem.addMatch(rfact);
@@ -138,12 +132,15 @@ public class PredicateBNode extends BaseJoin {
      * @param engine
      */
     public void retractRight(Fact rfact, Rete engine, WorkingMemory mem) throws RetractException {
-        Map<?, ?> rightmem = mem.getBetaRightMemory(this);
+        JoinMemory<Fact, Fact> rightmem = mem.getBetaRightMemory(this);
+        // the values it came with: an object's may have changed since
+        EqHashIndex values = rightmem.indexOf(rfact);
+        if (values == null) {
+            return;
+        }
         rightmem.remove(rfact);
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) itr.next();
+        JoinMemory<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
+        for (BetaMemory bmem : leftmem.matching(values)) {
             // what matched when the fact came, not the predicate now: a global or a side
             // effect may have changed its answer, and the match passed on stayed
             if (bmem.matched(rfact)) {

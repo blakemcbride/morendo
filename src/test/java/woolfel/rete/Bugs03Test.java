@@ -1210,4 +1210,45 @@ public class Bugs03Test {
                                 (fire)
                                 """));
     }
+
+    // ---- 2.5: nor do joins with a predicate or a not-equal test
+
+    @Test
+    public void joinsWithOtherTestsDoNotScanTheirMemories() {
+        int count = 20000;
+        StringBuilder text =
+                new StringBuilder(
+                        """
+                        (deftemplate a (slot x) (slot y))
+                        (deftemplate b (slot x) (slot y))
+                        (defrule pred (a (x ?x) (y ?y)) (b (x ?x) (y ?z&:(> ?z ?y))) =>)
+                        (defrule other (a (x ?x) (y ?y)) (b (x ?x) (y ~?y)) =>)
+                        (defrule no-other (a (x ?x) (y ?y)) (not (b (x ?x) (y ~?y))) =>)
+                        """);
+        // the second half of the b's finds its a's there, the first half is there first
+        for (int i = 0; i < count / 2; i++) {
+            text.append("(assert (b (x " + i + ") (y 2)))\n");
+        }
+        for (int i = 0; i < count; i++) {
+            text.append("(assert (a (x " + i + ") (y 1)))\n");
+        }
+        for (int i = count / 2; i < count; i++) {
+            text.append("(assert (b (x " + i + ") (y 2)))\n");
+        }
+        // the last b goes, and an a: the not is left with one match
+        text.append("(retract " + (2 * count + 1) + ")\n(retract " + (count / 2 + 2) + ")\n");
+        Rete engine = new Rete();
+        try {
+            // about 30 seconds when every fact read all the tuples, a fraction of one now
+            assertTimeout(
+                    Duration.ofSeconds(12),
+                    () ->
+                            engine.loadRuleset(
+                                    new ByteArrayInputStream(
+                                            text.toString().getBytes(StandardCharsets.UTF_8))));
+            assertEquals(2 * (count - 2) + 1, engine.getCurrentFocus().getActivationCount());
+        } finally {
+            engine.close();
+        }
+    }
 }

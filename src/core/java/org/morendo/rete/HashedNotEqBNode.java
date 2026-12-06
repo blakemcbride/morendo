@@ -20,7 +20,6 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.util.NodeUtils;
 
-import java.util.Iterator;
 import java.util.Map;
 
 /**
@@ -86,14 +85,8 @@ public class HashedNotEqBNode extends BaseJoin {
         // now that we've added the facts to the list, we
         // proceed with evaluating the fact
         // else we compare the fact to all facts in the left
-        Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
-        // since there may be key collisions, we iterate over the
-        // values of the HashMap. If we used keySet to iterate,
-        // we could encounter a ClassCastException in the case of
-        // key collision.
-        Iterator<Index> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = itr.next();
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        for (Index linx : leftmem.matching(rightKey(rfact))) {
             if (this.evaluate(linx.getFacts(), rfact)) {
                 // now we propogate
                 this.propagateAssert(linx.add(rfact), engine, mem);
@@ -134,8 +127,8 @@ public class HashedNotEqBNode extends BaseJoin {
         // first we remove the fact from the right
         rightmem.removePartialMatch(inx, rfact);
         // now we see the left memory matched and remove it also
-        Map<Index, Index> leftmem = mem.getBetaLeftMemory(this);
-        for (Index linx : leftmem.values()) {
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        for (Index linx : leftmem.matching(rightKey(rfact))) {
             if (this.evaluate(linx.getFacts(), rfact)) {
                 // it matched, so we need to retract it from
                 // succeeding nodes

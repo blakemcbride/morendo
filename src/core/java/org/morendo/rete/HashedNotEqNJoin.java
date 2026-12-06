@@ -20,7 +20,6 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.util.NodeUtils;
 
-import java.util.Iterator;
 import java.util.Map;
 
 /**
@@ -39,15 +38,6 @@ public class HashedNotEqNJoin extends BaseJoin {
     public void clear(WorkingMemory mem) {
         Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
         HashedNeqAlphaMemory rightmem = mem.getBetaRightMemory(this);
-        Iterator<?> itr = leftmem.keySet().iterator();
-        // first we iterate over the list for each fact
-        // and clear it.
-        while (itr.hasNext()) {
-            BetaMemory bmem = (BetaMemory) leftmem.get(itr.next());
-            bmem.clear();
-        }
-        // now that we've cleared the list for each fact, we
-        // can clear the Map.
         leftmem.clear();
         rightmem.clear();
     }
@@ -84,10 +74,8 @@ public class HashedNotEqNJoin extends BaseJoin {
         HashedNeqAlphaMemory rightmem = mem.getBetaRightMemory(this);
         NotEqHashIndex inx = new NotEqHashIndex(NodeUtils.getRightBindValues(this.binds, rfact));
 
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        for (Index linx : leftmem.matching(rightKey(rfact))) {
             if (this.evaluate(linx.getFacts(), rfact)) {
                 // rfact matches this left tuple, which was propagated only while
                 // it had no match: retract it when rfact is its first one, i.e.
@@ -135,10 +123,8 @@ public class HashedNotEqNJoin extends BaseJoin {
         rightmem.removePartialMatch(inx, rfact);
         // a left tuple that rfact matched is propagated when rfact was its last
         // match; facts in other sub-buckets may still match it
-        Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
-        Iterator<?> itr = leftmem.values().iterator();
-        while (itr.hasNext()) {
-            Index linx = (Index) itr.next();
+        JoinMemory<Index, Index> leftmem = mem.getBetaLeftMemory(this);
+        for (Index linx : leftmem.matching(rightKey(rfact))) {
             if (this.evaluate(linx.getFacts(), rfact)) {
                 if (rightmem.zeroMatch(leftIndex(linx))) {
                     try {
