@@ -1251,4 +1251,47 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 3.1: a long chain of no-agenda firings doesn't nest without end
+
+    @Test
+    public void aLongChainOfNoAgendaFirings() throws Exception {
+        StringBuilder result = new StringBuilder();
+        // a small stack, whatever the machine's default
+        Thread thread =
+                new Thread(
+                        null,
+                        () ->
+                                result.append(
+                                        run(
+                                                """
+                                                (deftemplate n (slot v))
+                                                (defglobal ?*after* = 0)
+                                                (defrule count (declare (no-agenda true))
+                                                  ?f <- (n (v ?v&:(< ?v 20000)))
+                                                  => (modify ?f (v (+ ?v 1)))
+                                                     (bind ?*after* (+ ?*after* 1)))
+                                                (defrule done (declare (no-agenda true))
+                                                  (n (v 20000)) => (printout t "done" crlf))
+                                                (assert (n (v 0)))
+                                                (printout t ?*after* crlf)
+                                                """)),
+                        "small-stack",
+                        512 * 1024);
+        thread.start();
+        thread.join(60_000);
+        assertEquals("done|20000", result.toString());
+        // a short one is fired in the middle of the actions, as before
+        assertEquals(
+                "before|chained|after",
+                run(
+                        """
+                        (deftemplate n (slot v))
+                        (defrule one (declare (no-agenda true)) (n (v 1))
+                          => (printout t "before" crlf) (assert (n (v 2))) (printout t "after" crlf))
+                        (defrule two (declare (no-agenda true)) (n (v 2))
+                          => (printout t "chained" crlf))
+                        (assert (n (v 1)))
+                        """));
+    }
 }

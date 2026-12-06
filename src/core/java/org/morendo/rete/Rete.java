@@ -522,10 +522,29 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         return false;
     }
 
+    /**
+     * How deep the firings below may nest. A no-agenda rule's action fires the rules it makes true
+     * before the next action runs, so a chain of such rules nests once per firing; from this depth
+     * on a firing waits until the actions before it are done (a rule that counts by modifying its
+     * own fact overflowed the stack before 1000).
+     */
+    private static final int MAX_NESTED_FLUSHES = 100;
+
+    private int nestedFlushes = 0;
+
     void flushPendingRetracts() {
-        if (this.firingSuspended) {
+        if (this.firingSuspended || this.nestedFlushes == MAX_NESTED_FLUSHES) {
             return;
         }
+        this.nestedFlushes++;
+        try {
+            flushPending();
+        } finally {
+            this.nestedFlushes--;
+        }
+    }
+
+    private void flushPending() {
         while (!this.pendingRetracts.isEmpty() || !this.pendingFirings.isEmpty()) {
             if (!this.pendingRetracts.isEmpty()) {
                 Fact fact = this.pendingRetracts.remove(0);

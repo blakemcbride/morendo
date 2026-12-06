@@ -59,6 +59,9 @@ feeds each MOLAP cube (Chapter~\ref{ch:molap}).
 
 Because such a rule runs inside another operation, its actions should be
 short and must not assume any particular order relative to the agenda.
+The rules its own \fn{assert} or \fn{modify} makes true fire before its
+next action; only in a chain more than 100 firings deep do they wait
+until the actions are done.
 
 \section{Effective and expiration dates}
 \label{sec:rule-dates}
