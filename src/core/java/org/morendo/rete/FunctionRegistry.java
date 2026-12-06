@@ -47,9 +47,11 @@ import org.morendo.rete.measures.MeasureGroup;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 /**
  * The functions and measures an engine knows. The built-in groups are listed in {@link
@@ -111,9 +113,20 @@ public class FunctionRegistry {
         LoadFunctionsFunction lff =
                 (LoadFunctionsFunction) this.functions.get(LoadFunctionsFunction.LOAD_FUNCTION);
         lff.setUserDefinedFunctions(udfs);
-        for (FunctionGroup group : ServiceLoader.load(FunctionGroup.class)) {
-            declareGroup(group);
-        }
+        // the thread's class loader, then the engine's own: a common-pool thread of a web
+        // application has one that sees no group, and an engine made there lacked their functions
+        Set<String> found = new HashSet<>();
+        declareProvided(ServiceLoader.load(FunctionGroup.class), found);
+        declareProvided(
+                ServiceLoader.load(FunctionGroup.class, FunctionGroup.class.getClassLoader()),
+                found);
+    }
+
+    /** Declares the groups of the loader whose class has not been found yet. */
+    private void declareProvided(ServiceLoader<FunctionGroup> loader, Set<String> found) {
+        loader.stream()
+                .filter(provider -> found.add(provider.type().getName()))
+                .forEach(provider -> declareGroup(provider.get()));
     }
 
     void loadBuiltInMeasures() {

@@ -15,6 +15,8 @@ import org.morendo.rete.RuleBase;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -174,6 +176,39 @@ public class RuleBaseTest {
             } else {
                 System.setProperty(Constants.WORKING_DIRECTORY_PROPERTY, before);
             }
+        }
+    }
+
+    private static Set<String> functionNames() {
+        Rete engine = new Rete();
+        try {
+            Set<String> names = new TreeSet<>();
+            engine.getAllFunctions().forEach(f -> names.add(f.getName()));
+            return names;
+        } finally {
+            engine.close();
+        }
+    }
+
+    /**
+     * The functions of the other modules' jars are there whatever the thread's context class
+     * loader: in a web application a common-pool thread's does not see them.
+     */
+    @Test
+    public void everyThreadGetsTheSameFunctions() throws Exception {
+        Set<String> here = functionNames();
+        ExecutorService executor =
+                Executors.newSingleThreadExecutor(
+                        step -> {
+                            Thread thread = new Thread(step);
+                            thread.setContextClassLoader(ClassLoader.getPlatformClassLoader());
+                            return thread;
+                        });
+        try {
+            assertEquals(
+                    here, executor.submit(RuleBaseTest::functionNames).get(30, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
         }
     }
 }
