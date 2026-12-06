@@ -24,6 +24,7 @@ import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Function;
 import org.morendo.rete.FunctionParam2;
+import org.morendo.rete.MultiSlot;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -31,6 +32,10 @@ import org.morendo.rete.Slot;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.exception.AssertException;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * @author Peter Lin
@@ -68,11 +73,20 @@ public class AssertTemporalFunction implements Function {
                 Object[] values = new Object[slots.length];
                 for (int idx = 0; idx < slots.length; idx++) {
                     Slot s = (Slot) ((Slot) slots[idx]).clone();
-                    if (s.getValue() instanceof BoundParam bp) {
-                        s.setValue(bp.getValue(engine, ValueType.OBJECT));
-                    } else if (s.getValue() instanceof FunctionParam2 call) {
-                        call.setEngine(engine);
-                        s.setValue(call.getValue(engine, ValueType.OBJECT));
+                    if (s instanceof MultiSlot several) {
+                        // a list takes its fields' places, as in an assert
+                        List<Object> fields = new ArrayList<>();
+                        for (Object field : several.getValue()) {
+                            Object value = evaluate(engine, field);
+                            if (value instanceof Object[] list) {
+                                fields.addAll(Arrays.asList(list));
+                            } else {
+                                fields.add(value);
+                            }
+                        }
+                        several.setValue(fields.toArray());
+                    } else {
+                        s.setValue(evaluate(engine, s.getValue()));
                     }
                     values[idx] = s;
                 }
@@ -108,6 +122,17 @@ public class AssertTemporalFunction implements Function {
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, asrt);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    /** The value of a slot's variable or call; anything else is the value. */
+    private static Object evaluate(Rete engine, Object value) {
+        if (value instanceof BoundParam bp) {
+            return bp.getValue(engine, ValueType.OBJECT);
+        } else if (value instanceof FunctionParam2 call) {
+            call.setEngine(engine);
+            return call.getValue(engine, ValueType.OBJECT);
+        }
+        return value;
     }
 
     public String getName() {

@@ -1334,4 +1334,29 @@ public class Bugs03Test {
                     assertThrows(RuntimeException.class, () -> run(setUp + wrong)).getMessage());
         }
     }
+
+    // ---- 3.8: assert-temporal evaluates a multislot's values and keeps a list
+
+    @Test
+    public void assertTemporalTakesMultislots() {
+        assertEquals(
+                "0: |1: x|3: 4 2 5|3: 1 1 2|1: 4|3: 7 8 9",
+                run(
+                        """
+                        (deftemplate e (slot n) (multislot m))
+                        (deftemplate go (slot v) (multislot l))
+                        (bind ?x 4)
+                        (bind ?l (create$ 1 2))
+                        (defrule show (declare (no-agenda true)) (e (m $?m))
+                          => (printout t (length$ ?m) ": " (implode$ ?m) crlf))
+                        (defrule r (go (v ?v) (l $?l)) => (assert-temporal (e (n 6) (m ?v $?l))))
+                        (assert-temporal (e (n 1) (m)))
+                        (assert-temporal (e (n 2) (m x)))
+                        (assert-temporal (e (n 3) (m ?x 2 (+ 1 ?x))))
+                        (assert-temporal (e (n 4) (m 1 ?l)))
+                        (assert-temporal (e (n) (m ?x)))
+                        (assert (go (v 7) (l 8 9)))
+                        (fire)
+                        """));
+    }
 }

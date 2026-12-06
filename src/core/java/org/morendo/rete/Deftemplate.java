@@ -409,9 +409,12 @@ public class Deftemplate implements Template, Serializable {
             } else {
                 for (int idx = 0; idx < values.length; idx++) {
                     if (values[idx].getName().equals(s.getName())) {
-                        if (s.value == null) {
+                        if (values[idx] instanceof MultiSlot) {
+                            values[idx].value = Deffact.callValue(values[idx], s.value);
+                        } else if (s.value == null) {
                             values[idx].value = Symbol.NIL;
-                        } else {
+                        } else if (!(s instanceof MultiSlot none && none.getValue().length == 0)) {
+                            // (x) with no value: a single slot keeps its default
                             values[idx].value = s.value;
                         }
                     }
