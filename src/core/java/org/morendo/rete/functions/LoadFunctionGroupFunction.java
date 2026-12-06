@@ -16,9 +16,8 @@
  */
 package org.morendo.rete.functions;
 
-import org.morendo.rete.DefaultReturnValue;
-import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
+import org.morendo.rete.FunctionGroup;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -43,23 +42,8 @@ public class LoadFunctionGroupFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean load = Boolean.FALSE;
-        DefaultReturnVector ret = new DefaultReturnVector();
-        if (params != null && params.length > 0) {
-            for (int idx = 0; idx < params.length; idx++) {
-                try {
-                    String func = params[idx].getStringValue();
-                    engine.declareFunctionGroup(func);
-                    load = Boolean.TRUE;
-                } catch (ClassNotFoundException e) {
-                    engine.writeMessage(e.getMessage() + System.lineSeparator());
-                    load = Boolean.TRUE;
-                }
-            }
-        }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, load);
-        ret.addReturnValue(rv);
-        return ret;
+        return ClassArguments.load(
+                engine, getName(), params, FunctionGroup.class, engine::declareFunctionGroup);
     }
 
     public String getName() {

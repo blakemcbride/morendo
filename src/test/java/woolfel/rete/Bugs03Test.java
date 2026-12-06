@@ -2416,4 +2416,41 @@ public class Bugs03Test {
         assertTrue(out.startsWith("Cube S: "), out);
         assertTrue(out.endsWith("total 100"), out);
     }
+
+    // ---- 4.11: load-function answered TRUE for a class that is not there
+
+    /** A function whose constructor fails. */
+    public static class Broken extends org.morendo.rete.functions.math.Abs {
+        public Broken() {
+            throw new IllegalStateException("no licence");
+        }
+    }
+
+    @Test
+    public void whatIsNotLoadedIsReported() {
+        String broken = Broken.class.getName();
+        for (String[] load :
+                new String[][] {
+                    {"load-function", "org.morendo.rete.functions.math.Abs"},
+                    {"load-function-group", "org.morendo.rete.functions.type.TypeFunctions"},
+                    {"load-measure", "org.morendo.rete.measures.SumMeasure"},
+                    {"load-measure-group", "org.morendo.rete.measures.AggregateGroup"}
+                }) {
+            String name = load[0];
+            String call = "(printout t (" + name + " ";
+            assertEquals("TRUE", run(call + load[1] + "))"), name);
+            assertEquals(
+                    name + ": there is no class no.such.Type|FALSE",
+                    run(call + "no.such.Type " + load[1] + "))"));
+            String out = run(call + "java.lang.String))");
+            assertTrue(out.startsWith(name + ": java.lang.String is not a org.morendo."), out);
+            assertTrue(out.endsWith("|FALSE"), out);
+            assertEquals("FALSE", run(call + "))"));
+        }
+        assertEquals(
+                "load-function: cannot create a "
+                        + broken
+                        + ": java.lang.IllegalStateException: no licence|FALSE",
+                run("(printout t (load-function \"" + broken + "\"))"));
+    }
 }

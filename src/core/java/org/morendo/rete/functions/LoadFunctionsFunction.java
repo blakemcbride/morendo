@@ -16,8 +16,6 @@
  */
 package org.morendo.rete.functions;
 
-import org.morendo.rete.DefaultReturnValue;
-import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -44,23 +42,15 @@ public class LoadFunctionsFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean load = Boolean.FALSE;
-        DefaultReturnVector ret = new DefaultReturnVector();
-        if (params != null && params.length > 0) {
-            for (int idx = 0; idx < params.length; idx++) {
-                String func = params[idx].getStringValue();
-                try {
-                    Function f = engine.declareFunction(func);
-                    this.userDefinedFunctions.addFunction(f);
-                    load = Boolean.TRUE;
-                } catch (ClassNotFoundException e) {
-                    load = Boolean.TRUE;
-                }
-            }
-        }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, load);
-        ret.addReturnValue(rv);
-        return ret;
+        return ClassArguments.load(
+                engine,
+                getName(),
+                params,
+                Function.class,
+                function -> {
+                    engine.declareFunction(function);
+                    this.userDefinedFunctions.addFunction(function);
+                });
     }
 
     public String getName() {

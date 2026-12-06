@@ -73,8 +73,8 @@ list-defrules & (list-defrules) & Prints the rules with their properties. Alias:
 list-\br{}deftemplates & (list-deftemplates) & Prints the templates. Alias: \fn{templates}. \\
 list-dir & (list-dir [<dir>]) & Lists a directory. \\
 list-\br{}focus-\br{}stack & (list-focus-stack) & Prints the focus stack, the focus first. \\
-load-function & (load-function <classname>) & Instantiates a Java \fn{Function} class and declares it (group ``User Defined Functions''). \\
-load-\br{}function-\br{}group & (load-function-group <classname>) & Loads every function of a Java \fn{FunctionGroup} class. \\
+load-function & (load-function <classname>+) & Instantiates Java \fn{Function} classes and declares them (group ``User Defined Functions''). A class that cannot be loaded is reported, and the answer is then \fn{FALSE}. \\
+load-\br{}function-\br{}group & (load-function-group <classname>+) & Loads every function of a Java \fn{FunctionGroup} class; answers as \fn{load-function}. \\
 measures & (measures) & Prints the declared cube measures. \\
 modify & (modify ?<fact> | <id> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id, or nothing when no slot changes. Grammar construct. \\
 modules & (modules) & Prints the module names. \\
@@ -408,7 +408,7 @@ list-defcubes & (list-defcubes) & Lists the cubes. Alias: \fn{cubes}. \\
 ppdefcube & (ppdefcube <name>) & Pretty-prints a cube with its dimension indexes. \\
 cube-\br{}add-\br{}data, cube-\br{}delete-\br{}data & (cube-add-data <name>) & Add to or remove from a cube the facts of the current activation; used by the rule the engine generates for each cube. \\
 index-\br{}dimension & (index-dimension <cube> <dimension>+) & Turns indexing on for dimensions no rule queries. \\
-load-\br{}measure, load-\br{}measure-\br{}group & (load-measure <classname>+) & Registers Java \fn{Measure} classes or a \fn{MeasureGroup}. \\
+load-\br{}measure, load-\br{}measure-\br{}group & (load-measure <classname>+) & Registers Java \fn{Measure} or \fn{MeasureGroup} classes; answers as \fn{load-function}. \\
 profile-\br{}cube, unprofile-\br{}cube & (profile-cube <name>) & Times the cube's queries. \\
 profile-\br{}cube-\br{}index, unprofile-\br{}cube-\br{}index & (profile-cube-index <name>) & Profile the cube's dimension indexes. \\
 print-\br{}profile-\br{}cube-\br{}index & (print-profile-cube-index) & Print the index statistics. \\

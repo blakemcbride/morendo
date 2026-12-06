@@ -16,16 +16,13 @@
  */
 package org.morendo.rete.functions.cube;
 
-import org.morendo.rete.DefaultReturnValue;
-import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.functions.ClassArguments;
 import org.morendo.rete.measures.MeasureGroup;
-
-import java.lang.reflect.InvocationTargetException;
 
 public class LoadMeasureGroupFunction implements Function {
 
@@ -37,36 +34,8 @@ public class LoadMeasureGroupFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean load = Boolean.FALSE;
-        if (params != null && params.length > 0) {
-            for (int idx = 0; idx < params.length; idx++) {
-                String className = params[idx].getStringValue();
-                try {
-                    Class<?> clzz = Class.forName(className);
-                    MeasureGroup mGroup =
-                            (MeasureGroup) clzz.getDeclaredConstructor().newInstance();
-                    engine.declareMeasureGroup(mGroup);
-                    load = Boolean.TRUE;
-                } catch (ClassNotFoundException e) {
-                    engine.writeMessage(
-                            "Could not find the class. Please double check and make sure it is the"
-                                    + " fully qualified class name.");
-                } catch (InstantiationException e) {
-                    engine.writeMessage(
-                            "Could not create new instance of the class." + System.lineSeparator());
-                } catch (IllegalAccessException e) {
-                    engine.writeMessage(e.getMessage() + System.lineSeparator());
-                } catch (NoSuchMethodException e) {
-                    engine.writeMessage(e.getMessage() + System.lineSeparator());
-                } catch (InvocationTargetException e) {
-                    engine.writeMessage(e.getMessage() + System.lineSeparator());
-                }
-            }
-        }
-        DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, load);
-        ret.addReturnValue(rv);
-        return ret;
+        return ClassArguments.load(
+                engine, getName(), params, MeasureGroup.class, engine::declareMeasureGroup);
     }
 
     public String getName() {
