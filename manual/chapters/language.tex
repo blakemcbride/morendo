@@ -677,7 +677,10 @@ variable or call yielding a list. \fn{printout} takes an output name, normally
 \end{lstlisting}
 
 \fn{(return)} ends the actions of the firing early; the remaining
-actions are skipped and the next activation fires. There is no
+actions are skipped. As in CLIPS it also takes the rule's module off the
+focus stack: the module below comes into focus, and the other
+activations of this one wait until it is in focus again. When no other
+module is on the stack the next activation fires. There is no
 \fn{switch}. Before writing a loop, consider whether a rule that fires
 once per matching fact says the same thing more directly.
 

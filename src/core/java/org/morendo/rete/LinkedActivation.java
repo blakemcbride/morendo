@@ -227,7 +227,12 @@ public class LinkedActivation implements Activation {
                 }
             }
         } catch (org.morendo.rete.functions.control.ControlFlow flow) {
-            // (return) ends the actions of this firing; (break) outside a loop does the same
+            // (return) ends the actions of this firing; (break) outside a loop does the same.
+            // As in CLIPS the return also ends the focus of the rule's module, whose other
+            // activations wait until it is in focus again
+            if (flow.isReturn() && !this.theRule.getNoAgenda()) {
+                engine.getWorkingMemory().removeFocus(this.theRule.getModule());
+            }
         } catch (ExecuteException e) {
             throw e;
         }

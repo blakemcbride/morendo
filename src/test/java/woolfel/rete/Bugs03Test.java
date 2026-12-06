@@ -1359,4 +1359,39 @@ public class Bugs03Test {
                         (fire)
                         """));
     }
+
+    // ---- 3.3: (return) in a rule ends the focus of its module
+
+    @Test
+    public void returnEndsTheFocus() {
+        String modules =
+                """
+                (defmodule B)
+                (defmodule C)
+                (set-focus MAIN)
+                (clear-focus-stack)
+                (defrule MAIN::m => (printout t "m "))
+                (defrule B::b1 => (printout t "b1 "))
+                (defrule C::c1 => (printout t "c1 "))
+                (deffunction f () (return 3))
+                """;
+        String ret = "(defrule B::ret (declare (salience 200)) => (printout t \"ret \") ";
+        String fire = "(focus B)\n(fire)\n(printout t \"/ \")\n(focus B)\n(fire)\n";
+        assertEquals("ret m / b1", run(modules + ret + "(return) (printout t no))\n" + fire));
+        // in a loop too, but not in a function the rule calls
+        assertEquals(
+                "ret m / b1",
+                run(modules + ret + "(loop-for-count 3 (return)) (printout t no))\n" + fire));
+        assertEquals("ret 3 b1 m /", run(modules + ret + "(printout t (f) \" \"))\n" + fire));
+        // the rule's module goes, not the one its action focused
+        assertEquals("ret c1 m / b1", run(modules + ret + "(focus C) (return))\n" + fire));
+        // nothing below: the next activation fires
+        assertEquals(
+                "ret m",
+                run(
+                        modules
+                                + "(defrule MAIN::ret (declare (salience 200)) => (printout t \"ret"
+                                + " \") (return))\n"
+                                + "(fire)\n"));
+    }
 }

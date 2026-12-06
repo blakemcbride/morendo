@@ -1057,6 +1057,17 @@ public class DefaultWM implements WorkingMemory {
         return true;
     }
 
+    public void removeFocus(Module mod) {
+        if (mod == this.currentModule) {
+            popFocus();
+        } else {
+            int last = this.focusStack.lastIndexOf(mod);
+            if (last >= 0) {
+                this.focusStack.remove(last);
+            }
+        }
+    }
+
     public void setProfileAssert(boolean profileAssert) {
         this.profileAssert = profileAssert;
     }

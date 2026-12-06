@@ -138,6 +138,9 @@ public interface WorkingMemory {
     /** Restores the focus pushed last; false when nothing was pushed. */
     public boolean popFocus();
 
+    /** Takes the module off the focus stack, where it was pushed last; the only one stays. */
+    public void removeFocus(Module mod);
+
     /** The focus stack, the module in focus first and the one pushed first last. */
     public java.util.List<Module> getFocusStack();
 
