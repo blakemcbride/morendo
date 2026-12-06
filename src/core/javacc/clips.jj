@@ -1198,8 +1198,8 @@ Object expr() :
     return dffunc;
   }
 |
-  // example: (bind ?*x* 9)
-  <BINDING> exp = getBindType() (valueParams(list))+
+  // example: (bind ?*x* 9), or (bind ?x), which takes the value away
+  <BINDING> exp = getBindType() (valueParams(list))*
   {
     func = new ShellFunction();
     func.setName("bind");

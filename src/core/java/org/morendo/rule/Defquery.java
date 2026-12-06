@@ -392,6 +392,10 @@ public class Defquery implements Query, org.morendo.rete.Scope {
         this.parameterValues.put(name, value);
     }
 
+    public void unbind(String name) {
+        this.parameterValues.remove(name);
+    }
+
     public String toPPString() {
         StringBuilder buf = new StringBuilder();
         return buf.toString();

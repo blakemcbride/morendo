@@ -92,6 +92,13 @@ public interface WorkingMemory {
 
     void setBindingValue(String key, Object value);
 
+    /**
+     * Takes back what {@code bind} gave a variable: a global goes back to the value of its
+     * defglobal, which is returned; another variable to that of its pattern or parameter, or to
+     * none.
+     */
+    Object unbind(String key);
+
     void pushScope(Scope s);
 
     void popScope();

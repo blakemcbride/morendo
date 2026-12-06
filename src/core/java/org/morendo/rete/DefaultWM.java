@@ -1016,6 +1016,14 @@ public class DefaultWM implements WorkingMemory {
         }
     }
 
+    public Object unbind(String key) {
+        if (!this.scopes.isEmpty() && !key.startsWith("*")) {
+            this.scopes.peek().unbind(key);
+            return null;
+        }
+        return getDefglobals().resetValue(key);
+    }
+
     public void setCurrentModule(Module mod) {
         this.currentModule = mod;
     }

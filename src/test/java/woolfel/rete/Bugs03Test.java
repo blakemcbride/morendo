@@ -1659,4 +1659,56 @@ public class Bugs03Test {
                           (string-to-field "~b") " " (string-to-field ";; b") crlf)
                         """));
     }
+
+    // ---- 4.7: (bind ?x) takes the value away
+
+    @Test
+    public void bindWithoutAValueUnbinds() {
+        assertEquals(
+                "FALSE|FALSE|5|5|2 FALSE|1 7 1|(1 2) ()",
+                run(
+                        """
+                        (defglobal ?*g* = (+ 2 3))
+                        (deftemplate a (slot x))
+                        (bind ?x 3)
+                        (printout t (bind ?x) crlf (bind ?never) crlf)
+                        (bind ?*g* 9)
+                        (printout t (bind ?*g*) crlf ?*g* crlf)
+                        (deffunction f (?a) (bind ?a 7) (bind ?b 1) (bind ?a) (str-cat ?a " " (bind ?b)))
+                        (printout t (f 2) crlf)
+                        (defrule r (a (x ?v)) =>
+                          (printout t ?v " ") (bind ?v 7) (printout t ?v " ") (bind ?v)
+                          (printout t ?v crlf))
+                        (assert (a (x 1)))
+                        (fire)
+                        (deffunction g ($?l) (bind ?l 1 2) (printout t ?l " ") (bind ?l) ?l)
+                        (printout t (g) crlf)
+                        """));
+        // the value is gone, not nil
+        assertThrows(
+                RuntimeException.class,
+                () ->
+                        run(
+                                """
+                                (deftemplate a (slot x))
+                                (deffunction f () (bind ?b 1) (bind ?b) (assert (a (x ?b))))
+                                (f)
+                                """));
+    }
+
+    @Test
+    public void bindUnbindsInARecursiveCall() {
+        assertEquals(
+                "0 1 2",
+                run("""
+                (deffunction f (?n)
+                  (bind ?m ?n)
+                  (bind ?n 99)
+                  (if (> ?m 0) then (f (- ?m 1)))
+                  (bind ?n)
+                  (printout t ?n " "))
+                (f 2)
+                """)
+                        .trim());
+    }
 }

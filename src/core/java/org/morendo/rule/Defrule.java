@@ -415,6 +415,10 @@ public class Defrule implements Rule, Scope {
         this.bindValues.put(name, value);
     }
 
+    public void unbind(String name) {
+        this.bindValues.remove(name);
+    }
+
     public boolean isRebound(String name) {
         return this.bindValues.containsKey(name);
     }

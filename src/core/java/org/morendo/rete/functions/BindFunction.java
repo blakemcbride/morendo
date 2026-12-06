@@ -55,10 +55,17 @@ public class BindFunction implements Function {
      * f)) EOF) ...)} reads a file. (It answered TRUE, and that loop never ended.)
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        if (params.length < 2) {
-            return result(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
+        if (params == null || params.length == 0) {
+            throw new IllegalArgumentException("bind: expected a variable");
         }
         Object value;
+        if (params.length == 1) {
+            // (bind ?x) takes the value away, as in CLIPS: FALSE, or the first value of a global
+            value = engine.getWorkingMemory().unbind(params[0].getStringValue());
+            return value == null
+                    ? result(ValueType.BOOLEAN_OBJECT, Boolean.FALSE)
+                    : result(value instanceof Object[] ? ValueType.ARRAY : ValueType.OBJECT, value);
+        }
         if (params.length == 2) {
             value = valueOf(engine, params[1]);
         } else {
@@ -128,10 +135,11 @@ public class BindFunction implements Function {
             buf.append(" )");
             return buf.toString();
         } else {
-            return "(bind ?<variable-name> <expression>)\n"
+            return "(bind ?<variable-name> <expression>*)\n"
                     + "Function description:\n"
                     + "\tBinds the value of the argument <expression> to the \n"
-                    + "\tvariable <variable-name>.";
+                    + "\tvariable <variable-name>; without one the variable\n"
+                    + "\tloses the value bind gave it.";
         }
     }
 }

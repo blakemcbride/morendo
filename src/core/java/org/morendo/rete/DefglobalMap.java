@@ -73,14 +73,28 @@ public class DefglobalMap {
      * expression again, in definition order so one global may read an earlier one.
      */
     public void resetValues() {
-        for (Map.Entry<String, Object> entry : this.initialValues.entrySet()) {
-            Parameter expression = this.expressions.get(entry.getKey());
-            Object value =
-                    expression != null
-                            ? expression.getValue(this.engine, ValueType.OBJECT)
-                            : entry.getValue();
-            this.variables.put(entry.getKey(), value == null ? Symbol.NIL : value);
+        for (String name : this.initialValues.keySet()) {
+            resetValue(name);
         }
+    }
+
+    /**
+     * Puts one defglobal back to the value its construct gave and answers the value; a variable
+     * without a construct is taken out, and the answer is null.
+     */
+    public Object resetValue(String name) {
+        if (!this.initialValues.containsKey(name)) {
+            this.variables.remove(name);
+            return null;
+        }
+        Parameter expression = this.expressions.get(name);
+        Object value =
+                expression != null
+                        ? expression.getValue(this.engine, ValueType.OBJECT)
+                        : this.initialValues.get(name);
+        value = value == null ? Symbol.NIL : value;
+        this.variables.put(name, value);
+        return value;
     }
 
     /** Takes out every defglobal, for (clear): they used to keep their values. */

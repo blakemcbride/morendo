@@ -24,6 +24,9 @@ public interface Scope {
 
     void setBindingValue(String name, Object value);
 
+    /** Takes back what (bind) gave the variable: it has its first value again, or none. */
+    void unbind(String name);
+
     /** True when (bind) gave the variable a value in this scope. */
     default boolean isRebound(String name) {
         return false;

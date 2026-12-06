@@ -28,6 +28,7 @@ import org.morendo.rete.Scope;
 import org.morendo.rete.ValueType;
 
 import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @author Peter Lin
@@ -54,6 +55,9 @@ public class InterpretedFunction implements Function, Scope {
     private String[] functionNames = null;
 
     private HashMap<String, Object> bindings = new HashMap<>();
+
+    /** The values the running call gave the parameters that its body has bound anew. */
+    private Map<String, Object> arguments = Map.of();
 
     /** */
     public InterpretedFunction(
@@ -124,7 +128,9 @@ public class InterpretedFunction implements Function, Scope {
                 frame.put(((BoundParam) this.inputParams[fixed]).getVariableName(), rest.toArray());
             }
             HashMap<String, Object> callerFrame = this.bindings;
+            Map<String, Object> callerArguments = this.arguments;
             this.bindings = frame;
+            this.arguments = Map.of();
             engine.pushScope(this);
             try {
                 for (int idx = 0; idx < functionParams.length; idx++) {
@@ -141,6 +147,7 @@ public class InterpretedFunction implements Function, Scope {
             } finally {
                 engine.popScope();
                 this.bindings = callerFrame;
+                this.arguments = callerArguments;
             }
             return ret;
         } else {
@@ -203,6 +210,34 @@ public class InterpretedFunction implements Function, Scope {
     }
 
     public void setBindingValue(String name, Object value) {
+        if (isParameter(name) && !this.arguments.containsKey(name)) {
+            if (this.arguments.isEmpty()) {
+                this.arguments = new HashMap<>();
+            }
+            this.arguments.put(name, this.bindings.get(name));
+        }
         this.bindings.put(name, value);
+    }
+
+    private boolean isParameter(String name) {
+        for (Parameter param : this.inputParams) {
+            if (param instanceof BoundParam bp && name.equals(bp.getVariableName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A parameter has the value the call gave it again, another variable none. */
+    public void unbind(String name) {
+        if (this.arguments.containsKey(name)) {
+            this.bindings.put(name, this.arguments.get(name));
+        } else if (!isParameter(name)) {
+            this.bindings.remove(name);
+        }
+    }
+
+    public boolean isBound(String name) {
+        return this.bindings.containsKey(name);
     }
 }
