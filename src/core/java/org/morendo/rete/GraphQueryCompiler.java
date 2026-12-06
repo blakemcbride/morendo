@@ -369,7 +369,10 @@ public class GraphQueryCompiler implements QueryCompiler {
     public QueryBaseAlpha compileConstraint(
             BoundConstraint cnstr, Template templ, Query query, int position) {
         QueryBaseAlpha current = null;
-        if (query.getBinding(cnstr.getVariableName()) == null) {
+        boolean parameter = ((Defquery) query).isQueryParameter(cnstr.getVariableName());
+        // a parameter is a value given to the query, never a pattern's variable: recorded as
+        // bound here, a later pattern's expression read it from this pattern's row
+        if (!parameter && query.getBinding(cnstr.getVariableName()) == null) {
             // if the HashMap doesn't already contain the binding, we create
             // a new one
             if (cnstr.getIsObjectBinding()) {
@@ -405,7 +408,7 @@ public class GraphQueryCompiler implements QueryCompiler {
                 ifnode.setOperator(Operator.EQUAL);
             }
             current = ifnode;
-        } else if (((Defquery) query).isQueryParameter(cnstr.getVariableName())) {
+        } else if (parameter) {
             // a declared parameter filters on the value given to the query; any other variable
             // is a plain binding and makes no node (a node for it, first in the pattern, used to
             // cut the pattern's other tests off)
@@ -453,7 +456,8 @@ public class GraphQueryCompiler implements QueryCompiler {
                 Parameter[] parameters = new Parameter[cnstr.getParameters().size()];
                 parameters = cnstr.getParameters().toArray(parameters);
                 compileParameters(parameters, cnstr, engine, templ, query);
-                Slot pslot = (Slot) templ.getSlot(cnstr.getName());
+                // a copy: the query sets its value, which changed the template's default
+                Slot pslot = (Slot) templ.getSlot(cnstr.getName()).clone();
                 QueryFuncAlphaNode node =
                         new QueryFuncAlphaNode(engine.nextNodeId(), f, parameters, pslot);
                 node.incrementUseCount();
@@ -468,15 +472,7 @@ public class GraphQueryCompiler implements QueryCompiler {
             }
         }
 
-        Binding bind = new Binding();
-        bind.setVarName(cnstr.getVariableName());
-        bind.setLeftRow(position);
-        bind.setLeftIndex(templ.getSlot(cnstr.getName()).getId());
-        bind.setRowDeclared(position);
-        // we only add the binding to the map if it doesn't already exist
-        if (query.getBinding(cnstr.getVariableName()) == null) {
-            query.addBinding(cnstr.getVariableName(), bind);
-        }
+        DefaultQueryCompiler.bindVariable(cnstr, templ, query, position);
         return current;
     }
 

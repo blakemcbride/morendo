@@ -372,7 +372,10 @@ public class DefaultQueryCompiler implements QueryCompiler {
     public QueryBaseAlpha compileConstraint(
             BoundConstraint cnstr, Template templ, Query query, int position) {
         QueryBaseAlphaCondition current = null;
-        if (query.getBinding(cnstr.getVariableName()) == null) {
+        boolean parameter = ((Defquery) query).isQueryParameter(cnstr.getVariableName());
+        // a parameter is a value given to the query, never a pattern's variable: recorded as
+        // bound here, a later pattern's expression read it from this pattern's row
+        if (!parameter && query.getBinding(cnstr.getVariableName()) == null) {
             // if the HashMap doesn't already contain the binding, we create
             // a new one
             if (cnstr.getIsObjectBinding()) {
@@ -408,7 +411,7 @@ public class DefaultQueryCompiler implements QueryCompiler {
                 ifnode.setOperator(Operator.EQUAL);
             }
             current = ifnode;
-        } else if (((Defquery) query).isQueryParameter(cnstr.getVariableName())) {
+        } else if (parameter) {
             // a declared parameter: the node filters on the value given to run-query.
             // Any other variable is a plain binding, resolved by the joins as in a rule.
             QueryParameterNode qpn = new QueryParameterNode(engine.nextNodeId());
@@ -440,14 +443,7 @@ public class DefaultQueryCompiler implements QueryCompiler {
         if (cnstr.isPredicateJoin()) {
             // the predicate relates this pattern to an earlier one: it is evaluated by the
             // join (see getBindings), not by an alpha node
-            Binding bind = new Binding();
-            bind.setVarName(cnstr.getVariableName());
-            bind.setLeftRow(position);
-            bind.setLeftIndex(templ.getSlot(cnstr.getName()).getId());
-            bind.setRowDeclared(position);
-            if (query.getBinding(cnstr.getVariableName()) == null) {
-                query.addBinding(cnstr.getVariableName(), bind);
-            }
+            bindVariable(cnstr, templ, query, position);
             return null;
         }
         // Queries are different than rules in that the value will be
@@ -476,7 +472,8 @@ public class DefaultQueryCompiler implements QueryCompiler {
                 parameters = cnstr.getParameters().toArray(parameters);
                 // configure the parameters
                 compileParameters(parameters, cnstr, engine, templ, query);
-                Slot pslot = (Slot) templ.getSlot(cnstr.getName());
+                // a copy: the query sets its value, which changed the template's default
+                Slot pslot = (Slot) templ.getSlot(cnstr.getName()).clone();
 
                 QueryFuncAlphaNode node =
                         new QueryFuncAlphaNode(engine.nextNodeId(), f, parameters, pslot);
@@ -492,16 +489,24 @@ public class DefaultQueryCompiler implements QueryCompiler {
             }
         }
 
-        Binding bind = new Binding();
-        bind.setVarName(cnstr.getVariableName());
-        bind.setLeftRow(position);
-        bind.setLeftIndex(templ.getSlot(cnstr.getName()).getId());
-        bind.setRowDeclared(position);
-        // we only add the binding to the map if it doesn't already exist
-        if (query.getBinding(cnstr.getVariableName()) == null) {
-            query.addBinding(cnstr.getVariableName(), bind);
-        }
+        bindVariable(cnstr, templ, query, position);
         return current;
+    }
+
+    /**
+     * Binds a predicate's own variable to its slot, unless an earlier pattern bound it or it is a
+     * parameter of the query.
+     */
+    static void bindVariable(PredicateConstraint cnstr, Template templ, Query query, int position) {
+        String name = cnstr.getVariableName();
+        if (query.getBinding(name) == null && !((Defquery) query).isQueryParameter(name)) {
+            Binding bind = new Binding();
+            bind.setVarName(name);
+            bind.setLeftRow(position);
+            bind.setLeftIndex(templ.getSlot(cnstr.getName()).getId());
+            bind.setRowDeclared(position);
+            query.addBinding(name, bind);
+        }
     }
 
     public void compileParameters(
