@@ -87,10 +87,15 @@ public class LoadGraphFunction implements Function {
                     List<?> data = parser.loadExpr();
                     for (Object val : data) {
                         ValueParam[] vp = (ValueParam[]) val;
-                        Deftemplate tmpl =
-                                (Deftemplate)
-                                        engine.getCurrentFocus()
-                                                .getTemplate(vp[0].getStringValue());
+                        // any module's template, as load-facts finds it (Node and Edge live in
+                        // MAIN: a NullPointerException with another module in focus)
+                        String name = vp[0].getStringValue();
+                        if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
+                            engine.writeMessage(
+                                    "load-graph: no template named " + name + Constants.LINEBREAK,
+                                    Constants.DEFAULT_OUTPUT);
+                            continue;
+                        }
                         Deffact fact = (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
                         facts.add(fact);
                         // engine.assertFact(fact);

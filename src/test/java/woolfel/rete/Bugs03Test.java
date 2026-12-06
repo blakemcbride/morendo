@@ -27,4 +27,19 @@ public class Bugs03Test {
                           crlf)
                         """));
     }
+
+    // ---- 6.7: load-graph with another module in focus
+
+    @Test
+    public void loadGraphFindsTheTemplatesFromAnyModule() {
+        assertEquals(
+                "TRUE",
+                run(
+                        """
+                        (bind ?n (length$ (load-graph ./samples/graphquery/graphdata.clp)))
+                        (defmodule B)
+                        (bind ?m (length$ (load-graph ./samples/graphquery/graphdata.clp)))
+                        (printout t (and (> ?n 0) (eq ?n ?m)) crlf)
+                        """));
+    }
 }
