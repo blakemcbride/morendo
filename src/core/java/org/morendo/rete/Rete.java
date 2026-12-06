@@ -1189,6 +1189,10 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.workingMem.getDefglobals().defineDefglobal(name, value, expression);
     }
 
+    /**
+     * The value of a global, named with its asterisks ({@code "*limit*"}), or of a variable bound
+     * at the top level ({@code "x"}); null if there is none.
+     */
     public @Nullable Object getDefglobalValue(String name) {
         return this.workingMem.getDefglobals().getValue(name);
     }
@@ -1202,15 +1206,18 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     /**
-     * build method will take text and pass it to the parser
+     * Defines the constructs in the text, rules, templates, functions and so on, as the build
+     * function does. A call such as (assert ...) is not run; {@link #loadRuleset(InputStream)} runs
+     * any CLIPS.
      *
-     * @param text
+     * @return false when the text does not parse, a construct cannot be defined (the reason is in
+     *     the engine's output) or it holds anything else
      */
-    public void build(String text) {
+    public boolean build(String text) {
         Function f = this.findFunction(BuildFunction.BUILD);
         ValueParam p = new ValueParam(ValueType.STRING, text);
         Parameter[] params = new Parameter[] {p};
-        f.executeFunction(this, params);
+        return f.executeFunction(this, params).firstReturnValue().getBooleanValue();
     }
 
     // -------------- Get / Set methods --------------------- //

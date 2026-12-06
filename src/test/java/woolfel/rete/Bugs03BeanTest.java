@@ -18,6 +18,8 @@ package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -787,6 +789,54 @@ public class Bugs03BeanTest {
             } finally {
                 engine.close();
             }
+        }
+    }
+
+    // ---- 9.1: what the manual says of the Java calls
+
+    @Test
+    public void theEngineCallsDoWhatTheManualSays() throws Exception {
+        Rete engine = new Rete();
+        try {
+            assertTrue(engine.build("(deftemplate p (slot n)) (defrule r (p (n 1)) => )"));
+            assertNotNull(engine.findTemplate("p"));
+            int facts = engine.getAllFacts().size();
+            assertFalse(engine.build("(assert (p (n 1)))"));
+            assertEquals(facts, engine.getAllFacts().size());
+            assertFalse(engine.build("(defrule bad (p (n 1)) => (nosuch))"));
+            assertFalse(engine.build("(defrule bad (p (n 1)"));
+            assertTrue(
+                    engine.loadRuleset(
+                            new ByteArrayInputStream(
+                                    "(assert (p (n 1)))".getBytes(StandardCharsets.UTF_8))));
+            assertEquals(facts + 1, engine.getAllFacts().size());
+
+            assertTrue(run(engine, "(printout t (build \")\"))").endsWith("FALSE"));
+
+            run(engine, "(defglobal ?*limit* = 5)");
+            assertEquals("5", String.valueOf(engine.getDefglobalValue("*limit*")));
+            engine.declareDefglobal("*limit*", 18);
+            assertEquals("18", run(engine, "(printout t ?*limit*)"));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void modifyObjectReachesAStaticObject() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Account.class, "Account");
+            Account account = new Account();
+            account.setFirst("ann");
+            engine.assertObject(account, null, true, true);
+            run(engine, "(defrule r (Account (first \"bob\")) => (printout t bob))");
+            account.setFirst("bob");
+            assertEquals("0", run(engine, "(printout t (fire))"));
+            engine.modifyObject(account);
+            assertEquals("bob1", run(engine, "(printout t (fire))"));
+        } finally {
+            engine.close();
         }
     }
 }

@@ -69,13 +69,6 @@ public class BuildFunction implements Function {
         return rv;
     }
 
-    /**
-     * method does the actual work of creating a CLIPSParser and parsing the file.
-     *
-     * @param engine
-     * @param ins
-     * @param rv
-     */
     /** A rule, a template, a deffunction or another def... construct. */
     private static boolean isConstruct(Object expr) {
         return expr instanceof Defrule
@@ -86,6 +79,7 @@ public class BuildFunction implements Function {
                         && f.getName().startsWith("def"));
     }
 
+    /** Defines the constructs read and adds the answer to rv. */
     public void parse(Rete engine, Reader reader, DefaultReturnVector rv) {
         try {
             CLIPSParser parser = new CLIPSParser(engine, reader);
@@ -105,6 +99,10 @@ public class BuildFunction implements Function {
             }
         } catch (ParseException | TokenMgrError e) {
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
+            if (rv != null) {
+                // (it had no answer at all)
+                rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, false));
+            }
         }
     }
 

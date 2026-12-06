@@ -240,8 +240,12 @@ path relative to the working directory, an \fn{http:}, \fn{file:} or
 \fn{jar:} URL, or \fn{classpath:dir/file}. Parse errors are written to
 the engine output rather than thrown, so register a print writer before
 loading if you want to see them. The broken expression is skipped, the
-rest of the file is loaded, and \fn{loadRuleset} returns \fn{false}. \fn{build} executes CLIPS text held in
-a string.
+rest of the file is loaded, and \fn{loadRuleset} returns \fn{false}.
+\fn{build} defines the constructs held in a string (rules, templates,
+functions) and returns \fn{false} when one cannot be defined. Like the
+CLIPS function it runs nothing else: for calls such as \fn{(assert ...)}
+give \fn{loadRuleset} a stream over the text, or use the Java methods
+below.
 
 \subsection{Templates and objects}
 
@@ -260,8 +264,9 @@ Fact shadow = engine.getShadowFact(order);         // null if not asserted
 \fn{assertObject} takes the object, an optional template name (null
 means the class's own template, and the fact is also propagated to
 parent templates), a \fn{static} flag and a \fn{shadow} flag. A static
-object is reference data: it gets no change listener,
-\fn{modifyObject} ignores it, and \fn{resetObjects} re-asserts it. With
+object is reference data: it gets no change listener, so a change
+reaches its fact only through \fn{modifyObject}, and \fn{resetObjects}
+re-asserts it. With
 \fn{shadow} true the property values are copied into the fact; with it
 false the fact reads the live object on every access, with no copy and
 no listener, which is cheaper for large objects that change rarely.
@@ -338,9 +343,12 @@ List<Object> objects = engine.getObjects();
 engine.setWatch(Rete.Watch.RULES);    // FACTS, ACTIVATIONS, ALL
 engine.setProfile(Rete.Profile.ALL);
 engine.setFocus("MAIN");
-Object limit = engine.getDefglobalValue("limit");
-engine.declareDefglobal("limit", 18);
+Object limit = engine.getDefglobalValue("*limit*");   // ?*limit*, null if undefined
+engine.declareDefglobal("*limit*", 18);
 \end{lstlisting}
+
+The name of a global includes its asterisks; a plain name, \fn{"x"}, is
+the variable \fn{?x} of the top level.
 
 A slot value or variable written in CLIPS as a word without quotes is an
 \fn{org.morendo.rete.Symbol}, whose \fn{toString()} is the word; a quoted
