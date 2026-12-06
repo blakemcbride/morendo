@@ -212,4 +212,25 @@ public class ServiceRestoreTest {
             }
         }
     }
+
+    // ---- Bugs-03 8.7: an Error, not only an exception, frees the slot
+
+    @Test
+    public void anErrorInTheRestoreFreesTheSlot() throws Exception {
+        RuleService service = service(RULES);
+        try {
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete first = ctx.getRuleEngine();
+            // resetting the defglobal now recurses without end: a StackOverflowError
+            load(first, "(deffunction f () (f))\n");
+            ctx.close();
+            org.junit.jupiter.api.Assertions.assertTrue(first.isClosed());
+            for (int i = 0; i < 3; i++) {
+                assertEquals("2 take 1|start", request(service, null), "the pool still serves");
+            }
+        } finally {
+            service.close();
+        }
+    }
 }

@@ -71,25 +71,41 @@ public final class EnginePool {
             this.created++;
             this.application.setCurrentPoolCount(this.created);
         }
-        Rete engine = new Rete();
-        boolean ok;
+        Rete engine = null;
+        boolean ok = false;
         try {
+            engine = new Rete();
             ok = this.application.initializeEngine(engine);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // an Error (a StackOverflowError in a rule that fires while loading, a class that
+            // does not link) kept the reserved slot
             log.error(e.toString(), e);
-            ok = false;
         }
         synchronized (this.growth) {
             if (!ok) {
                 // a half-built engine is not handed out (the result used to be ignored)
                 this.created--;
                 this.application.setCurrentPoolCount(this.created);
-                engine.close();
-                return null;
+            } else {
+                this.members.add(engine);
             }
-            this.members.add(engine);
+        }
+        if (!ok) {
+            closeQuietly(engine);
+            return null;
         }
         return engine;
+    }
+
+    /** Closes an engine that is being given up; a failing close hook is logged, not thrown. */
+    static void closeQuietly(Rete engine) {
+        if (engine != null) {
+            try {
+                engine.close();
+            } catch (RuntimeException | Error e) {
+                log.warn(e.toString(), e);
+            }
+        }
     }
 
     /**

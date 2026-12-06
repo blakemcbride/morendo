@@ -137,10 +137,12 @@ public class EngineContextImpl implements EngineContext {
         }
         try {
             restore(engine, pool, initial, mark);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // an Error too, a rule set's endless recursion for one: it left close() before the
+            // check-in, and the slot was lost
             LogManager.getLogger(EngineContextImpl.class)
                     .error("a pooled engine could not be restored; it is closed", e);
-            engine.close();
+            EnginePool.closeQuietly(engine);
         }
     }
 
