@@ -97,11 +97,27 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
                 for (int idx = 0; idx < conds.length; idx++) {
                     Condition con = conds[idx];
                     con.getCompiler(this).compile(con, rows[idx], query);
+                    if (idx == 0
+                            && (con instanceof ExistCondition
+                                    || con instanceof MultipleCondition)) {
+                        // the variables of an exists are its own, though the first one passes
+                        // its fact on: (exists (a (x ?v))) (c (z ?v)) joined the two
+                        for (Iterator<?> itr = query.getBindingIterator(); itr.hasNext(); ) {
+                            itr.next();
+                            itr.remove();
+                        }
+                    }
                 }
                 compileJoins(query, conds);
                 BaseNode last = query.getLastNode();
                 QueryResultNode resultNode = new QueryResultNode(engine.nextNodeId());
                 resultNode.setQuery(currentQuery);
+                // the initial fact the query starts from is no answer, unless it is the only one
+                resultNode.setInitialFact(
+                        conds.length > query.getConditions().length
+                                && conds[0] instanceof ObjectCondition start
+                                && start.getTemplate() == engine.getInitFact()
+                                && width(conds, rows) > 1);
                 last.addSuccessorNode(resultNode, engine, null);
                 currentQuery.setQueryResultNode(resultNode);
                 engine.declareDefquery(query);
@@ -142,41 +158,45 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
     }
 
     /**
-     * A query's first condition must be a positive pattern, whose join starts the tuples: leading
-     * negated patterns and tests (which can only use parameters, their own variables and globals)
-     * move after the first positive pattern, which changes no answer; a query with none starts from
-     * the initial fact. A leading (not ...) used to be compiled as a positive pattern.
+     * A query's first condition must be a positive pattern, whose join starts the tuples. Leading
+     * tests (which can only use parameters, the first pattern's variables and globals) move after
+     * the first positive pattern, which changes no answer. A leading negated pattern stays where it
+     * is, since its variables are its own, and the query starts from the initial fact: moved after
+     * (c (z ?v)), (not (a (x ?v))) was joined with it.
      */
     private Condition[] positiveFirst(Condition[] conditions) {
-        int first = -1;
-        for (int idx = 0; idx < conditions.length; idx++) {
-            Condition c = conditions[idx];
-            boolean negatedOrTest =
-                    c instanceof TestCondition
-                            || (c.getClass() == ObjectCondition.class
-                                    && ((ObjectCondition) c).getNegated());
-            if (!negatedOrTest) {
-                first = idx;
+        int first = 0;
+        List<Condition> tests = new ArrayList<>();
+        List<Condition> negated = new ArrayList<>();
+        while (first < conditions.length) {
+            Condition c = conditions[first];
+            if (c instanceof TestCondition) {
+                tests.add(c);
+            } else if (c.getClass() == ObjectCondition.class
+                    && ((ObjectCondition) c).getNegated()) {
+                negated.add(c);
+            } else {
                 break;
             }
+            first++;
         }
         if (first == 0) {
             return conditions;
         }
         List<Condition> ordered = new ArrayList<>();
-        if (first < 0) {
+        if (!negated.isEmpty() || first == conditions.length) {
             ObjectCondition init = new ObjectCondition();
             init.setTemplateName(engine.getInitFact().getName());
             init.setTemplate(engine.getInitFact());
             ordered.add(init);
-            ordered.addAll(java.util.Arrays.asList(conditions));
-        } else {
+            ordered.addAll(negated);
+        }
+        if (first < conditions.length) {
             ordered.add(conditions[first]);
-            for (int idx = 0; idx < conditions.length; idx++) {
-                if (idx != first) {
-                    ordered.add(conditions[idx]);
-                }
-            }
+        }
+        ordered.addAll(tests);
+        for (int idx = first + 1; idx < conditions.length; idx++) {
+            ordered.add(conditions[idx]);
         }
         return ordered.toArray(new Condition[0]);
     }
@@ -275,6 +295,17 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
             }
         }
         return rows;
+    }
+
+    /** How many facts the query's tuples have. */
+    private static int width(Condition[] conds, int[] rows) {
+        int last = conds.length - 1;
+        boolean adds =
+                conds[last] instanceof ObjectCondition oc
+                        && !oc.getNegated()
+                        && !(oc instanceof ExistCondition)
+                        && !(oc instanceof MultipleCondition);
+        return rows[last] + (adds ? 1 : 0);
     }
 
     public void compileJoins(Query query, Condition[] conds) throws AssertException {

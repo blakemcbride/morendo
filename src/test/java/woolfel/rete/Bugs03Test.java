@@ -1743,4 +1743,32 @@ public class Bugs03Test {
                         (printout t " " ?*new* crlf)
                         """));
     }
+
+    // ---- 6.17: the variables of an element that opens a query are its own
+
+    @Test
+    public void variablesOfAQuerysFirstElementAreLocal() {
+        String facts =
+                """
+                (deftemplate a (slot x))
+                (deftemplate b (slot y))
+                (deftemplate c (slot z))
+                (assert (c (z 1)) (c (z 2)) (b (y 7)))
+                """;
+        String query = "(defquery q (declare (variables ?p)) %s)\n";
+        String show = "(printout t (run-query q 1) crlf)";
+        // no a: every c, and the initial fact the query starts from is not in the rows
+        String not = facts + query.formatted("(not (a (x ?v))) (c (z ?v))");
+        assertEquals("f-2 (c (z 1) ) f-3 (c (z 2) )", run(not + show));
+        assertEquals("", run(not + "(assert (a (x 1)))" + show));
+        String two = facts + query.formatted("(test (> ?p 0)) (not (a (x ?v))) (c (z ?v)) (b)");
+        assertEquals(
+                "f-2 (c (z 1) ) f-4 (b (y 7) ) f-3 (c (z 2) ) f-4 (b (y 7) )", run(two + show));
+        assertEquals("", run(two + "(printout t (run-query q 0) crlf)"));
+        String exists = facts + query.formatted("(exists (a (x ?v))) (c (z ?v))");
+        assertEquals("", run(exists + show));
+        assertEquals(
+                "f-5 (a (x 1) ) f-2 (c (z 1) ) f-5 (a (x 1) ) f-3 (c (z 2) )",
+                run(exists + "(assert (a (x 1)))" + show));
+    }
 }

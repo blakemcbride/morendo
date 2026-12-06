@@ -17,6 +17,7 @@
 package org.morendo.rete.query;
 
 import org.morendo.rete.BaseNode;
+import org.morendo.rete.Fact;
 import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 import org.morendo.rete.WorkingMemory;
@@ -24,6 +25,7 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rule.Defquery;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class QueryResultNode extends BaseNode {
@@ -45,8 +47,16 @@ public class QueryResultNode extends BaseNode {
         this.query = query;
     }
 
+    /** Whether the tuples begin with the initial fact, which is not part of the answer. */
+    private boolean initialFact = false;
+
+    public void setInitialFact(boolean initialFact) {
+        this.initialFact = initialFact;
+    }
+
     public void addResult(Index facts, Rete engine, WorkingMemory mem) {
-        results.add(facts.getFacts());
+        Fact[] row = facts.getFacts();
+        results.add(this.initialFact ? Arrays.copyOfRange(row, 1, row.length) : row);
     }
 
     /** A copy: the next run clears this node's list, which used to change earlier results. */
@@ -79,6 +89,7 @@ public class QueryResultNode extends BaseNode {
     public QueryResultNode clone(Rete engine, Defquery query) {
         QueryResultNode clone = new QueryResultNode(engine.nextNodeId());
         clone.query = query;
+        clone.initialFact = this.initialFact;
         query.setQueryResultNode(clone);
         return clone;
     }

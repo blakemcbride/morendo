@@ -83,10 +83,11 @@ f-3 (guest (name "b") (hobby "x") ) f-2 (guest (name "a") (hobby "x") )
 f-2 (guest (name "a") (hobby "x") ) f-3 (guest (name "b") (hobby "x") )
 \end{lstlisting}
 
-A query may open with a negated pattern or a test: they are checked
-after the first positive pattern, which changes no answer. A query made
-only of negated patterns and tests answers one row, holding the initial
-fact, when they all hold, and none otherwise.
+A query may open with a negated pattern or a test. As in a rule, a
+variable that only the negated pattern uses is its own: a later pattern
+with a variable of that name is not joined with it. A query made only of
+negated patterns and tests answers one row, holding the initial fact,
+when they all hold, and none otherwise.
 
 \fn{exists}, \fn{only} and \fn{multiple} (section~\ref{sec:ces})
 work in a query as in a rule. An \fn{exists} or \fn{multiple} adds no
