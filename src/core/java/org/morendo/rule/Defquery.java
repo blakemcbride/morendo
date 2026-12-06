@@ -392,20 +392,6 @@ public class Defquery implements Query, org.morendo.rete.Scope {
         this.parameterValues.put(name, value);
     }
 
-    public static long getDateTime(String date) {
-        if (date != null && date.length() > 0) {
-            try {
-                java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("mm/dd/yyyy HH:mm");
-                return df.parse(date).getTime();
-            } catch (Exception e) {
-                e.printStackTrace();
-                return 0;
-            }
-        } else {
-            return 0;
-        }
-    }
-
     public String toPPString() {
         StringBuilder buf = new StringBuilder();
         return buf.toString();

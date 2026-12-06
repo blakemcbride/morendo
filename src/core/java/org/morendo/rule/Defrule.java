@@ -28,7 +28,14 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.Scope;
 import org.morendo.rete.Template;
 import org.morendo.rete.TerminalNode;
+import org.morendo.rete.functions.time.AbstractTimeFunction;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -572,9 +579,9 @@ public class Defrule implements Rule, Scope {
             } else if (declaration.getName().equals(RuleProperty.NO_AGENDA)) {
                 setNoAgenda(declaration.getBooleanValue());
             } else if (declaration.getName().equals(RuleProperty.EFFECTIVE_DATE)) {
-                this.effectiveDate = getDateTime(declaration.getValue());
+                this.effectiveDate = dateOf(declaration);
             } else if (declaration.getName().equals(RuleProperty.EXPIRATION_DATE)) {
-                this.expirationDate = getDateTime(declaration.getValue());
+                this.expirationDate = dateOf(declaration);
             } else if (declaration.getName().equals(RuleProperty.TEMPORAL_ACTIVATION)) {
                 this.temporalActivation = declaration.getBooleanValue();
             } else if (declaration.getName().equals(RuleProperty.HASHED_MEMORY)) {
@@ -582,6 +589,15 @@ public class Defrule implements Rule, Scope {
             } else if (declaration.getName().equals(RuleProperty.DIRECTION)) {
                 setChainingDirection(declaration.getValue());
             }
+        }
+    }
+
+    private long dateOf(RuleProperty declaration) {
+        try {
+            return getDateTime(declaration.getValue());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(
+                    "rule " + this.name + ": " + declaration.getName() + " " + e.getMessage());
         }
     }
 
@@ -603,17 +619,31 @@ public class Defrule implements Rule, Scope {
         return new java.text.SimpleDateFormat(DATE_PATTERN).format(new java.util.Date(time));
     }
 
+    /** As {@link #DATE_PATTERN}, the leading zeros optional; no February 30. */
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("M/d/uuuu H:mm").withResolverStyle(ResolverStyle.STRICT);
+
+    /**
+     * The time of an effective-date or expiration-date: month/day/year hour:minute or an ISO-8601
+     * date or time, in the system's time zone unless it names one. 0, no limit, for no text; any
+     * other text is an error (it meant no limit too, and a 30th of February was in March).
+     */
     public static long getDateTime(String date) {
-        if (date != null && date.length() > 0) {
-            try {
-                java.text.SimpleDateFormat df = new java.text.SimpleDateFormat(DATE_PATTERN);
-                return df.parse(date).getTime();
-            } catch (Exception e) {
-                e.printStackTrace();
-                return 0;
-            }
-        } else {
+        if (date == null || date.isEmpty()) {
             return 0;
+        }
+        try {
+            return LocalDateTime.parse(date.trim(), DATE_FORMAT)
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli();
+        } catch (DateTimeParseException e) {
+            Instant iso = AbstractTimeFunction.parse(date.trim());
+            if (iso == null) {
+                throw new IllegalArgumentException(
+                        "\"" + date + "\" is not a date, written " + DATE_PATTERN);
+            }
+            return iso.toEpochMilli();
         }
     }
 

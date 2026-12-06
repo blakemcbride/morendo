@@ -2,6 +2,7 @@ package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.morendo.messagerouter.MessageEvent;
@@ -737,5 +738,44 @@ public class Bugs03Test {
                         (assert (a (x "(deftemplate other (slot n))")))
                         (fire)
                         """));
+    }
+
+    // ---- 1.3: a malformed effective-date or expiration-date
+
+    private static String dated(String declaration) {
+        return run(
+                "(deftemplate a (slot x))\n(defrule r (declare "
+                        + declaration
+                        + ") (a) => (printout t \"r\" crlf))\n(assert (a (x 1)))\n(fire)\n");
+    }
+
+    @Test
+    public void aRulesDatesAreChecked() {
+        assertEquals("r", dated("(effective-date \"01/02/2020 00:00\")"));
+        assertEquals("r", dated("(effective-date \"1/2/2020 7:05\")"));
+        assertEquals("r", dated("(effective-date \"2020-02-03\")"));
+        assertEquals("r", dated("(expiration-date \"2099-02-03T10:00:00Z\")"));
+        assertEquals("", dated("(effective-date \"2099-02-03\")"));
+        assertEquals("", dated("(expiration-date \"02/29/2020 23:59\")"));
+        for (String date :
+                new String[] {
+                    "02/30/2099 00:00",
+                    "13/45/2099 00:00",
+                    "01/02/2099 24:30",
+                    "01/02/2099",
+                    "01/02/2099 00:00 x",
+                    "soon",
+                }) {
+            for (String property : new String[] {"effective-date", "expiration-date"}) {
+                String text =
+                        assertThrows(
+                                        RuntimeException.class,
+                                        () -> dated("(" + property + " \"" + date + "\")"))
+                                .getMessage();
+                assertTrue(
+                        text.contains("rule r: " + property + " \"" + date + "\" is not a date"),
+                        text);
+            }
+        }
     }
 }

@@ -85,7 +85,10 @@ when the window opens later; the fact has to be asserted or modified
 again. Retractions are always honoured.
 
 Dates are written \fn{MM/dd/yyyy HH:mm} (month, day, year, hour and
-minute, 24-hour clock) and interpreted in the JVM's default time zone.
+minute, 24-hour clock), or as an ISO-8601 date or time, \fn{2026-09-01} or
+\fn{2026-09-01T08:00:00Z}, and interpreted in the JVM's default time zone
+unless they name one. Anything else, a 30th of February included, is an
+error and the rule is not defined.
 
 \section{Remembering alpha memories}
 
