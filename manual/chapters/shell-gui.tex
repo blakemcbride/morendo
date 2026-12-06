@@ -29,7 +29,8 @@ line, \fn{[ERROR]} and its message, and the shell continues; start the
 JVM with \fn{-Dmorendo.stacktrace=true} to see the Java stack trace
 too. Ctrl-C
 discards a half-typed expression; Ctrl-D, the end of piped input, or
-\fn{(exit)} ends the session. Nothing calls \fn{System.exit}: \fn{exit}
+\fn{(exit)} ends the session. Input that ends inside an expression is
+reported as an error. Nothing calls \fn{System.exit}: \fn{exit}
 closes the engine, and the shell stops when it notices.
 
 The shell does not talk to the engine directly. It opens a

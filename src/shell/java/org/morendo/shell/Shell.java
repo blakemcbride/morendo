@@ -72,8 +72,11 @@ public class Shell {
                     () -> {
                         try {
                             return reader.readLine("");
-                        } catch (UserInterruptException | EndOfFileException e) {
+                        } catch (UserInterruptException e) {
                             return null;
+                        } catch (EndOfFileException e) {
+                            String last = e.getPartialLine();
+                            return last == null || last.isEmpty() ? null : last;
                         }
                     });
             StringBuilder pending = new StringBuilder();
@@ -90,6 +93,7 @@ public class Shell {
                     pending.setLength(0);
                     continue;
                 } catch (EndOfFileException e) {
+                    finish(pending, e.getPartialLine());
                     break;
                 }
                 pending.append(line).append('\n');
@@ -103,6 +107,26 @@ public class Shell {
             }
         } catch (IOException e) {
             System.err.println("cannot open the terminal: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The input has ended: a last line without a line end is executed too, and an expression the
+     * input leaves open is reported. (Both were dropped without a word.)
+     */
+    private void finish(StringBuilder pending, String last) {
+        if (last != null) {
+            pending.append(last);
+        }
+        Input state = stateOf(pending);
+        if (state == Input.COMPLETE) {
+            execute(pending.toString());
+        } else if (state == Input.OPEN) {
+            String text = pending.toString().trim().replaceAll("\\s+", " ");
+            System.out.println();
+            System.out.println(
+                    "[ERROR] the input ended inside an expression: "
+                            + (text.length() > 60 ? text.substring(0, 60) + "..." : text));
         }
     }
 
@@ -218,6 +242,17 @@ public class Shell {
      * comment token; a single ";" is an ordinary token).
      */
     static boolean isComplete(CharSequence text) {
+        return stateOf(text) == Input.COMPLETE;
+    }
+
+    /** What the lines typed so far hold: no expression yet, an open one, or complete ones. */
+    private enum Input {
+        NOTHING,
+        OPEN,
+        COMPLETE
+    }
+
+    private static Input stateOf(CharSequence text) {
         int depth = 0;
         boolean inString = false;
         // strings may be double- or single-quoted
@@ -256,7 +291,10 @@ public class Shell {
                 sawSomething = true;
             }
         }
-        return sawSomething && !inString && depth <= 0;
+        if (!sawSomething) {
+            return Input.NOTHING;
+        }
+        return !inString && depth <= 0 ? Input.COMPLETE : Input.OPEN;
     }
 
     /** The innermost message of an error, else its class name. */
