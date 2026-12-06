@@ -190,16 +190,12 @@ public class ForallConditionCompiler implements ConditionCompiler {
             last = joinB;
         }
         // the (L, A) tuples with no complete B chain
-        TupleNotJoin missing =
-                DefaultRuleCompiler.blocking(
-                        new TupleNotJoin(ruleCompiler.getEngine().nextNodeId(), width + 1), rule);
+        TupleNotJoin missing = new TupleNotJoin(ruleCompiler.getEngine().nextNodeId(), width + 1);
         ruleCompiler.attachJoinNode(joinA, missing);
         ruleCompiler.attachJoinNode(
                 last, new RightInputAdapter(ruleCompiler.getEngine().nextNodeId(), missing));
         // the L tuples with no such A
-        TupleNotJoin outer =
-                DefaultRuleCompiler.blocking(
-                        new TupleNotJoin(ruleCompiler.getEngine().nextNodeId(), width), rule);
+        TupleNotJoin outer = new TupleNotJoin(ruleCompiler.getEngine().nextNodeId(), width);
         ruleCompiler.attachJoinNode(
                 missing, new RightInputAdapter(ruleCompiler.getEngine().nextNodeId(), outer));
         forall.setNodes(joinA, outer);

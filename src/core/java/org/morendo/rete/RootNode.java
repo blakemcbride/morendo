@@ -20,8 +20,13 @@ import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.query.QueryRootNode;
 
+import java.util.Comparator;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * @author Peter Lin
@@ -93,12 +98,57 @@ public class RootNode {
         // has been added to the working memory, so we just assert.
         // we need to lookup the defclass and deftemplate to assert
         // the object to the network
-        ObjectTypeNode otn = this.inputNodes.get(fact.getDeftemplate());
-        if (otn != null) {
-            otn.assertFact(fact, engine, mem);
+        this.propagating++;
+        try {
+            ObjectTypeNode otn = this.inputNodes.get(fact.getDeftemplate());
+            if (otn != null) {
+                otn.assertFact(fact, engine, mem);
+            }
+            if (fact.getDeftemplate().getParent() != null) {
+                assertObjectParent(fact, fact.getDeftemplate().getParent(), engine, mem);
+            }
+        } finally {
+            try {
+                settle(engine, mem);
+            } catch (RetractException e) {
+                throw new AssertException(e.getMessage());
+            }
         }
-        if (fact.getDeftemplate().getParent() != null) {
-            assertObjectParent(fact, fact.getDeftemplate().getParent(), engine, mem);
+    }
+
+    /** How many facts are on their way through the network (a condition's call may assert one). */
+    private int propagating = 0;
+
+    /**
+     * The tuples whose count of inner tuples the fact on its way has changed, by node. A node's
+     * number is higher than those of the nodes it gets its tuples from.
+     */
+    private final NavigableMap<TupleNotJoin, Set<Index>> unsettled =
+            new TreeMap<>(Comparator.comparingInt(TupleNotJoin::getNodeId));
+
+    /**
+     * Has the node look at the tuple again when the fact has been everywhere; false when no fact is
+     * on its way, as while a rule is defined, and the node is to do so now.
+     */
+    boolean settleLater(TupleNotJoin node, Index tuple) {
+        if (this.propagating == 0) {
+            return false;
+        }
+        this.unsettled.computeIfAbsent(node, n -> new LinkedHashSet<>()).add(tuple);
+        return true;
+    }
+
+    private void settle(Rete engine, WorkingMemory mem) throws AssertException, RetractException {
+        try {
+            // a node passing a tuple on may unsettle those after it
+            while (this.propagating == 1 && !this.unsettled.isEmpty()) {
+                Map.Entry<TupleNotJoin, Set<Index>> next = this.unsettled.pollFirstEntry();
+                for (Index tuple : next.getValue()) {
+                    next.getKey().settle(tuple, engine, mem);
+                }
+            }
+        } finally {
+            this.propagating--;
         }
     }
 
@@ -128,7 +178,7 @@ public class RootNode {
     public synchronized void retractObject(Fact fact, Rete engine, WorkingMemory mem)
             throws RetractException {
         engine.tick();
-        this.retracting.add(fact);
+        this.propagating++;
         try {
             ObjectTypeNode otn = this.inputNodes.get(fact.getDeftemplate());
             if (otn != null) {
@@ -138,17 +188,12 @@ public class RootNode {
                 retractObjectParent(fact, fact.getDeftemplate().getParent(), engine, mem);
             }
         } finally {
-            this.retracting.remove(fact);
+            try {
+                settle(engine, mem);
+            } catch (AssertException e) {
+                throw new RetractException(e.getMessage());
+            }
         }
-    }
-
-    /** The facts whose retraction is propagating through the network. */
-    private final java.util.Set<Fact> retracting =
-            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-    /** Whether the fact is being retracted right now (its retracts are still on their way). */
-    public boolean isRetracting(Fact fact) {
-        return this.retracting.contains(fact.base());
     }
 
     /**

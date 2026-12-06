@@ -775,23 +775,6 @@ public class DefaultRuleCompiler implements RuleCompiler {
                         || (conds.length > 1 && isNegatedPattern(conds[0])));
     }
 
-    /**
-     * A node that blocks tuples of the rule, told when the rule opens with exists, only or
-     * multiple; see {@link TupleNotJoin#firstFactIsSample}.
-     */
-    public static TupleNotJoin blocking(TupleNotJoin node, Rule rule) {
-        Condition first = rule.getConditions()[0];
-        if (first instanceof AndCondition and) {
-            first = (Condition) and.getNestedConditionalElement().get(0);
-        }
-        if (first instanceof ExistCondition
-                || first instanceof OnlyCondition
-                || first instanceof MultipleCondition) {
-            node.firstFactIsSample();
-        }
-        return node;
-    }
-
     /** A condition standing for the initial fact, whose last node is its left input adapter. */
     private ObjectCondition initialFactCondition() {
         ObjectCondition init = new ObjectCondition();

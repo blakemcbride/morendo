@@ -344,7 +344,7 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   After it the element constraints are ordinary literal, bound and predicate constraints on those
   columns (`Constraint.columnOf`, `DefaultRuleCompiler.slotOf/slotAt`), so alpha nodes, local
   variables, bindings and joins all work unchanged. A fact address unwraps with `Fact.base()`
-  (`BoundParam.getFact/getValue`, `Defrule.getBindingValue`, `RootNode.isRetracting`). Queries
+  (`BoundParam.getFact/getValue`, `Defrule.getBindingValue`). Queries
   take a multislot only whole (`rejectMultifields`). An unset multislot is the empty list, and a
   list variable in an asserted or modified multislot is spliced in (`Deffact.cloneFact`,
   `updateSlots`/`spliceValues`).
@@ -357,7 +357,10 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
 - `(forall A B+)`: `ForallCondition` compiles (`ForallConditionCompiler`) to a sub-network, the
   outer tuples joined with A and the Bs, and two `TupleNotJoin`s, a not-join whose right input is
   tuples (through `RightInputAdapter`) matched by prefix; the outer one emits the entering tuples
-  unchanged. Inner patterns take the rows after the outer tuple, so their variables are local.
+  unchanged. While a fact propagates a `TupleNotJoin` only counts; `RootNode.settle` has each one
+  pass on or take back its tuples once the fact has been everywhere, in node-id order, so a fact
+  that feeds both sides does not make the match go false and true again (node ids must rise along
+  the network for that). Inner patterns take the rows after the outer tuple, so their variables are local.
 - `(not (and CE+))`: `NotAndCondition` compiles (`NotAndConditionCompiler`) to a forall-style
   sub-network: the entering tuples joined with the group's elements in order (patterns, negated
   patterns, tests, nested groups) and one `TupleNotJoin` (labelled not/and) that blocks every

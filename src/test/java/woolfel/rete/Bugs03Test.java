@@ -1169,4 +1169,45 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 2.3: a fact on both sides of a forall or a not/and doesn't fire the rule again
+
+    @Test
+    public void aFactOnBothSidesOfAForallFiresNothing() {
+        String templates = "(deftemplate b (slot x))\n(deftemplate c (slot y))\n";
+        assertEquals(
+                "r",
+                run(
+                        templates
+                                + """
+                                (defrule r (forall (b) (b)) => (printout t "r" crlf))
+                                (fire)
+                                (assert (b (x 1)))
+                                (fire)
+                                (assert (b (x 2)))
+                                (fire)
+                                (retract 2)
+                                (fire)
+                                """));
+        assertEquals(
+                "r|r",
+                run(
+                        templates
+                                + """
+                                (defrule r (not (and (c) (not (c (y 1))))) => (printout t "r" crlf))
+                                (fire)
+                                (assert (c (y 1)))
+                                (fire)
+                                (assert (c (y 2)))
+                                (fire)
+                                (retract 3)
+                                (fire)
+                                (retract 2)
+                                (fire)
+                                (assert (c (y 2)))
+                                (fire)
+                                (assert (c (y 1)))
+                                (fire)
+                                """));
+    }
 }

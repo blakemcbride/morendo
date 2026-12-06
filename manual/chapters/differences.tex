@@ -36,6 +36,10 @@ or behaves differently. It is written against \Morendo\ \version.
   change, which CLIPS leaves unspecified, \fn{depth} fires the
   earlier-defined rule first, then the match with the more recent facts
   (Section~\ref{sec:agenda}).
+\item A fact that matches several patterns of one \fn{forall} or
+  \fn{(not (and ...))} is seen by all of them at once: when the element
+  holds before and after it, the rule does not fire again. In CLIPS that
+  can depend on how the patterns are written.
 \item Multifield patterns, \fn{(items \$?a b \$?c)}, work as in CLIPS
   in rules (Section~\ref{sec:multifield}); a \fn{defquery} takes a
   multislot only whole, as \fn{\$?var}. The several matches of one fact
