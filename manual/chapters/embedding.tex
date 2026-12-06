@@ -577,7 +577,9 @@ engines.
 \fn{service.getEnginePool(name, version)} exposes the pool, and the
 administration object reloads an application while the service runs.
 \fn{reloadRuleset} and \fn{reloadInitialData} read the files again, the
-rules and fact files as well as the JSON and object data, and put new
+rules and fact files as well as the JSON and object data,
+\fn{reloadFunctionPackage} also the jars with the functions and models,
+and put new
 engines in the place of the old ones; they answer false when the new
 engines do not load, and the old ones stay. An engine that a request has
 checked out serves it to the end and is replaced when it comes back.

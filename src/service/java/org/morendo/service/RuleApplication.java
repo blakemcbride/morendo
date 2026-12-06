@@ -111,6 +111,15 @@ public interface RuleApplication extends Configuration {
      */
     boolean reinitializeEngine(org.morendo.rete.Rete engine);
 
+    /**
+     * Runs the load with a class loader of its own, so that its engines get the models and
+     * functions as their jars are now. When it answers false the engines go on with the old
+     * classes.
+     */
+    default boolean withNewClasses(java.util.function.BooleanSupplier load) {
+        return load.getAsBoolean();
+    }
+
     ClassLoader getClassLoaders();
 
     Class<?> findClass(String className);

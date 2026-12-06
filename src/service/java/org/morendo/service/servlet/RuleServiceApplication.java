@@ -41,7 +41,11 @@ import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
 
 /**
  * The default implementation of RuleApplication interface. It does not manage or maintain engine
@@ -61,10 +65,11 @@ public class RuleServiceApplication implements RuleApplication {
     private List<ClipsRuleset> rulesets = new ArrayList<>();
 
     /**
-     * FunctionGroup just lists the names, we keep the instances in a list to make it easier to
-     * reload.
+     * FunctionGroup just lists the names; the instances each engine was given, to take them out of
+     * it when they are loaded again.
      */
-    private List<Object> functionInstances = new ArrayList<>();
+    private final Map<Rete, List<Object>> functionInstances =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private int minPool;
     private int maxPool;
@@ -89,9 +94,7 @@ public class RuleServiceApplication implements RuleApplication {
      */
     public void close() {
         forgetInitialData();
-        if (this.functionInstances != null) {
-            this.functionInstances.clear();
-        }
+        this.functionInstances.clear();
         if (this.classloader != null) {
             try {
                 this.classloader.close();
@@ -214,9 +217,8 @@ public class RuleServiceApplication implements RuleApplication {
      * be added to the main group.
      */
     public boolean loadFunctionGroups(Rete engine) {
-        if (this.functionInstances == null) {
-            this.functionInstances = new ArrayList<>();
-        }
+        List<Object> instances = new ArrayList<>();
+        this.functionInstances.put(engine, instances);
         boolean success = true;
         this.functionGroups = orEmpty(this.functionGroups);
         for (int idx = 0; idx < this.functionGroups.size(); idx++) {
@@ -237,7 +239,7 @@ public class RuleServiceApplication implements RuleApplication {
                                     (org.morendo.rete.FunctionGroup) data;
                             fGroup.loadFunctions(engine);
                         }
-                        functionInstances.add(data);
+                        instances.add(data);
                     }
                 } catch (ClassNotFoundException e) {
                     log.fatal(e.toString(), e);
@@ -314,8 +316,7 @@ public class RuleServiceApplication implements RuleApplication {
 
     /** */
     public boolean reloadFunctionGroups(Rete engine) {
-        for (int idx = 0; idx < this.functionInstances.size(); idx++) {
-            Object data = this.functionInstances.get(idx);
+        for (Object data : this.functionInstances.getOrDefault(engine, List.of())) {
             if (data instanceof org.morendo.rete.Function) {
                 engine.removeFunction((Function) data);
             } else if (data instanceof org.morendo.rete.FunctionGroup) {
@@ -338,6 +339,26 @@ public class RuleServiceApplication implements RuleApplication {
 
     public boolean reloadInitialData(Rete engine) {
         return refreshInitialData() && resetFacts(engine);
+    }
+
+    @Override
+    public boolean withNewClasses(BooleanSupplier load) {
+        URLClassLoader old;
+        synchronized (this) {
+            old = this.classloader;
+            this.classloader = null;
+        }
+        // the data that was read is of the old classes
+        forgetInitialData();
+        if (load.getAsBoolean()) {
+            // the old loader is not closed: engines that are checked out still use it
+            return true;
+        }
+        synchronized (this) {
+            this.classloader = old;
+        }
+        forgetInitialData();
+        return false;
     }
 
     private List<InitialData> initialData() {

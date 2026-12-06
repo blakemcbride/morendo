@@ -58,9 +58,13 @@ public class ServletServiceAdmin implements ServiceAdministration {
                 "--- Start reinitializing rule application: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
         if (pool != null) {
-            pool.getApplication().forgetInitialData();
-            pool.closeAll();
-            pool.fill();
+            pool.getApplication()
+                    .withNewClasses(
+                            () -> {
+                                pool.closeAll();
+                                pool.fill();
+                                return true;
+                            });
         }
         servletContext.log(
                 "--- Finished reinitializing rule application: " + ruleApplication + " " + version);
@@ -70,8 +74,7 @@ public class ServletServiceAdmin implements ServiceAdministration {
         servletContext.log(
                 "--- Start reloading Function Package: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
-        boolean reload =
-                pool != null && pool.forEachIdle(pool.getApplication()::reloadFunctionGroups);
+        boolean reload = pool != null && pool.getApplication().withNewClasses(pool::renew);
         servletContext.log(
                 "--- Finished reloading Function Package: " + ruleApplication + " " + version);
         return reload;

@@ -504,10 +504,8 @@ public class ServiceRestoreTest {
 
     // ---- Bugs-03 8.4: in a servlet container the system class loader has no Morendo
 
-    /** As in a container: the JUnit launcher keeps the tests' class path in a loader of its own. */
-    @Test
-    public void aFunctionPackageLoadsInAWebApplication() throws Exception {
-        Path dir = Files.createTempDirectory("morendo-function");
+    /** Compiles the function (twice n), which multiplies by the factor, below the directory. */
+    private static void compileTwice(Path dir, int factor) throws Exception {
         Path source = dir.resolve("morendotest/Twice.java");
         Files.createDirectories(source.getParent());
         Files.writeString(
@@ -524,11 +522,12 @@ public class ServiceRestoreTest {
                         Number n = (Number) params[0].getValue(engine, ValueType.OBJECT);
                         DefaultReturnVector answer = new DefaultReturnVector();
                         answer.addReturnValue(
-                            new DefaultReturnValue(ValueType.OBJECT, 2 * n.longValue()));
+                            new DefaultReturnValue(ValueType.OBJECT, %d * n.longValue()));
                         return answer;
                     }
                 }
-                """);
+                """
+                        .formatted(factor));
         Path core = Path.of(Rete.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         assertEquals(
                 0,
@@ -541,6 +540,13 @@ public class ServiceRestoreTest {
                                 "-cp",
                                 core.toString(),
                                 source.toString()));
+    }
+
+    /** As in a container: the JUnit launcher keeps the tests' class path in a loader of its own. */
+    @Test
+    public void aFunctionPackageLoadsInAWebApplication() throws Exception {
+        Path dir = Files.createTempDirectory("morendo-function");
+        compileTwice(dir, 2);
         Path config = dir.resolve("config.json");
         Files.writeString(
                 config,
@@ -556,6 +562,23 @@ public class ServiceRestoreTest {
         try {
             service.initialize();
             assertEquals("1 42", request(service, null));
+            // 8.13: a reload reads the classes again
+            RuleApplication app = app(service);
+            compileTwice(dir, 3);
+            assertTrue(
+                    service.getServiceAdmin()
+                            .reloadFunctionPackage(app.getName(), app.getVersion()));
+            assertEquals("1 63", request(service, null));
+            Path type = dir.resolve("morendotest/Twice.class");
+            Files.move(type, dir.resolve("gone"));
+            assertEquals(
+                    false,
+                    service.getServiceAdmin()
+                            .reloadFunctionPackage(app.getName(), app.getVersion()));
+            assertEquals("1 63", request(service, null));
+            compileTwice(dir, 4);
+            service.getServiceAdmin().reinitialize(app.getName(), app.getVersion());
+            assertEquals("1 84", request(service, null));
         } finally {
             service.close();
             try (java.util.stream.Stream<Path> files = Files.walk(dir)) {

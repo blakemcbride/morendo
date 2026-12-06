@@ -45,9 +45,13 @@ public class ServiceAdministrationImpl implements ServiceAdministration {
         log.info("--- Start reinitializing rule application: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
         if (pool != null) {
-            pool.getApplication().forgetInitialData();
-            pool.closeAll();
-            pool.fill();
+            pool.getApplication()
+                    .withNewClasses(
+                            () -> {
+                                pool.closeAll();
+                                pool.fill();
+                                return true;
+                            });
         }
         log.info(
                 "--- Finished reinitializing rule application: " + ruleApplication + " " + version);
@@ -56,8 +60,7 @@ public class ServiceAdministrationImpl implements ServiceAdministration {
     public boolean reloadFunctionPackage(String ruleApplication, String version) {
         log.info("--- Start reloading Function Package: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
-        boolean reload =
-                pool != null && pool.forEachIdle(pool.getApplication()::reloadFunctionGroups);
+        boolean reload = pool != null && pool.getApplication().withNewClasses(pool::renew);
         log.info("--- Finished reloading Function Package: " + ruleApplication + " " + version);
         return reload;
     }

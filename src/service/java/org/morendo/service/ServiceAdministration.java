@@ -45,7 +45,8 @@ public interface ServiceAdministration {
     void reinitialize(String ruleApplication, String version);
 
     /**
-     * Reload the FunctionPackage for a given application in the service.
+     * Reload the FunctionPackage for a given application in the service, its classes as they are in
+     * the jar now; the engines are replaced as for {@link #reloadRuleset}.
      *
      * @param ruleApplication
      * @param version
