@@ -1294,4 +1294,44 @@ public class Bugs03Test {
                         (assert (n (v 1)))
                         """));
     }
+
+    // ---- 3.2: a single-field slot holds one value
+
+    @Test
+    public void aSingleFieldSlotHoldsOneValue() {
+        String setUp =
+                """
+                (deftemplate s (slot a) (multislot m))
+                (assert (s (a 0) (m 1 2)))
+                (bind ?l (create$ 1 2))
+                """;
+        String holds = "slot a of s holds one value: a list needs a multislot";
+        for (String wrong :
+                new String[] {
+                    "(assert (s (a 1 2)))",
+                    "(assert (s (a ?l)))",
+                    "(assert (s (a (create$ 1 2))))",
+                    "(assert (s (a ?l 3)))",
+                    "(assert-temporal (s (a 1 2)))",
+                    "(modify 2 (a 1 2))",
+                    "(modify 2 (a ?l))",
+                    "(duplicate 2 (a 1 2))",
+                    "(deffacts d (s (a 1 2)))"
+                }) {
+            assertEquals(
+                    holds,
+                    assertThrows(RuntimeException.class, () -> run(setUp + wrong)).getMessage());
+        }
+        for (String wrong :
+                new String[] {
+                    "(assert (s (a 1) (a 2)))",
+                    "(assert-temporal (s (a 1) (a 2)))",
+                    "(modify 2 (a 1) (a 2))",
+                    "(duplicate 2 (a 1) (a 2))"
+                }) {
+            assertEquals(
+                    "slot a of s is given twice",
+                    assertThrows(RuntimeException.class, () -> run(setUp + wrong)).getMessage());
+        }
+    }
 }

@@ -19,8 +19,11 @@ package org.morendo.rete;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * @author Peter Lin Deftemplate is equivalent to CLIPS deftemplate<br>
@@ -322,9 +325,9 @@ public class Deftemplate implements Template, Serializable {
         BaseSlot[] values = cloneAllSlots();
         ArrayList<Slot> bslots = new ArrayList<>();
         boolean hasbinding = false;
+        requireSlots(data);
         for (int idz = 0; idz < data.length; idz++) {
             Slot s = (Slot) data[idz];
-            requireSlot(s.getName());
             for (int idx = 0; idx < values.length; idx++) {
                 if (values[idx].getName().equals(s.getName())) {
                     if (!(values[idx] instanceof MultiSlot)
@@ -386,11 +389,10 @@ public class Deftemplate implements Template, Serializable {
         String source = "";
         String service = "";
         int valid = 0;
+        requireSlots(
+                Arrays.stream(data).filter(slot -> !isTemporalAttribute((Slot) slot)).toArray());
         for (int idz = 0; idz < data.length; idz++) {
             Slot s = (Slot) data[idz];
-            if (!isTemporalAttribute(s)) {
-                requireSlot(s.getName());
-            }
             // check to see if the slot is a temporal fact attribute
             if (isTemporalAttribute(s)) {
                 if (s.getName().equals(TemporalFact.EFFECTIVE)) {
@@ -443,7 +445,6 @@ public class Deftemplate implements Template, Serializable {
         }
     }
 
-    /** A slot the template does not have is an error (it used to be dropped silently). */
     /**
      * A fact's value for a slot declared with a type, checked as CLIPS checks it when the fact is
      * asserted: an INTEGER, SHORT or LONG slot takes a whole number, a FLOAT or DOUBLE slot a
@@ -532,14 +533,40 @@ public class Deftemplate implements Template, Serializable {
                         + ConversionUtils.formatSlot(value));
     }
 
-    private void requireSlot(String name) {
-        for (BaseSlot slot : this.slots) {
-            if (slot.getName().equals(name)) {
-                return;
+    /**
+     * The slots of a fact as it is written: the template has each of them (one it has not used to
+     * be dropped silently), none is given twice (the last one counted) and a single-field slot has
+     * one value (it took several, as a list).
+     */
+    private void requireSlots(Object[] written) {
+        Set<String> given = new HashSet<>();
+        for (Object each : written) {
+            Slot slot = (Slot) each;
+            BaseSlot own = null;
+            for (BaseSlot candidate : this.slots) {
+                if (candidate.getName().equals(slot.getName())) {
+                    own = candidate;
+                }
+            }
+            if (own == null) {
+                throw new IllegalArgumentException(
+                        "template " + this.templateName + " has no slot named " + slot.getName());
+            }
+            if (!given.add(slot.getName())) {
+                throw new IllegalArgumentException(
+                        "slot " + slot.getName() + " of " + this.templateName + " is given twice");
+            }
+            if (!(own instanceof MultiSlot)
+                    && slot.value instanceof Object[] values
+                    && values.length > 1) {
+                throw severalValues(this.templateName, slot.getName());
             }
         }
-        throw new IllegalArgumentException(
-                "template " + this.templateName + " has no slot named " + name);
+    }
+
+    static IllegalArgumentException severalValues(String template, String slot) {
+        return new IllegalArgumentException(
+                "slot " + slot + " of " + template + " holds one value: a list needs a multislot");
     }
 
     public static boolean isTemporalAttribute(Slot s) {

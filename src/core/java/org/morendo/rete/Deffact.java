@@ -326,6 +326,9 @@ public class Deffact implements Fact {
         }
         for (BaseSlot slot : this.slots) {
             if (!(slot instanceof MultiSlot)) {
+                if (slot.value instanceof Object[]) {
+                    throw Deftemplate.severalValues(this.deftemplate.getName(), slot.getName());
+                }
                 slot.value = Deftemplate.typedValue(this.deftemplate.getName(), slot, slot.value);
             } else if (slot instanceof MultiSlot ms
                     && ms.getFieldType() != ValueType.OBJECT
@@ -398,8 +401,17 @@ public class Deffact implements Fact {
 
     /** update the slots */
     public void updateSlots(Rete engine, BaseSlot[] updates) {
+        java.util.Set<Integer> given = new java.util.HashSet<>();
         for (int idx = 0; idx < updates.length; idx++) {
             BaseSlot uslot = updates[idx];
+            if (!given.add(uslot.getId())) {
+                throw new IllegalArgumentException(
+                        "slot "
+                                + uslot.getName()
+                                + " of "
+                                + this.deftemplate.getName()
+                                + " is given twice");
+            }
             BaseSlot target = this.slots[uslot.getId()];
             if (!(target instanceof MultiSlot)
                     && uslot.value instanceof Object[] none

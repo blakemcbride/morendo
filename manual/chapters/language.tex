@@ -126,7 +126,9 @@ original. \fn{(facts)} lists working memory, \fn{(fact-count)} counts it,
 rules and templates included.
 
 A slot value is a literal, a variable or a function call in parentheses,
-evaluated when the fact is built; a multislot takes several values in a
+evaluated when the fact is built. A \fn{slot} holds exactly one value: a
+second one, a list, or the same slot given twice is an error. A multislot
+takes several values in a
 row, among them variables and calls whose lists are spliced in,
 \fn{(items ?first \$?rest)}:
 
