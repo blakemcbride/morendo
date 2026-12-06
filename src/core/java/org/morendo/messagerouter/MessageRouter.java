@@ -219,6 +219,10 @@ public final class MessageRouter {
     public CommandObject takeCommand(String channelId) {
         for (CommandObject command : this.commandQueue) {
             if (channelId.equals(command.channelId()) && this.commandQueue.remove(command)) {
+                if (command.done() != null) {
+                    // it will not run: nobody need wait for it any longer
+                    command.done().countDown();
+                }
                 return command;
             }
         }
@@ -231,13 +235,19 @@ public final class MessageRouter {
      */
     public void enqueueCommandAndWait(Object command, String channelId)
             throws InterruptedException {
-        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
-        commandQueue.add(new CommandObject(command, channelId, done));
+        java.util.concurrent.CountDownLatch done = enqueue(command, channelId);
         while (!done.await(100, java.util.concurrent.TimeUnit.MILLISECONDS)) {
             if (!isRunning()) {
                 return;
             }
         }
+    }
+
+    /** Queues a command; the latch opens once it has run or another command has taken it. */
+    java.util.concurrent.CountDownLatch enqueue(Object command, String channelId) {
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        commandQueue.add(new CommandObject(command, channelId, done));
+        return done;
     }
 
     public void enqueueCommand(Object command, String channelId) {

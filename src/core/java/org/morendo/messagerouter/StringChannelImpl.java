@@ -22,6 +22,8 @@ import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class StringChannelImpl extends AbstractCommunicationChannel implements StringChannel {
@@ -83,23 +85,18 @@ public class StringChannelImpl extends AbstractCommunicationChannel implements S
         try {
             Object command;
             while ((command = parser.basicExpr()) != null) {
-                router.enqueueCommand(command, getChannelId());
-                // done once the command's RESULT or ERROR is in, or when the router has
-                // stopped, as after (exit): the command will never run
+                CountDownLatch executed = router.enqueue(command, getChannelId());
+                // done once this command has run, or when the router has stopped, as after
+                // (exit): the command will never run. (The next RESULT was taken for this
+                // command's, also that of an earlier one nobody had waited for.)
                 boolean done = false;
+                int wait = 5;
                 while (!done) {
+                    // looked at first: what the command posted is there once it is done
+                    done = executed.await(wait, TimeUnit.MILLISECONDS) || !router.isRunning();
                     router.fillMessageList(getChannelId(), batch);
-                    done = !router.isRunning();
-                    for (MessageEvent event : batch) {
-                        if (event.getType() == MessageEvent.Type.RESULT
-                                || event.getType() == MessageEvent.Type.ERROR) {
-                            done = true;
-                        }
-                        sink.accept(event);
-                    }
-                    if (batch.isEmpty() && !done) {
-                        Thread.sleep(5);
-                    }
+                    wait = batch.isEmpty() ? 5 : 0;
+                    batch.forEach(sink);
                     batch.clear();
                 }
             }

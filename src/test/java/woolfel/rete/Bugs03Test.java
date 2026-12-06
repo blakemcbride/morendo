@@ -2125,4 +2125,52 @@ public class Bugs03Test {
             Files.deleteIfExists(file);
         }
     }
+
+    // ---- 7.5: a blocking command waits for its own result
+
+    @Test
+    public void aBlockingCommandWaitsForItself() {
+        Rete engine = new Rete();
+        try {
+            org.morendo.messagerouter.StringChannel channel =
+                    engine.getMessageRouter().openChannel("bugs03");
+            // the first (readline t) is answered at once, the second half a second later
+            java.util.concurrent.atomic.AtomicInteger lines =
+                    new java.util.concurrent.atomic.AtomicInteger();
+            engine.setInputSupplier(
+                    () -> {
+                        if (lines.incrementAndGet() > 1) {
+                            try {
+                                Thread.sleep(500);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                        return "line";
+                    });
+            channel.executeCommand("(readline t)");
+            channel.executeCommand("(readline t)");
+            List<String> results = new ArrayList<>();
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    java.time.Duration.ofSeconds(30),
+                    () ->
+                            channel.executeCommand(
+                                    "(+ 40 2)",
+                                    event -> {
+                                        if (event.getType()
+                                                == org.morendo.messagerouter.MessageEvent.Type
+                                                        .RESULT) {
+                                            results.add(String.valueOf(event.getMessage()).trim());
+                                        }
+                                    }));
+            assertEquals("42", results.get(results.size() - 1), results.toString());
+            // a command another one takes off the queue never runs: the wait ends all the same
+            channel.executeCommand("(progn (readline t) (read-command))");
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    java.time.Duration.ofSeconds(30),
+                    () -> channel.executeCommand("(+ 1 1)", true));
+        } finally {
+            engine.close();
+        }
+    }
 }
