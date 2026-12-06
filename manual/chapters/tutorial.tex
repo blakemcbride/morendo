@@ -116,7 +116,7 @@ takes a bound fact and new slot values. In the shell, bind the value of
 Morendo> (watch facts)
 Morendo> (bind ?f (assert (person (name "dee") (age 40))))
 ==> f-5 (person (name "dee") (age 40) )
-true
+5
 Morendo> (modify ?f (age 41))
 <== f-5 (person (name "dee") (age 40) )
 ==> f-5 (person (name "dee") (age 41) )
@@ -223,14 +223,14 @@ their \fn{defrule}s next and the facts last, as every file in
 \section{Functions, variables and control}
 
 Outside rules the shell is a calculator. Function calls are prefix
-expressions; \fn{bind} sets a variable that stays defined for the rest of
-the session:
+expressions; \fn{bind} sets a variable, which stays defined for the rest
+of the session, and returns its value:
 
 \begin{lstlisting}[style=shell]
 Morendo> (* 2.5 4)
 10.0
 Morendo> (bind ?x (* 3 4))
-true
+12
 Morendo> (printout t "x is " ?x crlf)
 x is 12
 Morendo> (if (> ?x 10) then (printout t "big" crlf) else (printout t "small" crlf))

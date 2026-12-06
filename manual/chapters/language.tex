@@ -125,7 +125,7 @@ row, among them variables and calls whose lists are spliced in,
 Morendo> (deftemplate item (slot name) (slot price) (slot total))
 true
 Morendo> (bind ?f (assert (item (name (str-cat "part-" 7)) (price (* 2 3)) (total 0))))
-true
+2
 Morendo> (modify ?f (total (* 6 4)))
 true
 Morendo> (facts)
@@ -174,7 +174,7 @@ The fact-set queries search working memory without a rule
 Morendo> (deftemplate person (slot name) (slot age))
 true
 Morendo> (bind ?f (assert (person (name "ann") (age 30))))
-true
+2
 Morendo> (fact-slot-value ?f age)
 30
 Morendo> (fact-relation ?f)
@@ -602,7 +602,7 @@ Morendo> (agenda)
 100 ship: f-2
 for a total of 1
 Morendo> (bind ?h (assert (hold (customer acme) (reason credit))))
-true
+3
 Morendo> (agenda)
 for a total of 0
 Morendo> (modify ?h (reason paid))
@@ -698,7 +698,7 @@ shell, in rule actions and in \fn{deffunction} bodies alike:
 
 \begin{lstlisting}[style=shell]
 Morendo> (bind ?i 0)
-true
+0
 Morendo> (while (< ?i 3) do (printout t "i=" ?i crlf) (bind ?i (+ ?i 1)))
 i=0
 i=1
@@ -715,7 +715,7 @@ Morendo> (foreach ?e (create$ a b c) (printout t ?e-index ":" ?e crlf))
 3:c
 false
 Morendo> (bind ?n 0)
-true
+0
 Morendo> (while TRUE do (bind ?n (+ ?n 1)) (if (>= ?n 10) then (break)))
 false
 Morendo> ?n
@@ -831,7 +831,7 @@ Morendo> (format t "%-8s|%6.2f|%03d%n" "total" 12.5 7)
 total   | 12.50|007
 total   | 12.50|007
 Morendo> (bind ?s (format nil "%s-%d" "id" 42))
-true
+id-42
 Morendo> ?s
 id-42
 \end{lstlisting}
@@ -845,7 +845,7 @@ when no shell is attached, so a rule can ask a question:
 \begin{lstlisting}[style=shell]
 Morendo> (bind ?name (readline t))
 Blake
-true
+Blake
 Morendo> (printout t "hello " ?name crlf)
 hello Blake
 \end{lstlisting}

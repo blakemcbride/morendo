@@ -45,23 +45,24 @@ public class BindFunction implements Function {
         super();
     }
 
-    /**
-     * the return type is Boolean. If the function was successful, it returns true. Otherwise it
-     * returns false.
-     */
+    /** The value bound, whatever its type. */
     public ValueType getReturnType() {
-        return ValueType.BOOLEAN_OBJECT;
+        return ValueType.OBJECT;
     }
 
+    /**
+     * Binds the variable and answers the value, as in CLIPS: {@code (while (neq (bind ?l (readline
+     * f)) EOF) ...)} reads a file. (It answered TRUE, and that loop never ended.)
+     */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean bound = Boolean.FALSE;
+        if (params.length < 2) {
+            return result(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
+        }
+        Object value;
         if (params.length == 2) {
-            String name = params[0].getStringValue();
-            engine.setBindingValue(name, valueOf(engine, params[1]));
-            bound = Boolean.TRUE;
-        } else if (params.length > 2) {
+            value = valueOf(engine, params[1]);
+        } else {
             // (bind ?l a b c): several values make a list, lists among them are spliced in
-            String name = params[0].getStringValue();
             List<Object> values = new ArrayList<>();
             for (int idx = 1; idx < params.length; idx++) {
                 Object val = valueOf(engine, params[idx]);
@@ -71,12 +72,15 @@ public class BindFunction implements Function {
                     values.add(val);
                 }
             }
-            engine.setBindingValue(name, values.toArray());
-            bound = Boolean.TRUE;
+            value = values.toArray();
         }
+        engine.setBindingValue(params[0].getStringValue(), value);
+        return result(value instanceof Object[] ? ValueType.ARRAY : ValueType.OBJECT, value);
+    }
+
+    private static ReturnVector result(ValueType type, Object value) {
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, bound);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(type, value));
         return ret;
     }
 

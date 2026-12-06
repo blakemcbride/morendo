@@ -27,9 +27,9 @@ form.
 
 \begin{lstlisting}[style=shell]
 Morendo> (bind ?t1 "2026-06-15T09:00:00")
-true
+2026-06-15T09:00:00
 Morendo> (bind ?t2 (add-hours 2 ?t1))
-true
+2026-06-15T16:00:00Z
 Morendo> (before ?t1 ?t2)
 true
 Morendo> (within-minutes 30 ?t1 ?t2)

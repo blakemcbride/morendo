@@ -333,4 +333,38 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 4.1: bind answers the value
+
+    @Test
+    public void bindAnswersTheValue() throws Exception {
+        assertEquals(
+                "5 (a b 3) ()|54|1 2 3 4|9 no",
+                run(
+                        """
+                        (printout t (bind ?x 5) " " (bind ?y a b 3) " " (bind ?e (create$)) crlf)
+                        (printout t (+ 1 (bind ?q 4)) ?q crlf)
+                        (deffunction f (?i)
+                          (while (< (bind ?i (+ ?i 1)) 4) do (printout t ?i " ")) ?i)
+                        (printout t (f 0) crlf)
+                        (deffunction sq (?x) (bind ?r (* ?x ?x)))
+                        (deffunction g () (if (bind ?v FALSE) then yes else no))
+                        (printout t (sq 3) " " (g) crlf)
+                        """));
+        Path file = Files.createTempFile("morendo-bind", ".txt");
+        try {
+            Files.writeString(file, "one\ntwo\n");
+            assertEquals(
+                    "[one]|[two]",
+                    run(
+                            """
+                            (open "%s" f "r")
+                            (while (neq (bind ?l (readline f)) EOF) do (printout t "[" ?l "]" crlf))
+                            (close f)
+                            """
+                                    .formatted(file.toString().replace("\\", "/"))));
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
 }
