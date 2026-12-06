@@ -2334,4 +2334,31 @@ public class Bugs03Test {
                         .replaceFirst("Rule b was not added[^|]*\\|+", ""));
         new RuleBase().eval(good + "(defglobal ?*off* = FALSE) (retract 99)").newEngine().close();
     }
+
+    // ---- 6.21: a query that names something that does not exist
+
+    @Test
+    public void aQueryIsCheckedLikeARule() {
+        for (String patterns :
+                List.of(
+                        "(nosuch (n ?p))",
+                        "(a (nosuch ?p))",
+                        "(a (nosuch 3))",
+                        "(a (x ?p&:(nosuch ?p)))",
+                        "(a (x ?p)) (test (nosuch ?p))",
+                        "(a (x ?p)) (b (x ?w&:(nosuch ?w ?p)))",
+                        "(a (x ?p)) (not (nosuch (x ?p)))",
+                        "(a (x ?p)) (exists (b (nosuch ?p)))",
+                        "(a (x ?p)) (not (and (b (x 1)) (nosuch (x ?p))))")) {
+            String out =
+                    run(
+                            QUERY_FACTS
+                                    + "(defquery q (declare (variables ?p)) "
+                                    + patterns
+                                    + ") (printout t crlf \"next\")");
+            assertTrue(out.startsWith("Query q was not added. "), patterns + ": " + out);
+            assertTrue(out.contains("nosuch"), patterns + ": " + out);
+            assertTrue(out.endsWith("|next"), patterns + ": " + out);
+        }
+    }
 }

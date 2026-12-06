@@ -119,6 +119,9 @@ public class GraphQueryCompiler extends AbstractQueryCompiler {
             }
         }
         query.resolveTemplates(engine);
+        if (!validate(query)) {
+            return false;
+        }
         this.currentQuery = (GraphQuery) query;
         QueryRootNode queryRoot = engine.getRootNode().createQueryRoot(engine);
         currentQuery.setQueryNetwork(queryRoot);

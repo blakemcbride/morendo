@@ -84,12 +84,16 @@ public class TemplateValidation implements Analysis {
         return all.toArray(new Condition[0]);
     }
 
-    public int analyze(Rule rule) {
-        int result = Analysis.VALIDATION_PASSED;
+    /** Checks the templates, slots and functions of a query, as those of a rule. */
+    public int analyze(Query query) {
         this.error = new ErrorSummary();
         this.warning = new WarningSummary();
-        this.checkForModule(rule);
-        Condition[] cnds = withGroupMembers(rule.getConditions());
+        return analyze(query.getName(), query.getConditions());
+    }
+
+    private int analyze(String owner, Condition[] conditions) {
+        int result = Analysis.VALIDATION_PASSED;
+        Condition[] cnds = withGroupMembers(conditions);
         for (int idx = 0; idx < cnds.length; idx++) {
             Condition cnd = cnds[idx];
             if (cnd instanceof ObjectCondition oc) {
@@ -144,8 +148,7 @@ public class TemplateValidation implements Analysis {
                             if (pc.getFunctionName() != null
                                     && engine.findFunction(pc.getFunctionName()) == null) {
                                 // a misspelled function used to be accepted and the test dropped
-                                addInvalidFunctionError(
-                                        rule.getName() + "::" + pc.getFunctionName());
+                                addInvalidFunctionError(owner + "::" + pc.getFunctionName());
                                 result = Analysis.VALIDATION_FAILED;
                             }
                         }
@@ -173,6 +176,14 @@ public class TemplateValidation implements Analysis {
 
             }
         }
+        return result;
+    }
+
+    public int analyze(Rule rule) {
+        this.error = new ErrorSummary();
+        this.warning = new WarningSummary();
+        this.checkForModule(rule);
+        int result = analyze(rule.getName(), rule.getConditions());
         // now we check the Right-hand side
         Action[] acts = rule.getActions();
         for (int idx = 0; idx < acts.length; idx++) {

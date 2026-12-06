@@ -47,6 +47,25 @@ public abstract class AbstractQueryCompiler implements QueryCompiler {
         return engine;
     }
 
+    /**
+     * Checks the templates, slots and functions the query names; one that does not exist is
+     * reported as for a rule. (An unknown template or slot was a NullPointerException, and the test
+     * of an unknown function was left out, so the query answered too many rows.)
+     */
+    protected boolean validate(Query query) {
+        TemplateValidation validation = new TemplateValidation(engine);
+        if (validation.analyze(query) == Analysis.VALIDATION_PASSED) {
+            return true;
+        }
+        String reason = validation.getErrors().getMessage();
+        engine.writeMessage(
+                "Query " + query.getName() + " was not added. " + reason, Constants.DEFAULT_OUTPUT);
+        CompileEvent event = new CompileEvent(query, CompileEvent.Kind.INVALID_RULE);
+        event.setMessage(query.getName() + " was not added: " + reason.strip());
+        this.notifyListener(event);
+        return false;
+    }
+
     /** The node of the query being compiled that receives the template's facts. */
     public abstract QueryObjTypeNode findQueryObjTypeNode(Template template);
 

@@ -87,6 +87,9 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
      */
     public boolean addQuery(Query query) {
         query.resolveTemplates(engine);
+        if (!validate(query)) {
+            return false;
+        }
         this.currentQuery = (Defquery) query;
         QueryRootNode queryRoot = engine.getRootNode().createQueryRoot(engine);
         currentQuery.setQueryNetwork(queryRoot);
