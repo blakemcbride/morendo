@@ -2,12 +2,14 @@ package org.morendo.gui.editor;
 
 import org.morendo.gui.icons.IconLoader;
 import org.morendo.messagerouter.StringChannel;
+import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.Module;
 import org.morendo.rete.MultiSlot;
 import org.morendo.rete.Rete;
 import org.morendo.rete.Slot;
 import org.morendo.rete.Template;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.functions.string.StringToFieldFunction;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -17,8 +19,10 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
@@ -75,7 +79,7 @@ public final class FactEditor extends AbstractJamochaEditor
 
     private StringChannel channel;
 
-    private Map<Slot, JComponent> factComponents = new HashMap<>();
+    private Map<Slot, JComponent> factComponents = new LinkedHashMap<>();
 
     public FactEditor(Rete engine) {
         super(engine);
@@ -332,32 +336,67 @@ public final class FactEditor extends AbstractJamochaEditor
     }
 
     private String getCurrentFactAssertionString(boolean print) {
-        Module module =
-                engine.getWorkingMemory().findModule(String.valueOf(moduleList.getSelectedValue()));
-        Template tmp = module.getTemplate(String.valueOf(templateList.getSelectedValue()));
-        StringBuilder res = new StringBuilder("(assert (" + tmp.getName());
-        JComponent currComponent;
-        for (Slot slot : factComponents.keySet()) {
-            currComponent = factComponents.get(slot);
-            if (print) res.append("\n\t");
-            res.append("(" + slot.getName() + " ");
-            if (slot instanceof MultiSlot) {
-                Object[] values =
-                        ((DefaultListModel<?>) ((JList<?>) currComponent).getModel()).toArray();
-                for (int i = 0; i < values.length; ++i) {
-                    if (i > 0) res.append(" ");
-                    res.append("\"" + values[i].toString() + "\"");
+        Map<Slot, List<String>> values = new LinkedHashMap<>();
+        for (Map.Entry<Slot, JComponent> entry : factComponents.entrySet()) {
+            List<String> texts = new ArrayList<>();
+            if (entry.getValue() instanceof JList<?> list) {
+                for (int i = 0; i < list.getModel().getSize(); i++) {
+                    texts.add(list.getModel().getElementAt(i).toString());
                 }
-            } else if (slot.getValueType() == ValueType.FACT) {
-                // TODO Fact-Selector
-            } else {
-                res.append("\"" + ((JTextField) currComponent).getText() + "\"");
+            } else if (entry.getValue() instanceof JTextField field) {
+                texts.add(field.getText());
             }
-            res.append(")");
+            // TODO Fact-Selector
+            values.put(entry.getKey(), texts);
         }
-        if (print) res.append("\n");
-        res.append("))");
-        return res.toString();
+        return assertion(
+                moduleList.getSelectedValue() + "::" + templateList.getSelectedValue(),
+                values,
+                print);
+    }
+
+    /**
+     * The command that asserts a fact with the values typed for its slots. A slot whose field was
+     * left empty is not mentioned, so it gets its default.
+     */
+    public static String assertion(
+            String template, Map<Slot, List<String>> values, boolean onLines) {
+        StringBuilder res = new StringBuilder("(assert (" + template);
+        for (Map.Entry<Slot, List<String>> entry : values.entrySet()) {
+            Slot slot = entry.getKey();
+            StringBuilder fields = new StringBuilder();
+            for (String text : entry.getValue()) {
+                if (slot instanceof MultiSlot || !text.isBlank()) {
+                    fields.append(' ').append(value(slot.getValueType(), text));
+                }
+            }
+            if (!fields.isEmpty()) {
+                res.append(onLines ? "\n\t(" : " (").append(slot.getName());
+                res.append(fields).append(')');
+            }
+        }
+        return res.append(onLines ? "\n))" : "))").toString();
+    }
+
+    /**
+     * What was typed for a slot, as CLIPS: a number, a boolean, a word or a text in quotes is what
+     * it looks like, anything else, and whatever is typed for a string slot, a string.
+     */
+    private static String value(ValueType type, String text) {
+        String typed = text.strip();
+        if (typed.matches("\"([^\"\\\\]|\\\\.)*\"")) {
+            return typed;
+        }
+        if (type != ValueType.STRING) {
+            Object field = StringToFieldFunction.word(typed);
+            if (field instanceof Number || field instanceof Boolean) {
+                return ConversionUtils.formatSlot(field);
+            }
+            if (typed.matches("[\\p{L}_][\\p{L}\\d_.:/-]*")) {
+                return typed;
+            }
+        }
+        return ConversionUtils.quote(text);
     }
 
     private final class MultiSlotEditor implements ActionListener, PopupMenuListener {

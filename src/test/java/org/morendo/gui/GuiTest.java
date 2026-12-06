@@ -21,13 +21,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.morendo.gui.editor.FactEditor;
 import org.morendo.messagerouter.InterestType;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StringChannel;
 import org.morendo.rete.Rete;
+import org.morendo.rete.Slot;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -150,5 +154,48 @@ public class GuiTest {
         } finally {
             engine.close();
         }
+    }
+
+    // ---- Bugs-03 7.9: the fact editor put every value in quotes, as it was typed
+
+    /** The fact the editor asserts for the texts typed for the slots n, s and m. */
+    private static String edited(String n, String s, String... m) {
+        Rete engine = new Rete();
+        try {
+            StringChannel channel = engine.getMessageRouter().openChannel("test");
+            channel.executeCommand(
+                    "(defmodule A) (deftemplate p (slot n) (slot s (type STRING)) (multislot m))"
+                            + " (defmodule B)",
+                    true);
+            Map<Slot, List<String>> values = new LinkedHashMap<>();
+            Slot[] slots = (Slot[]) engine.findTemplate("A::p").getAllSlots();
+            values.put(slots[0], List.of(n));
+            values.put(slots[1], List.of(s));
+            values.put(slots[2], List.of(m));
+            List<String> facts = new ArrayList<>();
+            for (boolean onLines : new boolean[] {false, true}) {
+                channel.executeCommand("(reset)", true);
+                channel.executeCommand(FactEditor.assertion("A::p", values, onLines), true);
+                facts.add(engine.getAllFacts().get(1).toFactString());
+            }
+            assertEquals(facts.get(0), facts.get(1));
+            return facts.get(0);
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void theFactEditorAssertsWhatWasTyped() {
+        assertEquals(
+                "f-2 (p (n 5) (s \"5\") (m 1 -2.5 red) )", edited("5", "5", "1", "-2.5", "red"));
+        assertEquals(
+                "f-2 (p (n \"say \\\"hi\\\"\") (s \"a\\\\b\") (m \"x y\" TRUE) )",
+                edited("say \"hi\"", "a\\b", "x y", "TRUE"));
+        assertEquals(
+                "f-2 (p (n \"5\") (s \"q\") (m \"(\" \"?x\") )",
+                edited("\"5\"", "\"q\"", "(", "?x"));
+        // a field left empty leaves the slot to its default
+        assertEquals("f-2 (p (n nil) (s \"\") (m) )", edited("", " "));
     }
 }
