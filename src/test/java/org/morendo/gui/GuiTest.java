@@ -290,4 +290,26 @@ public class GuiTest {
             engine.close();
         }
     }
+
+    // ---- Bugs-03 7.11: a query's result was [[Ljava.lang.Object;@...]
+
+    @Test
+    public void theConsoleShowsTheFactsOfAQuery() {
+        Rete engine = new Rete();
+        try {
+            StringChannel channel = engine.getMessageRouter().openChannel("console");
+            channel.executeCommand(
+                    "(deftemplate p (slot n)) (assert (p (n 1))) (assert (p (n 2))) (defquery q"
+                            + " (declare (variables ?x)) (p (n ?x)) (p (n 2)))",
+                    true);
+            List<MessageEvent> events = new ArrayList<>();
+            channel.fillEventList(events);
+            events.clear();
+            channel.executeCommand("(run-query q 1)", true);
+            channel.fillEventList(events);
+            assertEquals("f-2 (p (n 1) ) f-3 (p (n 2) )", new ConsoleText().of(events).strip());
+        } finally {
+            engine.close();
+        }
+    }
 }

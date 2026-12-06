@@ -20,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 
 /**
  * @author Peter Lin
@@ -553,6 +554,32 @@ public class ConversionUtils {
         } else {
             return Constants.NIL_SYMBOL;
         }
+    }
+
+    /** A query's result, a list of fact tuples, one tuple per line, as (facts) prints the facts. */
+    public static String formatTuples(List<?> tuples) {
+        StringBuilder buf = new StringBuilder();
+        for (Object tuple : tuples) {
+            if (buf.length() > 0) {
+                buf.append(System.lineSeparator());
+            }
+            if (tuple instanceof Object[] facts) {
+                for (int i = 0; i < facts.length; i++) {
+                    if (i > 0) {
+                        buf.append(' ');
+                    }
+                    buf.append(
+                            facts[i] instanceof Fact fact
+                                    ? fact.toFactString()
+                                    : String.valueOf(facts[i]));
+                }
+            } else if (tuple instanceof Fact fact) {
+                buf.append(fact.toFactString());
+            } else {
+                buf.append(tuple);
+            }
+        }
+        return buf.toString();
     }
 
     /** A string as CLIPS prints it: in quotes, with its quotes and backslashes escaped. */

@@ -81,7 +81,8 @@ public final class ConsoleText {
             if (value.getValue() instanceof Object[] array) {
                 text.append(ConversionUtils.formatList(array)).append(System.lineSeparator());
             } else if (value.getValue() instanceof List<?> list) {
-                text.append(list).append(System.lineSeparator());
+                // a query's result
+                text.append(ConversionUtils.formatTuples(list)).append(System.lineSeparator());
             } else {
                 text.append(message);
             }
