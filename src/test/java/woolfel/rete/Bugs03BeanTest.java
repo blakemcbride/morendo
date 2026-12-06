@@ -731,4 +731,33 @@ public class Bugs03BeanTest {
             }
         }
     }
+
+    // ---- 5.8: the names of nested classes
+
+    @Test
+    public void classFunctionsTakeANestedClass() {
+        Rete engine = new Rete();
+        try {
+            String name = Plain.class.getName();
+            assertEquals(
+                    "TRUE TRUE TRUE TRUE FALSE",
+                    run(
+                            engine,
+                            """
+                            (bind ?p (new CLASS))
+                            (bind ?q (new SOURCE))
+                            (printout t (instanceof ?p CLASS) " " (instanceof ?q SOURCE))
+                            (load-package woolfel.rete)
+                            (printout t " " (instanceof (new Bugs03BeanTest$Plain) CLASS))
+                            (load-package CLASS)
+                            (printout t " " (instanceof ?q Bugs03BeanTest$Plain))
+                            (printout t " " (instanceof ?p java.util.Map$Entry))
+                            """
+                                    .replace("CLASS", name)
+                                    .replace("SOURCE", name.replace('$', '.'))));
+            assertThrows(RuntimeException.class, () -> run(engine, "(new woolfel.rete.No$Such)"));
+        } finally {
+            engine.close();
+        }
+    }
 }

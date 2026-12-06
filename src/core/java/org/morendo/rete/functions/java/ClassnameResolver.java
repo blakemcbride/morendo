@@ -29,10 +29,10 @@ public class ClassnameResolver {
 
     private List<String> classes = new ArrayList<>();
 
-    private static final Pattern classnamePattern =
-            Pattern.compile("([\\w_][\\w_\\d]*\\.)*([\\w_][\\w_\\d]*)");
+    /** A class name; a $ names a nested class, my.Outer$Inner (it was not valid). */
+    private static final Pattern classnamePattern = Pattern.compile("([\\w$]+\\.)*([\\w$]+)");
 
-    private static final Pattern packagePattern = Pattern.compile("([\\w_][\\w_\\d]*\\.)+\\*");
+    private static final Pattern packagePattern = Pattern.compile("([\\w$]+\\.)+\\*");
 
     // private Rete engine;
 
@@ -71,13 +71,30 @@ public class ClassnameResolver {
             }
         }
         for (String possibleClassName : possibleNames) {
-            try {
-                return Class.forName(possibleClassName);
-            } catch (ClassNotFoundException e) {
-                /* just try the next name */
+            Class<?> found = find(possibleClassName);
+            if (found != null) {
+                return found;
             }
         }
         throw new ClassNotFoundException("Class \"" + name + "\" could not be found.");
+    }
+
+    /**
+     * The class, or null. A nested one is also found by the name a Java source gives it,
+     * my.Outer.Inner.
+     */
+    private static Class<?> find(String name) {
+        for (String each = name; ; ) {
+            try {
+                return Class.forName(each);
+            } catch (ClassNotFoundException e) {
+                int dot = each.lastIndexOf('.');
+                if (dot < 0) {
+                    return null;
+                }
+                each = each.substring(0, dot) + "$" + each.substring(dot + 1);
+            }
+        }
     }
 
     public boolean isValidClassname(String s) {
