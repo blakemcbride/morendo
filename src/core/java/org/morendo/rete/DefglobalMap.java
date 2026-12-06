@@ -97,6 +97,34 @@ public class DefglobalMap {
         return value;
     }
 
+    /** The constructs and the values of all variables at one moment. */
+    public static final class Snapshot {
+        private final Map<String, Object> initialValues;
+        private final Map<String, Parameter> expressions;
+        private final Map<String, Object> variables;
+
+        private Snapshot(DefglobalMap map) {
+            this.initialValues = new java.util.LinkedHashMap<>(map.initialValues);
+            this.expressions = new java.util.HashMap<>(map.expressions);
+            this.variables = new java.util.LinkedHashMap<>(map.variables);
+        }
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(this);
+    }
+
+    /**
+     * Puts the constructs and the values back: a variable made since is gone, the ones bound on the
+     * top level included.
+     */
+    public void restore(Snapshot snapshot) {
+        clear();
+        this.initialValues.putAll(snapshot.initialValues);
+        this.expressions.putAll(snapshot.expressions);
+        this.variables.putAll(snapshot.variables);
+    }
+
     /** Takes out every defglobal, for (clear): they used to keep their values. */
     public void clear() {
         this.initialValues.clear();

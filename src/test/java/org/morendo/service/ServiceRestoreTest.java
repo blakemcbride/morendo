@@ -2,6 +2,7 @@ package org.morendo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.morendo.rete.Rete;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** A pooled engine is put back as the application made it (Bugs-02 8.1, 8.2; Bugs-03 8). */
 public class ServiceRestoreTest {
@@ -545,5 +547,56 @@ public class ServiceRestoreTest {
                 }
             }
         }
+    }
+
+    // ---- Bugs-03 8.5: the globals and variables a request leaves
+
+    @Test
+    public void theNextRequestSeesNoValuesOfTheLast() throws Exception {
+        RuleService service =
+                service(
+                        """
+                        (defglobal ?*limit* = 10 ?*list* = (create$ a b))
+                        (bind ?*limit* 20)
+                        (bind ?top 1)
+                        """);
+        try {
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete engine = ctx.getRuleEngine();
+            AtomicInteger closed = new AtomicInteger();
+            engine.declareDefglobal("*limit*", 99);
+            engine.declareDefglobal("*more*", 1);
+            engine.addResource(closed::incrementAndGet);
+            load(
+                    engine,
+                    "(bind ?customer 1) (bind ?top 2) (defglobal ?*list* = 5) (bind ?*limit* 98)");
+            ctx.close();
+            assertEquals(1, closed.get(), "what the request opened");
+            ctx = service.getEngine(app.getName(), app.getVersion());
+            assertSame(engine, ctx.getRuleEngine());
+            // the values of the application, the one its ruleset bound included
+            assertEquals(
+                    "20 1 (a b)", eval(engine, "(printout t ?*limit* \" \" ?top \" \" ?*list*)"));
+            assertNull(engine.getDefglobalValue("*more*"));
+            assertNull(engine.getDefglobalValue("customer"));
+            load(engine, "(reset)");
+            assertEquals("10 (a b)", eval(engine, "(printout t ?*limit* \" \" ?*list*)"));
+            ctx.close();
+            assertEquals(1, closed.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    private static String eval(Rete engine, String clips) {
+        StringWriter out = new StringWriter();
+        engine.addPrintWriter("eval", out);
+        try {
+            load(engine, clips);
+        } finally {
+            engine.removePrintWriter("eval");
+        }
+        return out.toString().strip();
     }
 }

@@ -258,7 +258,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /** clear all objects and deffacts */
     public void clearAll() {
-        closeResources();
+        closeResourcesExcept(java.util.Set.of());
         this.workingMem.stopListening();
         this.workingMem.getDynamicFacts().clear();
         this.workingMem.getStaticFacts().clear();
@@ -333,8 +333,17 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.resources.remove(resource);
     }
 
-    private void closeResources() {
-        for (AutoCloseable resource : new ArrayList<>(this.resources)) {
+    /** The resources open now. */
+    public java.util.Set<AutoCloseable> getResources() {
+        return java.util.Set.copyOf(this.resources);
+    }
+
+    /** Closes the resources opened since the given ones were the open ones. */
+    public void closeResourcesExcept(java.util.Set<AutoCloseable> kept) {
+        for (AutoCloseable resource : getResources()) {
+            if (kept.contains(resource)) {
+                continue;
+            }
             this.resources.remove(resource);
             try {
                 resource.close();
@@ -371,7 +380,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             return;
         }
         this.closed = true;
-        closeResources();
+        closeResourcesExcept(java.util.Set.of());
         this.output.close(null);
         // before the objects are dropped: the classes are still declared
         this.workingMem.stopListening();

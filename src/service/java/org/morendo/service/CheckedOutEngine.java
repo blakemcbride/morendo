@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.morendo.rete.AgendaSnapshot;
 import org.morendo.rete.Cube;
+import org.morendo.rete.DefglobalMap;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Module;
 import org.morendo.rete.Rete;
@@ -42,6 +43,10 @@ public final class CheckedOutEngine {
     /** The matches waiting to fire at check-out, with their order and the focus. */
     private final AgendaSnapshot agenda;
 
+    private final DefglobalMap.Snapshot globals;
+
+    private final Set<AutoCloseable> resources;
+
     public CheckedOutEngine(Rete engine) {
         this.engine = engine;
         for (Fact fact : engine.getAllFacts()) {
@@ -53,6 +58,8 @@ public final class CheckedOutEngine {
         this.rules = rules(engine);
         this.definitions = definitions(engine);
         this.agenda = new AgendaSnapshot(engine);
+        this.globals = engine.getDefglobalMap().snapshot();
+        this.resources = engine.getResources();
     }
 
     /** A cube's fact is not data: it is replaced whenever a source fact comes or goes. */
@@ -140,9 +147,9 @@ public final class CheckedOutEngine {
     /**
      * Puts the engine back to the state its application gave it: the facts the request added go
      * (those above the fact-id mark); if the request retracted or modified a fact of the initial
-     * data, every fact goes and the initial data is asserted again; the defglobals take their
-     * defglobal values; and the agenda and the focus are those of the check-out. False when the
-     * initial data did not load.
+     * data, every fact goes and the initial data is asserted again; the defglobals and the
+     * variables of the top level, the agenda and the focus are those of the check-out. False when
+     * the initial data did not load.
      */
     private boolean restore(EnginePool pool) {
         Set<Fact> remaining = identitySet();
@@ -158,7 +165,11 @@ public final class CheckedOutEngine {
                         }
                     }
                 });
-        this.engine.getDefglobalMap().resetValues();
+        // the globals and the variables of the top level: a value set with declareDefglobal, or a
+        // (bind ?x ...) outside a rule, was there for the next request
+        this.engine.getDefglobalMap().restore(this.globals);
+        // a message client lives in a global, which is gone now
+        this.engine.closeResourcesExcept(this.resources);
         boolean changed =
                 remaining.size() != this.initial.size() || !this.initial.containsAll(remaining);
         if (changed && pool != null && !pool.getApplication().resetFacts(this.engine)) {
