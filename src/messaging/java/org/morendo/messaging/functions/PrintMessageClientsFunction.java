@@ -41,7 +41,7 @@ public class PrintMessageClientsFunction implements Function {
                                 + client.getTopic()
                                 + Constants.LINEBREAK
                                 + "  User: "
-                                + client.getSecurityCredentials()
+                                + client.getSecurityPrinciple()
                                 + Constants.LINEBREAK
                                 + "  name: "
                                 + client.getName()

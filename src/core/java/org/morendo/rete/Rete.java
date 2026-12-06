@@ -258,6 +258,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /** clear all objects and deffacts */
     public void clearAll() {
+        closeResources();
         this.workingMem.stopListening();
         this.workingMem.getDynamicFacts().clear();
         this.workingMem.getStaticFacts().clear();
@@ -315,6 +316,35 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.closeHooks.add(hook);
     }
 
+    /**
+     * What the engine's functions hold open outside it, such as a message client's connection. It
+     * is closed when the engine is cleared or closed.
+     */
+    private final java.util.Set<AutoCloseable> resources =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Has the resource closed when the engine is cleared or closed. */
+    public void addResource(AutoCloseable resource) {
+        this.resources.add(resource);
+    }
+
+    /** Forgets a resource its user has closed. */
+    public void removeResource(AutoCloseable resource) {
+        this.resources.remove(resource);
+    }
+
+    private void closeResources() {
+        for (AutoCloseable resource : new ArrayList<>(this.resources)) {
+            this.resources.remove(resource);
+            try {
+                resource.close();
+            } catch (Exception e) {
+                // one that fails does not keep the others open
+                log.warn(e.toString(), e);
+            }
+        }
+    }
+
     /** True once close() has run; the shell stops reading when it sees this. */
     public boolean isClosed() {
         return this.closed;
@@ -341,6 +371,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             return;
         }
         this.closed = true;
+        closeResources();
         this.output.close(null);
         // before the objects are dropped: the classes are still declared
         this.workingMem.stopListening();

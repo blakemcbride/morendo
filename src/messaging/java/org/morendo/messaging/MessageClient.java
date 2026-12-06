@@ -26,7 +26,7 @@ import java.io.Serializable;
  * @author Peter Lin
  *     <p>MessageClient is used to
  */
-public interface MessageClient extends MessageListener, Runnable {
+public interface MessageClient extends MessageListener, Runnable, AutoCloseable {
     /**
      * Classes implementing the method must provide concrete logic for closing the connection and
      * cleaning up the references.

@@ -22,7 +22,8 @@ public class CloseMessagingClientFunction implements Function {
             for (int i = 0; i < params.length; i++) {
                 Object value = engine.getDefglobalValue(params[i].getStringValue());
                 if (value instanceof MessageClient messageClient) {
-                    (messageClient).close();
+                    messageClient.close();
+                    engine.removeResource(messageClient);
                     engine.removeDefglobal(params[i].getStringValue());
                 }
             }

@@ -1,6 +1,7 @@
 package org.morendo.messaging.functions;
 
 import org.morendo.messaging.BasicClient;
+import org.morendo.messaging.MessageClient;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -40,10 +41,17 @@ public class CreateMessageClientFunction implements Function {
             client.setTopic(params[3].getStringValue());
             client.setSecurityPrinciple(params[4].getStringValue());
             client.setSecurityCredentials(params[5].getStringValue());
-            client.init();
-
             String clientName = params[6].getStringValue();
+            client.setName(clientName);
+            client.init();
+            if (engine.getDefglobalValue(clientName) instanceof MessageClient old) {
+                // the new client takes the name: nothing would close the old one
+                old.close();
+                engine.removeResource(old);
+            }
             engine.declareDefglobal(clientName, client);
+            // closed with the engine and by (clear): the connection stayed open
+            engine.addResource(client);
             created = Boolean.TRUE;
         }
         DefaultReturnVector ret = new DefaultReturnVector();

@@ -22,6 +22,9 @@ import jakarta.jms.TextMessage;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.morendo.messagerouter.MessageEvent;
+import org.morendo.messagerouter.MessageRouter;
+import org.morendo.messagerouter.StringChannel;
 import org.morendo.rete.Rete;
 
 /**
@@ -59,28 +62,26 @@ public class TextHandler implements ContentHandler {
         }
     }
 
-    /** The router channel the messages' commands go through, for the engine it was opened on. */
-    private org.morendo.messagerouter.StringChannel channel;
-
-    private Rete channelEngine;
-
     /**
      * Runs the text on the engine's router thread, like the shell's input, and waits for it: a Rete
-     * is not thread-safe, and calling it from the JMS listener thread raced with the router.
+     * is not thread-safe, and calling it from the JMS listener thread raced with the router. The
+     * channel is the message's own: one kept for the next message was left open whenever that came
+     * from another engine's client, and held on to an engine that was closed.
      */
-    protected synchronized void run(Rete engine, String text) {
-        if (this.channel == null || this.channelEngine != engine) {
-            this.channel = engine.getMessageRouter().openChannel("jms-text");
-            this.channelEngine = engine;
-        }
-        this.channel.executeCommand(text, true);
-        java.util.List<org.morendo.messagerouter.MessageEvent> events = new java.util.ArrayList<>();
-        this.channel.fillEventList(events);
-        for (org.morendo.messagerouter.MessageEvent event : events) {
-            if (event.getType() == org.morendo.messagerouter.MessageEvent.Type.ERROR
-                    || event.getType() == org.morendo.messagerouter.MessageEvent.Type.PARSE_ERROR) {
-                log.warn("message command failed: " + event.getMessage());
-            }
+    protected void run(Rete engine, String text) {
+        MessageRouter router = engine.getMessageRouter();
+        StringChannel channel = router.openChannel("jms-text");
+        try {
+            channel.executeCommand(
+                    text,
+                    event -> {
+                        if (event.getType() == MessageEvent.Type.ERROR
+                                || event.getType() == MessageEvent.Type.PARSE_ERROR) {
+                            log.warn("message command failed: " + event.getMessage());
+                        }
+                    });
+        } finally {
+            router.closeChannel(channel);
         }
     }
 }

@@ -645,7 +645,9 @@ module carries only the API. From CLIPS:
 (close-message-client "bus")
 \end{lstlisting}
 
-The client is stored as a global under the name given last. Incoming
+The client is stored as a global under the name given last, and its
+connection is closed by \fn{close-message-client}, by \fn{(clear)} and
+with the engine. Incoming
 messages are dispatched by their JMS type to registered
 \fn{ContentHandler}s; the built-in \fn{TextHandler} treats a text
 message as CLIPS and executes it in the engine, so two engines on the

@@ -44,7 +44,7 @@ import javax.naming.NamingException;
 public final class BasicClient implements MessageClient {
 
     /** */
-    private Rete ENGINE = null;
+    private volatile Rete ENGINE = null;
 
     private Context CTX = null;
     private TopicConnection CONN = null;
@@ -117,11 +117,30 @@ public final class BasicClient implements MessageClient {
     }
 
     /**
+     * Closes the connection; no message is processed after it. JMS waits for a message being
+     * processed, which waits for this thread when it is the message that says (clear) or (exit), so
+     * a thread of its own closes, and this one waits for it a few seconds at most.
+     */
+    public void close() {
+        this.ENGINE = null;
+        Thread closer =
+                Thread.ofPlatform().daemon(true).name("morendo-jms-close").start(this::release);
+        try {
+            closer.join(CLOSE_WAIT);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** How long close() waits, in milliseconds. */
+    private static final long CLOSE_WAIT = 3000;
+
+    /**
      * Closes every resource, each on its own, so one failure does not leak the rest. The subscriber
      * is not durable, so there is nothing to unsubscribe (unsubscribe threw, and the connection was
      * never closed).
      */
-    public void close() {
+    private synchronized void release() {
         closeQuietly(this.PUBLISHER == null ? null : this.PUBLISHER::close);
         closeQuietly(this.SUBSCRIBER == null ? null : this.SUBSCRIBER::close);
         closeQuietly(this.SESSION == null ? null : this.SESSION::close);
@@ -132,7 +151,6 @@ public final class BasicClient implements MessageClient {
         this.PUBLISHER = null;
         this.CONN = null;
         this.TOPIC = null;
-        this.ENGINE = null;
         if (this.CLIENTTHREAD != null) {
             this.CLIENTTHREAD.interrupt();
             this.CLIENTTHREAD = null;
@@ -284,16 +302,17 @@ public final class BasicClient implements MessageClient {
     public void onMessage(Message msg) {
         // nothing escapes: an exception thrown from onMessage makes the provider deliver the
         // message again, forever
+        Rete engine = this.ENGINE;
         try {
-            if (msg != null && msg.getJMSType() != null) {
+            if (engine != null && msg != null && msg.getJMSType() != null) {
                 ContentHandler handler = this.getHandler(msg);
                 // we expect the message to be an object message and not a
                 // simple
                 // TextMessage. If it's not an ObjectMessage, we ignore it.
                 if (msg instanceof ObjectMessage omsg && handler != null) {
-                    handler.processMessage(omsg, this.ENGINE, this);
+                    handler.processMessage(omsg, engine, this);
                 } else if (msg instanceof TextMessage tmsg && handler != null) {
-                    handler.processMessage(tmsg, this.ENGINE, this);
+                    handler.processMessage(tmsg, engine, this);
                     log.info(tmsg.getText());
                 }
             }
