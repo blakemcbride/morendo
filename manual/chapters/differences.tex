@@ -43,8 +43,8 @@ or behaves differently. It is written against \Morendo\ \version.
   rules' can differ from CLIPS's.
 \item Comments are \fn{;;}; a single semicolon is a syntax error. Strings
   know only the escapes \fn{\textbackslash\textbackslash} and an escaped
-  quote, and may be single-quoted. Symbols may contain \fn{.} and
-  \fn{/}, so a fully qualified Java class name is a symbol.
+  quote, and may be single-quoted. A symbol cannot begin with \fn{+},
+  \fn{*}, \fn{=}, \fn{<} or \fn{>} unless it is an operator.
 \end{itemize}
 
 \section{Functions}

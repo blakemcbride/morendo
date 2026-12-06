@@ -23,11 +23,15 @@ summarizes the grammar formally.
   The only escapes are \fn{\textbackslash\textbackslash} and an escaped
   quote; \fn{\textbackslash n} is a lexical error.
 \item \textbf{Symbols} are bare words: \fn{person}, \fn{first-name},
-  \fn{org.example.Order}, \fn{MAIN::person}. A symbol may contain letters,
-  digits and \fn{\_ : - \$ . @ / \textasciitilde}.
+  \fn{org.example.Order}, \fn{MAIN::person}. As in CLIPS a symbol runs to
+  the next space, parenthesis, double quote or one of \fn{\& | < ;} and
+  \fn{\textasciitilde} (\fn{x+y}, \fn{k->v}, \fn{don't}, \fn{100\%}), but it
+  cannot begin with one of \fn{? + * = < >} or a quote; the operators
+  themselves, \fn{+} or \fn{<=}, are symbols too where a value is expected.
 \item \textbf{Variables} are \fn{?name}: a letter or digit, then letters,
-  digits, hyphens and underscores (\fn{?x}, \fn{?first-name},
-  \fn{?e-index}). Global variables are \fn{?*name*}; multifield
+  digits and any of \fn{- \_ . ! \# \% @ / + * '} (\fn{?x},
+  \fn{?first-name}, \fn{?e-index}). Global variables are \fn{?*name*}, with
+  letters, digits, hyphens, underscores and dots; multifield
   variables are \fn{\$?name}.
 \item \textbf{Booleans} are \fn{TRUE}/\fn{FALSE} or \fn{true}/\fn{false};
   the null value is the symbol \fn{nil} (lower case). It is a value like any
@@ -35,27 +39,32 @@ summarizes the grammar formally.
   a condition (only \fn{FALSE} is false, in \fn{if} and \fn{while} alike:
   the string \fn{"FALSE"} and \fn{""} are true). A Java property set to \fn{nil}
   becomes \fn{null}.
-\item \textbf{Reserved words} include the construct names and the words
-  used inside them (\fn{slot}, \fn{declare}, \fn{salience}, \fn{not},
-  \fn{exists}, \fn{test}, \fn{only}, \fn{multiple}, \fn{temporal},
-  \fn{cubequery}, \fn{type}, \fn{default}, the type names, \fn{eq},
-  \fn{and}, \fn{or}); they cannot name a template, slot or rule.
+\item \textbf{Reserved words} cannot name a template or a function: the
+  construct names (\fn{defrule}, \dots), the conditional elements \fn{and},
+  \fn{or}, \fn{not}, \fn{test}, \fn{exists}, \fn{forall}, \fn{only},
+  \fn{multiple}, \fn{temporal} and \fn{cubequery}, and \fn{declare},
+  \fn{eq}, \fn{bind}, \fn{assert}, \fn{assert-temporal}, \fn{modify},
+  \fn{duplicate} and \fn{retract}. They are ordinary symbols as a value and
+  may name a slot, a rule, a query or a module. \fn{TRUE}, \fn{FALSE},
+  \fn{true}, \fn{false} and \fn{nil} name nothing.
 \end{itemize}
 
 \section{Templates}
 \label{sec:templates}
 
 \begin{lstlisting}
-(deftemplate <name>
-  (slot <name> [(type <TYPE>)] [(default <value>)])
-  (multislot <name> [(type <TYPE>)] [(default <value>*)])
+(deftemplate <name> ["comment"]
+  (slot <name> [(type <TYPE>+)] [(default <value>)])
+  (multislot <name> [(type <TYPE>+)] [(default <value>*)])
   ...)
 \end{lstlisting}
 
-A template needs at least one slot. \fn{type} is one of \fn{INTEGER},
+A template may have no slots at all: \fn{(deftemplate stop)},
+\fn{(assert (stop))}. \fn{type} is one of \fn{INTEGER},
 \fn{SHORT}, \fn{LONG}, \fn{FLOAT}, \fn{DOUBLE}, \fn{STRING}, \fn{BOOLEAN},
 \fn{symbol} or \fn{DATE}; \fn{NUMBER} or any other word means an untyped
-\fn{OBJECT} slot, which is also what an untyped slot is. The type is used
+\fn{OBJECT} slot, which is also what an untyped slot and one with several
+types, \fn{(type SYMBOL STRING)}, are. The type is used
 when comparing values (Section~\ref{sec:comparison}) and when a slot holds
 a time (Chapter~\ref{ch:temporal}), and it is checked when a fact is
 asserted, modified or duplicated: an \fn{INTEGER}, \fn{SHORT} or
@@ -67,7 +76,7 @@ ISO-8601 form as a time; any slot takes \fn{nil}. Another value
 is an error and the fact is not asserted (a modify leaves the fact as it
 was). \fn{default} takes a constant (a
 number, string or symbol) or a call, evaluated when the template is
-defined, and must come after \fn{type}. A slot with no default starts, as in
+defined. A slot with no default starts, as in
 CLIPS, at 0 when its type is \fn{INTEGER}, \fn{SHORT}, \fn{LONG} or
 \fn{NUMBER}, at 0.0 for \fn{FLOAT} and \fn{DOUBLE}, at \fn{""} for
 \fn{STRING}, and at \fn{nil} otherwise. A \fn{multislot} holds a list of

@@ -48,6 +48,9 @@ public class Deftemplate implements Template, Serializable {
 
     private String templateName = null;
 
+    /** The text written after the name, or null. */
+    private String comment = null;
+
     private Template parent = null;
 
     /**
@@ -102,6 +105,14 @@ public class Deftemplate implements Template, Serializable {
 
     public Template getParent() {
         return this.parent;
+    }
+
+    public String getComment() {
+        return this.comment;
+    }
+
+    public void setComment(String text) {
+        this.comment = text;
     }
 
     public void setParent(Template parent) {
@@ -594,6 +605,9 @@ public class Deftemplate implements Template, Serializable {
         // in the form it was written, as CLIPS prints it (it printed every slot with a Java type
         // name, [Ljava.lang.Object; for a multislot, and a distinct count, and no defaults)
         StringBuilder buf = new StringBuilder("(deftemplate " + this.templateName);
+        if (this.comment != null) {
+            buf.append(' ').append(ConversionUtils.quote(this.comment));
+        }
         if (this.defclass != null) {
             buf.append(" ;; Java class ").append(this.defclass);
         }

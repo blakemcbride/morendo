@@ -324,7 +324,10 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   node sharing is the text of the call (`hashString`). `bindOwnVariable` points every nested
   occurrence of the slot's variable at row 0 of the fact. A running `Defquery` pushes itself as
   the binding `Scope`, which is how a predicate reads a query parameter.
-- Grammar: `nil` is an argument, symbols may contain `*` after the first character (`gensym*`),
+- Grammar: `nil` is an argument; a word (`IDENTIFIER`) takes CLIPS's characters but does not start
+  with `+ * = < >` or a quote; `word()` is any word, reserved ones included (slot, rule, query names,
+  values), `name()` one that may name a template or function (`isName`/`isReservedSymbol` are the same
+  sets for lookahead, so a new keyword token goes into both);
   `defglobal` has its own production accepting `?*x* = 1` pairs, and `!=`/`<>` and `not` are
   function names in predicates. `?` and `$?` are the wildcard tokens `WILD`/`MWILD`.
 - Multifield patterns: `templatePatterns` reads a slot as a sequence of elements; one element is

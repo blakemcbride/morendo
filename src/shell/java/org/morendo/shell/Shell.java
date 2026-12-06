@@ -208,6 +208,10 @@ public class Shell {
         return buf.toString();
     }
 
+    private static boolean isWordCharacter(char c) {
+        return Character.isLetterOrDigit(c) || "_$:-.@/!#%,[]{}^`?'".indexOf(c) >= 0;
+    }
+
     /**
      * True when the text holds at least one complete expression: every "(" is closed, ignoring
      * parentheses inside double-quoted strings and after a ";;" comment marker (the grammar's
@@ -233,6 +237,10 @@ public class Shell {
                 while (i < text.length() && text.charAt(i) != '\n') {
                     i++;
                 }
+                continue;
+            }
+            if (c == '\'' && i > 0 && isWordCharacter(text.charAt(i - 1))) {
+                // inside a word, as the grammar reads it: don't
                 continue;
             }
             if (c == '"' || c == '\'') {

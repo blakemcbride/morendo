@@ -16,6 +16,9 @@
  */
 package org.morendo.rete;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 /**
  * @author Peter Lin
  *     <p>Slot is similar to CLIPS slots, though slightly different. A slot has a name and object
@@ -60,11 +63,36 @@ public class Slot extends BaseSlot {
             return null;
         }
         return switch (name) {
-            case "INTEGER", "SHORT", "LONG", "NUMBER" -> java.math.BigDecimal.ZERO;
-            case "FLOAT", "DOUBLE" -> new java.math.BigDecimal("0.0");
+            case "INTEGER", "SHORT", "LONG", "NUMBER" -> BigDecimal.ZERO;
+            case "FLOAT", "DOUBLE" -> new BigDecimal("0.0");
             case "STRING" -> "";
             default -> null;
         };
+    }
+
+    /** The type of a slot declared {@code (type name*)}: several are an untyped OBJECT slot. */
+    public static ValueType typeNamed(List<String> names) {
+        return names.size() == 1 ? typeNamed(names.get(0)) : ValueType.OBJECT;
+    }
+
+    /**
+     * The value a slot of several types starts with, as CLIPS chooses: nil when a symbol will do,
+     * then "", 0 and 0.0.
+     */
+    public static Object derivedDefault(List<String> names) {
+        Object chosen = null;
+        for (String name : names) {
+            Object value = derivedDefault(name);
+            if (value == null) {
+                return null;
+            }
+            if (chosen == null
+                    || value instanceof String
+                    || (chosen instanceof BigDecimal number && number.scale() > 0)) {
+                chosen = value;
+            }
+        }
+        return chosen;
     }
 
     /**

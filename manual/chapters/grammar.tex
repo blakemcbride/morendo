@@ -33,19 +33,19 @@ contain \fn{<fact>}s only (below), without \fn{assert}.
                 | <defgraphquery> | <defcube> | <deffunction> | <defmodule>
                 | <defclass>
 
-<deftemplate> ::= deftemplate <name> <slot-def>+
-<slot-def>    ::= ( slot <name> [ ( type <type> ) ]
+<deftemplate> ::= deftemplate <name> [ <string> ] <slot-def>*
+<slot-def>    ::= ( slot <name> [ ( type <type>+ ) ]
                                [ ( default <constant> | <call> ) ] )
-                | ( multislot <name> [ ( type <type> ) ]
+                | ( multislot <name> [ ( type <type>+ ) ]
                                     [ ( default <field>* ) ] )
 <type>        ::= INTEGER | SHORT | LONG | FLOAT | DOUBLE | STRING | BOOLEAN
                 | symbol | DATE
 
-<deffacts>    ::= deffacts <name> [ <string> ] <fact>+
+<deffacts>    ::= deffacts <name> [ <string> ] <fact>*
 
 <defrule>     ::= defrule <name> [ <string> ] [ <declare> ] <ce>* => <action>*
                   [ <<= <action>* ]
-<declare>     ::= ( declare [ ( salience <integer> ) ]
+<declare>     ::= ( declare [ ( salience <integer> | <call> | ?*global* ) ]
                             [ ( auto-focus <bool> ) ]
                             [ ( rule-version <symbol> | <number> ) ]
                             [ ( remember-alpha <bool> ) ]
@@ -75,7 +75,8 @@ contain \fn{<fact>}s only (below), without \fn{assert}.
 
 Rule and template names may be written \fn{MODULE::name}. The properties
 in \fn{<declare>} may appear in any order; each is optional.
-\fn{defglobal} is parsed as \fn{(defglobal (?*name* [=] [<argument>])*)}.
+\fn{defglobal} is parsed as \fn{(defglobal [<module>] (?*name* [=]
+[<argument>])*)}.
 
 \section{Conditional elements}
 

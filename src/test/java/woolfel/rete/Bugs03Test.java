@@ -891,4 +891,156 @@ public class Bugs03Test {
                         (printout t "query " (length$ ?r) crlf)
                         """));
     }
+
+    // ---- 1.5: CLIPS forms that did not parse
+
+    @Test
+    public void templatesAsInClips() {
+        assertEquals(
+                "(deftemplate doc \"a \\\"comment\\\"\"|   (slot a))|no stop|f-1 (_initialFact)|f-2"
+                        + " (stop)|for a total of 2|stop|no stop",
+                run("""
+                (deftemplate doc "a \\"comment\\"" (slot a))
+                (ppdeftemplate doc)
+                (deftemplate stop)
+                (defrule s (stop) => (printout t "stop" crlf))
+                (defrule ns (not (stop)) => (printout t "no stop" crlf))
+                (deffacts empty)
+                (reset)
+                (fire)
+                (assert (stop))
+                (assert (stop))
+                (facts)
+                (fire)
+                (retract 2)
+                (fire)
+                """)
+                        .replace("\r", ""));
+        assertEquals(
+                "f-1 (_initialFact)|f-2 (a (a nil) (b 0) (c \"\") (d 5) (e 0.0) )|for a total of 2",
+                run(
+                        """
+                        (deftemplate a (slot a (type SYMBOL STRING)) (slot b (type FLOAT INTEGER))
+                          (slot c (type INTEGER STRING)) (slot d (default 5) (type INTEGER))
+                          (slot e (type FLOAT DOUBLE)))
+                        (assert (a))
+                        (facts)
+                        """));
+    }
+
+    @Test
+    public void salienceAndDefglobalAsInClips() {
+        assertEquals(
+                "205 high: f-1|-7 low: f-1|for a total of 2|5",
+                run(
+                        """
+                        (defglobal MAIN ?*x* = 5)
+                        (defrule low (declare (salience (- 3 10))) =>)
+                        (defrule high (declare (salience (+ ?*x* 200))) =>)
+                        (agenda)
+                        (printout t ?*x* crlf)
+                        """));
+        for (String wrong :
+                new String[] {
+                    "(defrule r (declare (salience abc)) =>)",
+                    "(defrule r (declare (salience 1.5)) =>)",
+                    "(defrule r (declare (salience 99999999999)) =>)",
+                    "(defglobal NOPE ?*x* = 5)"
+                }) {
+            String text = run(wrong + "\n");
+            assertTrue(
+                    text.contains("salience takes an integer") || text.contains("no module"), text);
+        }
+    }
+
+    @Test
+    public void reservedWordsAreNamesAndValues() {
+        StringBuilder text =
+                new StringBuilder(
+                        "(deftemplate a (slot x) (multislot l))\n(assert (a (x only)))\n");
+        String[] words = {
+            "and",
+            "or",
+            "not",
+            "exists",
+            "only",
+            "no-loop",
+            "<",
+            "<=",
+            "!=",
+            "=",
+            ">",
+            "**",
+            "eq",
+            "multiple",
+            "forall",
+            "test",
+            "temporal",
+            "declare",
+            "salience",
+            "deftemplate",
+            "slot",
+            "assert",
+            "bind",
+            "type",
+            "logical",
+            "command"
+        };
+        for (String word : words) {
+            text.append("(assert (a (x " + word + ") (l 1 " + word + ")))\n");
+            if (Character.isLetter(word.charAt(0))) {
+                text.append("(defrule " + word + " (a (x " + word + ") (l $? " + word + "))\n");
+                text.append("  (not (a (x ~" + word + ") (l " + word + "|zz)))\n");
+                text.append("  => (printout t " + word + " \" \"))\n(fire)\n");
+                text.append("(undefrule " + word + ")\n");
+            }
+        }
+        text.append("(printout t (length$ (find-all-facts ((?f a)) (= (length$ ?f:l) 2))))\n");
+        StringBuilder expected = new StringBuilder();
+        for (String word : words) {
+            if (Character.isLetter(word.charAt(0))) {
+                expected.append(word).append(' ');
+            }
+        }
+        assertEquals(expected + "" + words.length, run(text.toString()));
+    }
+
+    @Test
+    public void attributeWordsNameTemplatesAndFunctions() {
+        assertEquals(
+                "command stop 5",
+                run(
+                        """
+                        (deftemplate command (slot type) (slot default))
+                        (deftemplate type (slot name))
+                        (deffunction default (?x) (+ ?x 1))
+                        (defrule r ?f <- (command (type ?t&~go)) (type (name ?t))
+                          (not (type (name go))) (exists (type))
+                          => (printout t "command " ?t " " (default 4) crlf))
+                        (assert (command (type stop)))
+                        (assert (type (name stop)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void wordsTakeTheCharactersOfClips() {
+        assertEquals(
+                "f-2 (a (x x+y) (l 5 -5 0.5 a! b#c d%e f,g [h] don't i=j k->l m?n #1 {z} x?y) )"
+                        + "|x+y 14 5|3 6",
+                run("""
+                (deftemplate a (slot x) (multislot l))
+                (assert (a (x x+y) (l +5 -5 +.5 a! b#c d%e f,g [h] don't i=j k->l m?n #1
+                  {z} x?y)))
+                (facts)
+                (defrule v (a (x ?a.b) (l ?n! $?r#s)) =>
+                  (printout t ?a.b " " (length$ $?r#s) " " ?n! crlf))
+                (fire)
+                (bind ?x 2)
+                (defglobal ?*g* =3)
+                (printout t ?*g* " " (*?x 3) crlf)
+                """)
+                        .replace("f-1 (_initialFact)|", "")
+                        .replace("|for a total of 2", ""));
+    }
 }

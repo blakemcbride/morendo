@@ -91,11 +91,12 @@ public class CLIPSParser {
      */
     private boolean startsConditionalElement(int i) {
         Token t = getToken(i);
+        if (isName(t.kind)) {
+            int next = getToken(i + 1).kind;
+            return next == LBRACE
+                    || (next == RBRACE && (engine == null || engine.findFunction(t.image) == null));
+        }
         switch (t.kind) {
-            case IDENTIFIER:
-                int next = getToken(i + 1).kind;
-                return next == LBRACE
-                        || (next == RBRACE && (engine == null || engine.findFunction(t.image) == null));
             case NOTCE:
                 return getToken(i + 1).kind == LBRACE
                         && (getToken(i + 2).kind == AND1 || startsConditionalElement(i + 2));
@@ -213,6 +214,106 @@ public class CLIPSParser {
         return call;
     }
 
+    /** Whether the token may name a template or a function: what name() takes. */
+    private static boolean isName(int kind) {
+        switch (kind) {
+            case IDENTIFIER:
+            case SLOT:
+            case MULTISLOT:
+            case TYPEDEF:
+            case DEFAULTVALUE:
+            case SYMBOL:
+            case STRING:
+            case INTEGER:
+            case FLOAT:
+            case DOUBLE:
+            case LONG:
+            case SHORT:
+            case NUMBER:
+            case BOOLEAN:
+            case SALIENCE:
+            case AUTOFOCUS:
+            case RULEVERSION:
+            case REMEMBERALPHA:
+            case HASHEDMEMORY:
+            case EFFECTIVE:
+            case EXPIRATION:
+            case CHAININGDIRECTION:
+            case NOAGENDA:
+            case TEMPORALACTIVATION:
+            case RELATIVETIME:
+            case INTERVALTIME:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Whether the token is a word or an operator that the grammar reserves and that is an ordinary
+     * symbol as a value: what keywordSymbol() and operatorSymbol() take.
+     */
+    private static boolean isReservedSymbol(int kind) {
+        if (kind != IDENTIFIER && isName(kind)) {
+            return true;
+        }
+        switch (kind) {
+            case AND1:
+            case OR1:
+            case NOTCE:
+            case TEST:
+            case EXISTS:
+            case FORALL:
+            case ONLYCE:
+            case MULTIPLECE:
+            case TEMPORAL:
+            case CUBEQUERY:
+            case DECLARE:
+            case EQ2:
+            case BINDING:
+            case ASSERT:
+            case ASSERTTEMPORAL:
+            case MODIFY:
+            case DUPLICATE:
+            case RETRACT:
+            case DEFCLASS:
+            case DEFCUBE:
+            case DEFFACTS:
+            case DEFGLOBAL:
+            case DEFFUNCTION:
+            case DEFMODULE:
+            case DEFRULE:
+            case DEFQUERY:
+            case DEFGRAPHQUERY:
+            case DEFTEMPLATE:
+            case PLUS:
+            case MINUS:
+            case MULTIPLY:
+            case DIVIDE:
+            case POWER:
+            case GT1:
+            case LT1:
+            case GE1:
+            case LE1:
+            case EQ1:
+            case EQ3:
+            case NE1:
+            case NE2:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** A slot's (type ...) may come before or after its (default ...), once. */
+    private static List<String> oneTypeAttribute(List<String> before, List<String> after)
+            throws ParseException {
+        if (!before.isEmpty() && !after.isEmpty()) {
+            throw new ParseException("a slot takes one (type ...)");
+        }
+        return before.isEmpty() ? after : before;
+    }
+
     private static boolean isPlainLiteral(int kind) {
         return kind == IDENTIFIER || kind == STRING_LITERAL || kind == INTEGER_LITERAL
             || kind == FLOATING_POINT_LITERAL;
@@ -269,7 +370,7 @@ public class CLIPSParser {
                 terms++;
                 i++;
             } else if (t.kind == NIL || t.kind == TRUE || t.kind == TRUE2 || t.kind == FALSE
-                    || t.kind == FALSE2) {
+                    || t.kind == FALSE2 || isReservedSymbol(t.kind)) {
                 other = true;
                 terms++;
                 i++;
@@ -530,12 +631,12 @@ TOKEN :
 {
   < LBRACE: "(" >
 | < RBRACE: ")" >
-| < INTEGER_LITERAL: ("-")? ["0"-"9"] (["0"-"9"])* >
+| < INTEGER_LITERAL: (["-","+"])? ["0"-"9"] (["0"-"9"])* >
 |
   < FLOATING_POINT_LITERAL:
-        ("-")? (["0"-"9"])+ "." (["0"-"9"])* (<EXPONENT>)?
-      |("-")? "." (["0"-"9"])+ (<EXPONENT>)?
-      | ("-")? (["0"-"9"])+ <EXPONENT>
+        (["-","+"])? (["0"-"9"])+ "." (["0"-"9"])* (<EXPONENT>)?
+      | (["-","+"])? "." (["0"-"9"])+ (<EXPONENT>)?
+      | (["-","+"])? (["0"-"9"])+ <EXPONENT>
   >
 | < #EXPONENT: ["e","E"] (["+","-"])? (["0"-"9"])+ >
 |
@@ -543,22 +644,22 @@ TOKEN :
       ("\"" ((~["\"","\\"]) | ("\\" ( ["\\","\""] )))* "\"") |
       ("\'" ((~["\'","\\"]) | ("\\" ( ["\\","\'"] )))* "\'")
   >
-| < BIND: ("?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*) >
-| < BIND2: ("?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*"&:") >
-| < BIND3: ("?*"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*"*") >
-| < BIND4: ("$?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*) >
-| < BINDSLOT: ("?"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|"-"|"_")*":"(<LETTER>|<DIGIT>|"-"|"_")+) >
+| < BIND: ("?"<VARIABLE_NAME>) >
+| < BIND2: ("?"<VARIABLE_NAME>"&:") >
+| < BIND3: ("?*"(<LETTER>|<DIGIT>)(<LETTER>|<DIGIT>|["-","_","."])*"*") >
+| < BIND4: ("$?"<VARIABLE_NAME>) >
+| < BINDSLOT: ("?"<VARIABLE_NAME>":"(<LETTER>|<DIGIT>|["-","_","."])+) >
+| < #VARIABLE_NAME:
+      (<LETTER>|<DIGIT>)
+      (<LETTER>|<DIGIT>|["-","_",".","!","#","%","@","/","+","*","'"])* >
 | < WILD: "?" >
 | < MWILD: "$?" >
 | < BINDING: "bind" >
 | < BOOLEAN: "BOOLEAN" >
-| < AGGREGATE: "aggregate" >
 | < ASSERT: "assert" >
 | < ASSERTTEMPORAL: "assert-temporal" >
 | < AUTOFOCUS: "auto-focus" >
-| < ALLOWEDVALUES: "allowed-values" >
 | < CHAININGDIRECTION: "chaining-direction" >
-| < COMMAND: "command" >
 | < CUBEQUERY: "cubequery" >
 | < DECLARE: "declare" >
 | < DEFCLASS: "defclass" >
@@ -571,7 +672,6 @@ TOKEN :
 | < DEFQUERY: "defquery" >
 | < DEFGRAPHQUERY: "defgraphquery" >
 | < DEFTEMPLATE: "deftemplate" >
-| < DESCRIBECLASS: "describe-class" >
 | < DEFAULTVALUE: "default" >
 | < DOUBLE: "DOUBLE" >
 | < EXISTS: "exists" >
@@ -582,14 +682,12 @@ TOKEN :
 | < HASHEDMEMORY: "hashed-memory" >
 | < INTEGER: "INTEGER" >
 | < INTERVALTIME: "interval-time" >
-| < LOGICAL: "logical" >
 | < LONG: "LONG" >
 | < MODIFY: "modify" >
 | < DUPLICATE: "duplicate" >
 | < MULTISLOT: "multislot" >
 | < MULTIPLECE: "multiple" >
 | < NOAGENDA: "no-agenda" >
-| < NOLOOP: "no-loop" >
 | < NUMBER: "NUMBER" >
 | < NOTCE: "not" >
 | < ONLYCE: "only" >
@@ -598,7 +696,6 @@ TOKEN :
 | < RULEVERSION: "rule-version" >
 | < RELATIVETIME: "relative-time" >
 | < SALIENCE: "salience" >
-| < SEND: "send" >
 | < SHORT: "SHORT" >
 | < SLOT: "slot" >
 | < STRING: "STRING" >
@@ -635,7 +732,29 @@ TOKEN :
 | < OR1: "or" >
 | < OR2: "|" >
 | < TILDA: "~" >
-| < IDENTIFIER: (<LETTER>|<DIGIT>|<TYPEDEF>|["_",":","-","$",".","@","/"])(<LETTER>|<DIGIT>|<TYPEDEF>|["_",":","-","$",".","@","/","*"])* >
+  // a word: CLIPS's characters, but it starts with none of + * = < > (an operator written
+  // against its argument, (+?x 1), ?*x* =1) and with no quote, which opens a string
+| < IDENTIFIER:
+      (<WORD_LETTER>|<DIGIT>)(<WORD_CHAR>|"?")*
+      | <WORD_MARK> (<WORD_CHAR> (<WORD_CHAR>|"?")*)? >
+| < #WORD_MARK: ["$",":","-",".","@","/","!","#","%",",","[","]","{","}","^","`"] >
+| < #WORD_CHAR: <WORD_LETTER>|<DIGIT>|<WORD_MARK>|["*","+","=",">","'"] >
+| < #WORD_LETTER:
+      [
+       "\u0041"-"\u005a",
+       "\u005f",
+       "\u0061"-"\u007a",
+       "\u00c0"-"\u00d6",
+       "\u00d8"-"\u00f6",
+       "\u00f8"-"\u00ff",
+       "\u0100"-"\u1fff",
+       "\u3040"-"\u318f",
+       "\u3300"-"\u337f",
+       "\u3400"-"\u3d2d",
+       "\u4e00"-"\u9fff",
+       "\uf900"-"\ufaff"
+      ]
+  >
 | 
   < LETTER:
       [
@@ -828,7 +947,7 @@ Object expr() :
 }
 {
   // several facts, as in CLIPS: each its template's name and its slots
-  exp = <ASSERT> ( <LBRACE> exp2 = <IDENTIFIER> (assertContents(list))* <RBRACE>
+  exp = <ASSERT> ( <LBRACE> exp2 = name() (assertContents(list))* <RBRACE>
   {
     asserted.add(new ValueParam(ValueType.STRING,exp2.image));
     asserted.add(new ValueParam(ValueType.OBJECT,list.toArray()));
@@ -842,7 +961,7 @@ Object expr() :
     return func;
   }
 |
-  exp = <ASSERTTEMPORAL> <LBRACE> exp2 = <IDENTIFIER>
+  exp = <ASSERTTEMPORAL> <LBRACE> exp2 = name()
   (assertContents(list))* <RBRACE>
   {
     func = new ShellFunction();
@@ -920,7 +1039,15 @@ Object expr() :
   // (defglobal ?*x* = 1 ?*y* = 2): the CLIPS form; the "=" is optional. Each global is followed
   // by its value, nil when it has none, so a value that is a global, ?*a* = ?*b*, is not taken
   // for another declaration (both were declared nil)
+  // as in CLIPS a module may be named first; the globals belong to the engine
   exp = <DEFGLOBAL>
+  ( exp2 = word()
+    {
+      if (engine.findModule(exp2.image) == null) {
+        throw new ParseException("defglobal: no module named " + exp2.image);
+      }
+    }
+  )?
   ( exp2 = <BIND3>
     {
       BoundParam gbp = new BoundParam();
@@ -928,7 +1055,7 @@ Object expr() :
       list.add(gbp);
       globalMark = list.size();
     }
-    ( <EQ3> valueParams(list)
+    ( LOOKAHEAD(<EQ3>) <EQ3> valueParams(list)
     | LOOKAHEAD({ getToken(1).kind != BIND3 && getToken(1).kind != RBRACE }) valueParams(list)
     )?
     {
@@ -946,9 +1073,9 @@ Object expr() :
   }
 |
   // (deffacts name ["comment"] (template (slot value)...)+): asserted by (reset)
-  exp = <DEFFACTS> exp2 = <IDENTIFIER>
+  exp = <DEFFACTS> exp2 = word()
   (LOOKAHEAD(<STRING_LITERAL>) dfcomment = <STRING_LITERAL>)?
-  (dffact = assertBody() { dffacts.add(dffact); })+
+  (dffact = assertBody() { dffacts.add(dffact); })*
   {
     String dfc = dfcomment == null ? "" : ParserUtils.getStringLiteral(dfcomment.image);
     func = new ShellFunction();
@@ -1009,7 +1136,7 @@ Object expr() :
   }
 |
   exp = <DEFFUNCTION>
-  exp2 = <IDENTIFIER> <LBRACE>
+  exp2 = name() <LBRACE>
   ((bindingParams(list))+)? <RBRACE>
   (<LBRACE> ruleAction(infunc) <RBRACE> | deffunctionValue(infunc))*
   {
@@ -1058,7 +1185,7 @@ Object expr() :
     return func;
   }
 |
-  exp = <IDENTIFIER> ((valueParams(list))+)?
+  exp = name() ((valueParams(list))+)?
   {
     func = new ShellFunction();
     func.setName(exp.image);
@@ -1092,7 +1219,7 @@ void valueParams(List<Object> list) :
   // a fact-set query's template list, ((?f order) (?l line item)): FactSetTemplates
   LOOKAHEAD(<LBRACE><LBRACE><BIND>) <LBRACE>
   ( <LBRACE> tok = <BIND> { names = new ArrayList<String>(); }
-    ( exp = <IDENTIFIER> { names.add(((Token) exp).image); } )+ <RBRACE>
+    ( exp = name() { names.add(((Token) exp).image); } )+ <RBRACE>
     { templates.add(new FactSetTemplate(tok.image.substring(1), names)); } )+
   <RBRACE>
   {
@@ -1253,7 +1380,7 @@ String getIdentifier() :
   Token exp;
 }
 {
-  exp = <IDENTIFIER>
+  exp = word()
   {
     return exp.image;
   }
@@ -1266,7 +1393,7 @@ ValueParam[] assertBody() :
   ValueParam[] param = null;
 }
 {
-  <LBRACE> exp = <IDENTIFIER> (assertContents(tokens))* <RBRACE>
+  <LBRACE> exp = name() (assertContents(tokens))* <RBRACE>
   {
     param = new ValueParam[2];
     param[0] = new ValueParam(ValueType.STRING,exp.image);
@@ -1284,7 +1411,7 @@ void assertContents(List<Object> tokens) :
   Object body = null;
 }
 {
-  <LBRACE> exp = slotName() (body = checkMultiSlot())? <RBRACE>
+  <LBRACE> exp = word() (body = checkMultiSlot())? <RBRACE>
   {
     if (body == null) {
       // (items) with no value: the empty list (it was dropped, so a modify to the empty list
@@ -1395,8 +1522,8 @@ Object slotValueType() :
   }
 }
 
-// a slot name: a word, also one the grammar reserves, (slot type), (slot test), (slot default)
-Token slotName() :
+// any word, also one the grammar reserves: the name of a slot, a rule, a query or a module
+Token word() :
 {
   Token t;
 }
@@ -1407,14 +1534,28 @@ Token slotName() :
   }
 }
 
-// the operator words + - * /, symbols where a value is expected, as in CLIPS (they were a
-// parse error anywhere but as a function name)
+// the name of a template or a function: a word that does not open a construct or a
+// conditional element
+Token name() :
+{
+  Token t;
+}
+{
+  ( t = <IDENTIFIER> | t = attributeWord() )
+  {
+    return t;
+  }
+}
+
+// the operator words, symbols where a value is expected, as in CLIPS (they were a parse error
+// anywhere but as a function name)
 Token operatorSymbol() :
 {
   Token t;
 }
 {
-  ( t = <PLUS> | t = <MINUS> | t = <MULTIPLY> | t = <DIVIDE> )
+  ( t = <PLUS> | t = <MINUS> | t = <MULTIPLY> | t = <DIVIDE> | t = <POWER> | t = <GT1> | t = <LT1>
+  | t = <GE1> | t = <LE1> | t = <EQ1> | t = <EQ3> | t = <NE1> | t = <NE2> )
   {
     return t;
   }
@@ -1426,10 +1567,30 @@ Token keywordSymbol() :
   Token t;
 }
 {
-  ( t = <TEST> | t = <SLOT> | t = <TYPEDEF> | t = <SEND> | t = <SYMBOL> | t = <STRING>
-  | t = <INTEGER> | t = <FLOAT> | t = <DOUBLE> | t = <LONG> | t = <SHORT> | t = <NUMBER>
-  | t = <BOOLEAN> | t = <COMMAND> | t = <AGGREGATE> | t = <LOGICAL> | t = <DEFAULTVALUE>
-  | t = <MULTISLOT> | t = <SALIENCE> | t = <DECLARE> | t = <TEMPORAL> | t = <DEFFACTS> )
+  ( t = attributeWord()
+  | t = <AND1> | t = <OR1> | t = <NOTCE> | t = <TEST> | t = <EXISTS> | t = <FORALL> | t = <ONLYCE>
+  | t = <MULTIPLECE> | t = <TEMPORAL> | t = <CUBEQUERY> | t = <DECLARE> | t = <EQ2>
+  | t = <BINDING> | t = <ASSERT> | t = <ASSERTTEMPORAL> | t = <MODIFY> | t = <DUPLICATE>
+  | t = <RETRACT> | t = <DEFCLASS> | t = <DEFCUBE> | t = <DEFFACTS> | t = <DEFGLOBAL>
+  | t = <DEFFUNCTION> | t = <DEFMODULE> | t = <DEFRULE> | t = <DEFQUERY> | t = <DEFGRAPHQUERY>
+  | t = <DEFTEMPLATE> )
+  {
+    return t;
+  }
+}
+
+// words reserved only inside a construct, which may also name a template or a function
+Token attributeWord() :
+{
+  Token t;
+}
+{
+  ( t = <SLOT> | t = <MULTISLOT> | t = <TYPEDEF> | t = <DEFAULTVALUE> | t = <SYMBOL>
+  | t = <STRING> | t = <INTEGER> | t = <FLOAT> | t = <DOUBLE> | t = <LONG> | t = <SHORT>
+  | t = <NUMBER> | t = <BOOLEAN> | t = <SALIENCE> | t = <AUTOFOCUS> | t = <RULEVERSION>
+  | t = <REMEMBERALPHA> | t = <HASHEDMEMORY> | t = <EFFECTIVE> | t = <EXPIRATION>
+  | t = <CHAININGDIRECTION> | t = <NOAGENDA> | t = <TEMPORALACTIVATION> | t = <RELATIVETIME>
+  | t = <INTERVALTIME> )
   {
     return t;
   }
@@ -1520,16 +1681,20 @@ void arrayType(List<Object> tokens) :
 Deftemplate templateExpr() :
 {
   Token exp;
+  Token comment = null;
   Deftemplate tmplate;
   List<Object> slots = new ArrayList<Object>();
 }
 {
-  /* javacc gives a warning for this, but not sure how to do it better */
-  exp = <IDENTIFIER> (templateBody(slots))+
+  // (deftemplate name ["comment"] slot*), as in CLIPS a template may have no slots
+  exp = name() (comment = <STRING_LITERAL>)? (templateBody(slots))*
   {
     Slot[] s = new Slot[slots.size()];
     slots.toArray(s);
     tmplate = new Deftemplate(exp.image,null,s);
+    if (comment != null) {
+      tmplate.setComment(ParserUtils.getStringLiteral(comment.image));
+    }
     slots.clear();
     exp = null;
     return tmplate;
@@ -1539,7 +1704,8 @@ Deftemplate templateExpr() :
 void templateBody(List<Object> slots) :
 {
   Token sname;
-  String stype;
+  List<String> types;
+  List<String> late;
   int sid;
   Slot sl;
   MultiSlot msl;
@@ -1547,30 +1713,30 @@ void templateBody(List<Object> slots) :
   Object[] mdefault;
 }
 {
-  LOOKAHEAD(<LBRACE> <SLOT>)<LBRACE> <SLOT> sname = slotName() 
-  stype = slotType() defaultvalue = defaultValue() <RBRACE>
+  LOOKAHEAD(<LBRACE> <SLOT>)<LBRACE> <SLOT> sname = word() 
+  types = slotType() defaultvalue = defaultValue() late = slotType() <RBRACE>
   {
+    types = oneTypeAttribute(types, late);
     sid = slots.size();
     sl = new Slot(sname.image);
     sl.setId(sid);
-    sl.setValueType(Slot.typeNamed(stype));
+    sl.setValueType(Slot.typeNamed(types));
     // without a default a typed slot starts as CLIPS's: 0, 0.0 or "" (it was nil)
-    sl.setDefaultValue(defaultvalue != null ? defaultvalue : Slot.derivedDefault(stype));
+    sl.setDefaultValue(defaultvalue != null ? defaultvalue : Slot.derivedDefault(types));
     slots.add(sl);
     sname = null;
   }
 |
   // a multislot takes a type, checked on each field, and a default of any number of values, as
   // in CLIPS (it took no attributes)
-  LOOKAHEAD(<LBRACE> <MULTISLOT>)<LBRACE> <MULTISLOT> sname = slotName()
-  stype = slotType() mdefault = multiDefault() <RBRACE>
+  LOOKAHEAD(<LBRACE> <MULTISLOT>)<LBRACE> <MULTISLOT> sname = word()
+  types = slotType() mdefault = multiDefault() late = slotType() <RBRACE>
   {
+    types = oneTypeAttribute(types, late);
     sid = slots.size();
     msl = new MultiSlot(sname.image);
     msl.setId(sid);
-    if (stype != null) {
-      msl.setFieldType(Slot.typeNamed(stype));
-    }
+    msl.setFieldType(Slot.typeNamed(types));
     if (mdefault != null) {
       msl.setDefaultValue(mdefault);
     }
@@ -1579,16 +1745,16 @@ void templateBody(List<Object> slots) :
   }
 }
 
-/** The type name of a slot, null when it has none; Slot.typeNamed gives its type. */
-String slotType() :
+/** The type names of a slot, none when it has no type; Slot.typeNamed gives its type. */
+List<String> slotType() :
 {
-  String stype = null;
+  List<String> types = new ArrayList<String>();
+  String type;
 }
 {
-  /* the type declaration is optional, so question mark is used to tell javacc */
-  (LOOKAHEAD(<LBRACE> <TYPEDEF>) <LBRACE> <TYPEDEF> stype = getType() <RBRACE>)?
+  (LOOKAHEAD(<LBRACE> <TYPEDEF>) <LBRACE> <TYPEDEF> (type = getType() { types.add(type); })+ <RBRACE>)?
   {
-    return stype;
+    return types;
   }
 }
 
@@ -1702,7 +1868,7 @@ Defrule ruleBody() :
   List<Object> modactions = new ArrayList<Object>();
 }
 {
-  exp = <IDENTIFIER> (LOOKAHEAD(<STRING_LITERAL>)rulecomment=<STRING_LITERAL>)?
+  exp = word() (LOOKAHEAD(<STRING_LITERAL>)rulecomment=<STRING_LITERAL>)?
   (LOOKAHEAD(<LBRACE><DECLARE>)ruleDeclaration(dec))? ((conditionElement(conditions))+)?
   arrow() 
   ruleActions(actions)
@@ -1761,7 +1927,7 @@ void ruleDeclaration(List<Object> list) :
 
 void ruleProperty(List<Object> list) :
 {
-  Object exp = null;
+  int salience;
   boolean tf = true;
   String ver = null;
   boolean remember = true;
@@ -1773,17 +1939,8 @@ void ruleProperty(List<Object> list) :
 {
   // the properties may be written in any order; only the ones present are recorded
   (
-    LOOKAHEAD(<LBRACE><SALIENCE>) exp = salience()
-    {
-      if (exp != null) {
-        java.math.BigInteger intsal = new java.math.BigInteger(((Token)exp).image);
-        // a salience past the int range used to wrap around to a different number
-        if (intsal.bitLength() > 31) {
-          throw new ParseException("salience out of range: " + intsal);
-        }
-        list.add(new RuleProperty(RuleProperty.SALIENCE, intsal.intValue()));
-      }
-    }
+    LOOKAHEAD(<LBRACE><SALIENCE>) salience = salience()
+    { list.add(new RuleProperty(RuleProperty.SALIENCE, salience)); }
   | LOOKAHEAD(<LBRACE><AUTOFOCUS>) tf = autoFocus()
     { list.add(new RuleProperty(RuleProperty.AUTO_FOCUS, tf)); }
   | LOOKAHEAD(<LBRACE><RULEVERSION>) ver = ruleVersion()
@@ -1805,19 +1962,26 @@ void ruleProperty(List<Object> list) :
   )*
 }
 
-Object salience() :
+// (salience n): a number, or a call or a global, evaluated when the rule is defined
+int salience() :
 {
-  Token exp = null;
-  Object val = null;
+  List<Object> value = new ArrayList<Object>();
 }
 {
-  <LBRACE> exp = <SALIENCE> val = <INTEGER_LITERAL> <RBRACE>
+  <LBRACE> <SALIENCE> valueParams(value) <RBRACE>
   {
-    exp = null;
-    if (val != null) {
-      return val;
-    } else {
-      return null;
+    Parameter param = (Parameter) value.get(0);
+    Object result = param.getValue(engine, ValueType.OBJECT);
+    if (!(result instanceof Number)) {
+      throw new ParseException("salience takes an integer, not "
+          + ConversionUtils.formatSlot(result));
+    }
+    try {
+      // a salience past the int range used to wrap around to a different number
+      return new BigDecimal(result.toString()).intValueExact();
+    } catch (ArithmeticException e) {
+      throw new ParseException("salience takes an integer between -2147483648 and 2147483647,"
+          + " not " + result);
     }
   }
 }
@@ -2061,8 +2225,8 @@ void CEType(List<Object> list) :
   }
 |
   // (not (path (id ?seatID) (name ?g2) ) ), or (not (path)) for no fact of the template
-  LOOKAHEAD(<NOTCE><LBRACE><IDENTIFIER>(<LBRACE>|<RBRACE>))
-  <NOTCE> <LBRACE> exp = <IDENTIFIER> ((templatePatterns(alpha))+)? <RBRACE>
+  LOOKAHEAD(<NOTCE><LBRACE>name()(<LBRACE>|<RBRACE>))
+  <NOTCE> <LBRACE> exp = name() ((templatePatterns(alpha))+)? <RBRACE>
   {
     oc = new ObjectCondition();
     oc.setNegated(true);
@@ -2107,7 +2271,7 @@ void CEType(List<Object> list) :
     list.add(tc);
   }
 |
-  <CUBEQUERY> <LBRACE> exp = <IDENTIFIER> ((templatePatterns(alpha))+)? <RBRACE>
+  <CUBEQUERY> <LBRACE> exp = name() ((templatePatterns(alpha))+)? <RBRACE>
   {
     cubec = new CubeQueryCondition();
     cubec.setTemplateName(exp.image);
@@ -2189,7 +2353,7 @@ void CEType(List<Object> list) :
   }
 |
   // regular conditional element (myobject (name "first")(age 40) )
-  exp = <IDENTIFIER> ((templatePatterns(alpha))+)?
+  exp = name() ((templatePatterns(alpha))+)?
   {
     oc = new ObjectCondition();
     oc.setTemplateName(exp.image);
@@ -2252,7 +2416,7 @@ void temporalPattern(List<Object> list) :
 {
   // (temporal (declare ?binding (relative-time n) (interval-time n) (person (name "me") ) )
   temporalDeclaration(tmpc)
-  <LBRACE> exp = <IDENTIFIER> ((templatePatterns(alpha))+)? <RBRACE>
+  <LBRACE> exp = name() ((templatePatterns(alpha))+)? <RBRACE>
   {
     tmpc.setTemplateName(exp.image);
     Iterator<Object> itr = alpha.iterator();
@@ -2302,7 +2466,7 @@ void templatePatterns(List<Object> list) :
 }
 {
   // (slot value), or a sequence of fields in a multislot: (slot $?a b ?c ? $?)
-  <LBRACE> exp = slotName() { first = getToken(1); }
+  <LBRACE> exp = word() { first = getToken(1); }
   (
     <WILD> { elements.add(new ArrayList<Object>()); multi.add(Boolean.FALSE); }
   |
@@ -2519,6 +2683,16 @@ void propertyType(List<Object> list, Token identifier) :
       list.add(vc);
   }
 |
+  LOOKAHEAD({getToken(1).kind == TILDA && isReservedSymbol(getToken(2).kind)})
+  <TILDA> ( id = keywordSymbol() | id = operatorSymbol() )
+  {
+    vc = new LiteralConstraint();
+    vc.setName(identifier.image);
+    vc.setValue(Symbol.of(id.image));
+    vc.setNegated(true);
+    list.add(vc);
+  }
+|
   // (slot ~TRUE)
   LOOKAHEAD(<TILDA>(<TRUE>|<TRUE2>|<FALSE>|<FALSE2>)) <TILDA> bval = trueFalse()
   {
@@ -2623,6 +2797,11 @@ void connectiveTerm(List<ConnTerm> conj) :
     <IDENTIFIER> term = connectiveCall(':')
   |
     tok = <IDENTIFIER>
+    {
+      term = new ConnTerm('l', new ValueParam(ValueType.SYMBOL, Symbol.of(tok.image)));
+    }
+  |
+    ( tok = keywordSymbol() | tok = operatorSymbol() )
     {
       term = new ConnTerm('l', new ValueParam(ValueType.SYMBOL, Symbol.of(tok.image)));
     }
@@ -2824,7 +3003,7 @@ String functionName() :
   Token fname = null;
 }
 {
-  fname = <IDENTIFIER>
+  fname = name()
   {
     return fname.image;
   }
@@ -2919,7 +3098,7 @@ Defquery queryBody() :
   List<Object> conditions = new ArrayList<Object>();
 }
 {
-  exp = <IDENTIFIER> (LOOKAHEAD(<STRING_LITERAL>)querycomment=<STRING_LITERAL>)?
+  exp = word() (LOOKAHEAD(<STRING_LITERAL>)querycomment=<STRING_LITERAL>)?
   <LBRACE><DECLARE> <LBRACE><IDENTIFIER> (variables(variables))+ <RBRACE><RBRACE>
   ((conditionElement(conditions))+)?
   {
@@ -2949,7 +3128,7 @@ GraphQuery graphQueryBody() :
   List<Object> conditions = new ArrayList<Object>();
 }
 {
-  exp = <IDENTIFIER> (LOOKAHEAD(<STRING_LITERAL>)querycomment=<STRING_LITERAL>)?
+  exp = word() (LOOKAHEAD(<STRING_LITERAL>)querycomment=<STRING_LITERAL>)?
   <LBRACE><DECLARE> <LBRACE><IDENTIFIER> (variables(variables))+ <RBRACE><RBRACE>
   ((conditionElement(conditions))+)?
   {
@@ -2990,7 +3169,7 @@ Defcube cubeExpr() :
   List<Object> measures = new ArrayList<Object>();
 }
 {
-  cubename = <IDENTIFIER>
+  cubename = name()
   (LOOKAHEAD(<ASSIGN>) <ASSIGN> conditionElement(conditions))+
   (<LBRACE> cubeContents(dimensions, measures) <RBRACE>)+
   {
@@ -3021,7 +3200,7 @@ void cubeContents(List<Object> dimensions, List<Object> measures) :
     measures.add(m);
   }
 |
-  <IDENTIFIER> name = <IDENTIFIER> binding = <BIND>
+  <IDENTIFIER> name = word() binding = <BIND>
   {
     Defdimension d = new Defdimension(engine);
     d.setName(name.image);
