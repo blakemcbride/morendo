@@ -75,7 +75,7 @@ public class BetweenFunction extends AbstractTimeFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(between <begin> <end> <time>) \r\n"
+        return "(between <begin> <end> <time>)\n"
                 + " the parameters can be Instant, Date, Calendar or epoch milliseconds.";
     }
 }

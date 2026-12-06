@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
@@ -79,10 +80,10 @@ public class RulesFunction implements Function {
                             + r.isTemporalActivation()
                             + " cost-value:"
                             + r.getCostValue()
-                            + "\r\n",
+                            + Constants.LINEBREAK,
                     "t");
         }
-        engine.writeMessage("for a total of " + count + "\r\n", "t");
+        engine.writeMessage("for a total of " + count + Constants.LINEBREAK, "t");
         DefaultReturnVector rv = new DefaultReturnVector();
         return rv;
     }

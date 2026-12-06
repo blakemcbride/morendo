@@ -598,7 +598,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                                 != null) {
                     try {
                         if (this.workingMem.watchRules()) {
-                            this.writeMessage("==> fire: " + actv.toPPString() + "\r\n", "t");
+                            this.writeMessage(
+                                    "==> fire: " + actv.toPPString() + Constants.LINEBREAK, "t");
                         }
                         execute(actv);
                         this.firingcount++;
@@ -627,7 +628,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     protected void fireActivation(Activation act) {
         if (act != null) {
             if (this.workingMem.watchRules()) {
-                this.writeMessage("==> fire: " + act.toPPString() + "\r\n", "t");
+                this.writeMessage("==> fire: " + act.toPPString() + Constants.LINEBREAK, "t");
             }
             try {
                 execute(act);

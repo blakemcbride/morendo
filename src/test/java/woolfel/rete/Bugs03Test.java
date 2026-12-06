@@ -1043,4 +1043,27 @@ public class Bugs03Test {
                         .replace("f-1 (_initialFact)|", "")
                         .replace("|for a total of 2", ""));
     }
+
+    // ---- 3.7: the system's line ends, not always a carriage return and a line feed
+
+    @Test
+    public void linesEndAsTheSystemEndsThem() {
+        String out =
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule r (a) =>)
+                        (rules)
+                        (ppdeftemplate a)
+                        (watch rules)
+                        (watch activations)
+                        (assert (a (x 1)))
+                        (fire)
+                        (assert (a (x 2)))
+                        (fire 1)
+                        (usage between)
+                        """);
+        assertTrue(out.contains("(deftemplate a|") && out.contains("fire: "), out);
+        assertEquals(-1, out.indexOf('\r'), out);
+    }
 }

@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
@@ -59,7 +60,7 @@ public class PPrintTemplateFunction implements Function {
                 if (tp == null) {
                     throw new IllegalArgumentException("ppdeftemplate: no template named " + name);
                 }
-                engine.writeMessage(tp.toPPString() + "\r\n", "t");
+                engine.writeMessage(tp.toPPString() + Constants.LINEBREAK, "t");
             }
         }
         return new DefaultReturnVector();

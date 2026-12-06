@@ -96,7 +96,7 @@ public class BeforeFunction extends AbstractTimeFunction implements Function {
             buf.append(")");
             return buf.toString();
         } else {
-            return "(before <time1> <time2>) \r the first time is before the second time.";
+            return "(before <time1> <time2>)\n the first time is before the second time.";
         }
     }
 }

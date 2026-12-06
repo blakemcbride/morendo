@@ -96,7 +96,7 @@ public class AfterFunction extends AbstractTimeFunction implements Function {
             buf.append(")");
             return buf.toString();
         } else {
-            return "(after <time1> <time2>) \r the first time is after the second time.";
+            return "(after <time1> <time2>)\n the first time is after the second time.";
         }
     }
 }
