@@ -574,8 +574,9 @@ restored is closed and dropped, and a new one takes its place. That
 includes one whose rules, modules, templates or functions the request
 changed, with \fn{(clear)} or a \fn{defrule} for instance; templates and
 functions a request only adds are left there.
-Each pooled engine has its own copies of the initial-data objects, and
-the application's classes come from one class loader shared by its
+Each pooled engine has its own copies of the initial-data objects (one
+that can be copied neither through JSON nor by serialization is shared,
+with a warning in the log), and the application's classes come from one class loader shared by its
 engines.
 \fn{service.getEnginePool(name, version)} exposes the pool, and the
 administration object reloads an application while the service runs.

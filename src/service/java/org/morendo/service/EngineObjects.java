@@ -1,5 +1,6 @@
 package org.morendo.service;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.logging.log4j.Logger;
@@ -7,6 +8,13 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -21,6 +29,10 @@ import java.util.Map;
 final class EngineObjects {
 
     private static final ObjectMapper mapper = new ObjectMapper();
+
+    /** Passes over what has no setter. */
+    private static final ObjectMapper lenient =
+            new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private final Map<Rete, List<Object>> byEngine =
             Collections.synchronizedMap(new IdentityHashMap<>());
@@ -56,10 +68,7 @@ final class EngineObjects {
         return assertCopies(engine, data, log);
     }
 
-    /**
-     * A copy of every object through Jackson (the data came from JSON, so it converts back); an
-     * object Jackson cannot copy is shared, with a warning.
-     */
+    /** A copy of every object; an object that cannot be copied is shared, with a warning. */
     static List<Object> copies(List<Object> data, Logger log) {
         List<Object> out = new ArrayList<>(data.size());
         for (Object o : data) {
@@ -67,7 +76,7 @@ final class EngineObjects {
                 continue;
             }
             try {
-                out.add(mapper.convertValue(o, o.getClass()));
+                out.add(copy(o));
             } catch (IllegalArgumentException e) {
                 log.warn(
                         "cannot copy a "
@@ -78,5 +87,56 @@ final class EngineObjects {
             }
         }
         return out;
+    }
+
+    /**
+     * A copy through Jackson: the data came from JSON, so it converts back. A property with no
+     * setter does not, a computed one such as a total; it is passed over as long as the copy then
+     * has the same value, and is not state the copy lost. (Such a bean was shared, and one
+     * request's change showed in the next.) What that does not copy may be serializable.
+     */
+    private static Object copy(Object o) {
+        try {
+            return mapper.convertValue(o, o.getClass());
+        } catch (IllegalArgumentException e) {
+            try {
+                Object copy = lenient.convertValue(o, o.getClass());
+                if (mapper.valueToTree(o).equals(mapper.valueToTree(copy))) {
+                    return copy;
+                }
+            } catch (IllegalArgumentException again) {
+                e.addSuppressed(again);
+            }
+            if (o instanceof Serializable) {
+                try {
+                    return serialized(o);
+                } catch (IOException | ClassNotFoundException | RuntimeException again) {
+                    e.addSuppressed(again);
+                }
+            }
+            throw e;
+        }
+    }
+
+    private static Object serialized(Object o) throws IOException, ClassNotFoundException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(o);
+        }
+        ClassLoader loader = o.getClass().getClassLoader();
+        try (ObjectInputStream in =
+                new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())) {
+                    @Override
+                    protected Class<?> resolveClass(ObjectStreamClass type)
+                            throws IOException, ClassNotFoundException {
+                        try {
+                            return Class.forName(type.getName(), false, loader);
+                        } catch (ClassNotFoundException e) {
+                            return super.resolveClass(type); // a primitive type
+                        }
+                    }
+                }) {
+            return in.readObject();
+        }
     }
 }

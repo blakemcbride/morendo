@@ -922,4 +922,100 @@ public class ServiceRestoreTest {
             }
         }
     }
+
+    // ---- Bugs-03 8.10: beans with a property that has no setter were shared by the engines
+
+    /** A bean with a computed property. */
+    public static class Order {
+        private int price;
+        private int count;
+
+        public int getPrice() {
+            return price;
+        }
+
+        public void setPrice(int price) {
+            this.price = price;
+        }
+
+        public int getCount() {
+            return count;
+        }
+
+        public void setCount(int count) {
+            this.count = count;
+        }
+
+        public int getTotal() {
+            return price * count;
+        }
+    }
+
+    /** A bean whose id is state that JSON does not set: only serialization copies it. */
+    public static class Numbered implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private int key;
+
+        public static Numbered of(int id) {
+            Numbered numbered = new Numbered();
+            numbered.key = id;
+            return numbered;
+        }
+
+        public int getId() {
+            return key;
+        }
+    }
+
+    /** The same without serialization: a copy would lose the id. */
+    public static class Fixed {
+        private int key;
+
+        public static Fixed of(int id) {
+            Fixed fixed = new Fixed();
+            fixed.key = id;
+            return fixed;
+        }
+
+        public int getId() {
+            return key;
+        }
+    }
+
+    @Test
+    public void initialDataWithAComputedPropertyIsCopied(@TempDir Path dir) throws Exception {
+        Path data = dir.resolve("orders.json");
+        Files.writeString(data, "[{\"price\": 2, \"count\": 3}]");
+        String type = Order.class.getName();
+        RuleService service =
+                service(
+                        "(deftemplate item (slot n))",
+                        "\"models\": [{\"classList\": [\"%s\"]}], \"jsonData\": [{\"name\": \"%s\", \"url\": \"%s\"}], "
+                                .formatted(type, type, data.toString().replace('\\', '/')));
+        try {
+            RuleApplication app = app(service);
+            for (int i = 0; i < 3; i++) {
+                EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+                Order order = (Order) ctx.getObjects().get(0);
+                assertEquals(6, order.getTotal(), "request " + i);
+                order.setCount(50);
+                ctx.modifyObject(order);
+                ctx.close();
+            }
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    public void aCopyLosesNothing() {
+        org.apache.logging.log4j.Logger log =
+                org.apache.logging.log4j.LogManager.getLogger(ServiceRestoreTest.class);
+        Numbered numbered = Numbered.of(7);
+        Fixed fixed = Fixed.of(7);
+        List<Object> copies = EngineObjects.copies(List.of(numbered, fixed), log);
+        assertNotSame(numbered, copies.get(0));
+        assertEquals(7, ((Numbered) copies.get(0)).getId());
+        assertSame(fixed, copies.get(1), "shared, with a warning");
+    }
 }
