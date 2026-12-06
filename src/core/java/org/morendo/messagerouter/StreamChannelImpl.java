@@ -64,6 +64,11 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
                     router.postMessageEvent(
                             new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
                     parser.ReInit(reader);
+                } catch (RuntimeException | StackOverflowError e) {
+                    // an error in the parser's actions, a number too large to hold for one,
+                    // ended this thread, and with it the channel and the GUI's shell
+                    postParseFailure(e);
+                    parser.ReInit(reader);
                 }
             }
         }
@@ -114,6 +119,16 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
         } catch (ParseException | TokenMgrError e) {
             router.postMessageEvent(
                     new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
+        } catch (RuntimeException | StackOverflowError e) {
+            postParseFailure(e);
         }
+    }
+
+    private void postParseFailure(Throwable e) {
+        router.postMessageEvent(
+                new MessageEvent(
+                        MessageEvent.Type.PARSE_ERROR,
+                        StringChannelImpl.parseFailure(e),
+                        getChannelId()));
     }
 }
