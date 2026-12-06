@@ -7,7 +7,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
@@ -24,8 +23,6 @@ public class EngineContextImpl implements EngineContext {
 
     /** What the engine held at check-out, to restore it for the next request. */
     private CheckedOutEngine checkedOut = null;
-
-    private List<?> objectList = new ArrayList<>();
 
     public EngineContextImpl(
             RuleServiceImpl service, org.morendo.rete.Rete engine, String name, String version) {
@@ -81,14 +78,6 @@ public class EngineContextImpl implements EngineContext {
         // the rules this request fired (getRulesFiredCount counts distinct rules over the
         // engine's whole life)
         this.ruleService.updateStatistics(elapsedTime, this.fired);
-        Iterator<?> itr = objectList.iterator();
-        while (itr.hasNext()) {
-            try {
-                this.engine.retractObject(itr.next());
-            } catch (Exception e) {
-                log.debug(e.toString(), e);
-            }
-        }
         // the next request gets the engine as the application made it: its initial data
         // afresh (rules may have changed or retracted it, and fired activations would not
         // fire again), the defglobals' own values, and none of this request's facts

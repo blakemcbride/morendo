@@ -26,7 +26,6 @@ import org.morendo.rete.exception.RetractException;
 import org.morendo.service.CheckedOutEngine;
 import org.morendo.service.EngineContext;
 
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
@@ -43,7 +42,6 @@ public class ServletEngineContext implements EngineContext {
     /** What the engine held at check-out, to restore it for the next request. */
     private CheckedOutEngine checkedOut = null;
 
-    private List<Object> objectList = new ArrayList<>();
     private ServletContext servletContext = null;
 
     protected ServletEngineContext() {}
@@ -77,7 +75,6 @@ public class ServletEngineContext implements EngineContext {
                 engine.assertFact(fact);
                 return;
             }
-            objectList.add(data);
             engine.assertObject(data, null, isStatic, isShadowed);
         } catch (AssertException e) {
             servletContext.log("ServletEngineContext error asserting Object:", e);
@@ -87,7 +84,6 @@ public class ServletEngineContext implements EngineContext {
 
     public void asssertObjects(List<?> data, boolean isStatic, boolean isShadowed)
             throws AssertException {
-        objectList.addAll(data);
         Iterator<?> itr = data.iterator();
         while (itr.hasNext()) {
             try {
@@ -109,17 +105,10 @@ public class ServletEngineContext implements EngineContext {
         // the rules this request fired (getRulesFiredCount counts distinct rules over the
         // engine's whole life)
         this.ruleService.updateStatistics(elapsedTime, this.fired);
-        Iterator<Object> itr = objectList.iterator();
-        while (itr.hasNext()) {
-            try {
-                this.engine.retractObject(itr.next());
-            } catch (Exception e) {
-                servletContext.log("Error closing ServletEngineContext", e);
-            }
-        }
         // the next request gets the engine as the application made it: its initial data
         // afresh (rules may have changed or retracted it, and fired activations would not
-        // fire again), the defglobals' own values, and none of this request's facts
+        // fire again), the defglobals' own values, and none of this request's facts and objects
+        // (the objects went even with keepFacts)
         if (!this.keepFacts) {
             this.checkedOut.restoreForPool(
                     this.ruleService.getEnginePool(this.applicationName, this.version));
