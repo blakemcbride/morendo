@@ -1869,4 +1869,135 @@ public class Bugs03Test {
             Files.deleteIfExists(data);
         }
     }
+
+    // ---- 6.10: cube definitions and rules that were accepted and did not work
+
+    @Test
+    public void aCubequeryMayOpenARule() {
+        assertEquals(
+                "east 10010|total 11110 west|east 10011|total 11111 west",
+                runCube(
+                        """
+                        (defrule b ?c <- (cubequery (S (Total ?t&:(> ?t 20)))) (ask (r ?r))
+                          => (printout t "total " ?t " " ?r crlf))
+                        (defrule a (declare (salience 200)) (cubequery (S (Region "east") (Total ?t)))
+                          => (printout t "east " ?t crlf))
+                        (assert (ask (r "west")))
+                        (fire)
+                        (assert (sale (region "east") (year 4) (amount 1)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void aQueryParameterFiltersACube() {
+        String query = "(defquery q (declare (variables ?p)) %s)\n";
+        String count = "(printout t (length$ (run-query q %s)) \" \")";
+        assertEquals(
+                "1 1 0",
+                runCube(
+                                query.formatted("(cubequery (S (Region ?p) (Total 10010|100)))")
+                                        + count.formatted("\"east\"")
+                                        + count.formatted("\"west\"")
+                                        + count.formatted("\"north\""))
+                        .trim());
+        assertEquals(
+                "1 0",
+                runCube(
+                                query.formatted("(cubequery (S (Region ~?p) (Total 11010))) (sale)")
+                                                .replace("(sale)", "(sale (year 2))")
+                                        + count.formatted("\"west\"")
+                                        + count.formatted("\"east\""))
+                        .trim());
+        assertEquals(
+                "1 0",
+                runCube(
+                                query.formatted("(cubequery (S (Total ?p)))")
+                                        + count.formatted("11110")
+                                        + count.formatted("5"))
+                        .trim());
+        assertEquals(
+                "0 1",
+                runCube(
+                                query.formatted("(cubequery (S (Year ?p&:(> ?p 1)) (Total ?t)))")
+                                        + count.formatted("1")
+                                        + count.formatted("3"))
+                        .trim());
+    }
+
+    @Test
+    public void aCubesMeasureReadsAVariableWithAPredicate() {
+        assertEquals(
+                "P|11100",
+                runCube(
+                        """
+                        (defcube P <- (sale (region ?r) (amount ?a&:(> ?a 50)))
+                          (dimension Region ?r) (Total (sum ?a)))
+                        (defrule p (cubequery (P (Total ?t))) => (printout t ?t crlf))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void aFaultyCubeIsRefusedWithTheReason() {
+        for (String[] wrong :
+                new String[][] {
+                    {"(sale (region ?r))", "no source binds ?a of measure Total"},
+                    {"(sale (nosuch ?r) (amount ?a))", "template sale has no slot nosuch"},
+                    {"(not (sale (region ?r) (amount ?a)))", "a source must be a pattern"},
+                    {"(nosuch (region ?r) (amount ?a))", "there is no template nosuch"}
+                }) {
+            assertEquals(
+                    "Cube U: " + wrong[1] + "|FALSE|S",
+                    runCube(
+                            "(printout t (defcube U <- "
+                                    + wrong[0]
+                                    + " (dimension Region ?r) (Total (sum ?a))) crlf)(cubes)"));
+        }
+    }
+
+    @Test
+    public void aCubeIsRedefinedUnlessItIsInUse() {
+        String max =
+                """
+                (defcube S <- (sale (region ?r) (amount ?a)) (dimension Region ?r) (Top (max ?a)))
+                (do-for-all-facts ((?f S)) TRUE (printout t "cube" crlf))
+                (defrule top (cubequery (S (Top ?t))) => (printout t ?t crlf))
+                (fire)
+                """;
+        assertEquals("S|cube|10000", runCube(max));
+        // the same definition again, in use or not
+        assertEquals(
+                "11110",
+                runCube(
+                        """
+                        (defrule total (cubequery (S (Total ?t))) => (printout t ?t crlf))
+                        (defcube S <- (sale (region ?r) (year ?y) (amount ?a))
+                          (dimension Region ?r) (dimension Year ?y) (Total (sum ?a)))
+                        (fire)
+                        """));
+        assertEquals(
+                "Cannot redefine defcube S while it is in use.|11110",
+                runCube(
+                        """
+                        (defrule total (cubequery (S (Total ?t))) => (printout t ?t crlf))
+                        (defcube S <- (sale (region ?r) (amount ?a)) (dimension Region ?r)
+                          (Top (max ?a)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void aCubeInAnotherModuleReadsATemplateOfMain() {
+        assertEquals(
+                "M|10000",
+                runCube(
+                        """
+                        (defmodule B)
+                        (defcube M <- (sale (region ?r) (amount ?a)) (dimension Region ?r)
+                          (Top (max ?a)))
+                        (defrule m (cubequery (M (Top ?t))) => (printout t ?t crlf))
+                        (fire)
+                        """));
+    }
 }

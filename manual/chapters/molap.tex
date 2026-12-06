@@ -85,7 +85,13 @@ decimal, so the sum of 0.1 and 0.2 is 0.3. \fn{(measures)} lists them, and \fn{l
 \fn{org.morendo.rete.measures.Measure}. Load such a measure before
 defining any cube that uses it: \fn{defcube} rejects an unknown measure
 with the message \fn{Measure \dots\ does not exist} and answers
-\fn{false}.
+\fn{false}, as it does, with the reason, for an unknown template or slot,
+a source that is not a plain pattern, and a dimension or measure whose
+variable no source binds.
+
+A new definition of a cube replaces the old one, as long as no rule or
+query reads the cube; \fn{undefrule} those first. Giving the same
+definition again changes nothing.
 
 \section{What the engine does with it}
 
@@ -138,7 +144,10 @@ receives the aggregate over that slice. The rule fires once per
 \fn{Report} with the measures for that application, and fires again when
 the cube changes. The result of a query is cached, so several rules
 asking for the same slice, with the same thresholds, share one
-computation. A \fn{cubequery} works in a \fn{defquery} as well.
+computation. A \fn{cubequery} may open a rule or be its only condition.
+It works in a \fn{defquery} as well, where a parameter of the query
+selects the slice like a variable bound earlier:
+\fn{(cubequery (Sales (Region ?p) (Total ?t)))}.
 
 A dimension can also be filtered by any other constraint a pattern allows:
 \fn{(Region "east")}, \fn{(Region \~{}"east")}, \fn{(Region

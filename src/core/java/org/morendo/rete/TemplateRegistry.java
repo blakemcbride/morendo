@@ -180,6 +180,17 @@ public class TemplateRegistry {
         }
     }
 
+    /** Takes a cube's template and class off the engine again. */
+    public void undeclareCube(Cube cube) {
+        this.defclass.remove(cube);
+        this.templateToDefclass.remove(cube.getName());
+        Template template = this.classToTemplate.remove(cube);
+        Module module = template == null ? null : engine.moduleOf(template);
+        if (module != null) {
+            module.removeTemplate(template, engine, engine.getWorkingMemory());
+        }
+    }
+
     public void declareTemplate(Template temp) {
         Module focus = engine.getCurrentFocus();
         if (!focus.containsTemplate(temp.getName())) {

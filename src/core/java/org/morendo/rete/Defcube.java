@@ -25,6 +25,7 @@ import org.morendo.rule.Constraint;
 import org.morendo.rule.Defrule;
 import org.morendo.rule.FunctionAction;
 import org.morendo.rule.ObjectCondition;
+import org.morendo.rule.PredicateConstraint;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,7 @@ public class Defcube implements Cube {
     private Measure[] measures;
     private String description;
     private String name;
+    private String sourceText = null;
     private List<?> objectConditionList = null;
     private Map<String, Object> bindings = null;
     private Map<String, Object> bindingsByName = null;
@@ -108,6 +110,15 @@ public class Defcube implements Cube {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    /** The definition as written, word by word; null for a cube built in Java. */
+    public String getSourceText() {
+        return this.sourceText;
+    }
+
+    public void setSourceText(String text) {
+        this.sourceText = text;
     }
 
     public Defmeasure[] getDefmeasures() {
@@ -203,11 +214,15 @@ public class Defcube implements Cube {
     public boolean compileCube(Rete engine) {
         ArrayList<Deftemplate> templatelist = new ArrayList<>();
         for (int idx = 0; idx < objectConditionList.size(); idx++) {
-            ObjectCondition oc = (ObjectCondition) this.objectConditionList.get(idx);
-            Deftemplate templ =
-                    (Deftemplate) engine.getCurrentFocus().getTemplate(oc.getTemplateName());
-            if (templ == null) {
-                return false;
+            if (!(this.objectConditionList.get(idx) instanceof ObjectCondition oc)
+                    || oc.getClass() != ObjectCondition.class
+                    || oc.getNegated()) {
+                return reject(engine, "a source must be a pattern");
+            }
+            // any module's template, as a rule finds it (a template of MAIN was not found with
+            // another module in focus, and nothing said so)
+            if (!(engine.findTemplate(oc.getTemplateName()) instanceof Deftemplate templ)) {
+                return reject(engine, "there is no template " + oc.getTemplateName());
             }
             oc.setTemplate(templ);
             templatelist.add(templ);
@@ -230,6 +245,15 @@ public class Defcube implements Cube {
         return compileSuccessful;
     }
 
+    /** Reports why the definition is refused; always false. */
+    private boolean reject(Rete engine, String reason) {
+        this.compileSuccessful = false;
+        engine.writeMessage(
+                "Cube " + this.name + ": " + reason + Constants.LINEBREAK,
+                Constants.DEFAULT_OUTPUT);
+        return false;
+    }
+
     /**
      * compileObject bindings is responsible for iterating over the ObjectConditions and creating
      * the bindings
@@ -241,15 +265,31 @@ public class Defcube implements Cube {
             Constraint[] constraints = oc.getConstraints();
             Deftemplate template = templates[idx];
             for (int cx = 0; cx < constraints.length; cx++) {
-                if (constraints[cx] instanceof BoundConstraint) {
-                    BoundConstraint bc = (BoundConstraint) constraints[cx];
+                BaseSlot slot = template.getSlot(constraints[cx].getName());
+                String variable = null;
+                if (constraints[cx] instanceof BoundConstraint bc) {
+                    // ~?x compares with a variable and binds none
+                    variable = bc.getNegated() ? null : bc.getVariableName();
+                } else if (constraints[cx] instanceof PredicateConstraint pc) {
+                    // (amount ?a&:(> ?a 0)) binds ?a too (a measure over it had no binding)
+                    variable = pc.getVariableName();
+                }
+                if (slot == null) {
+                    reject(
+                            engine,
+                            "template "
+                                    + template.getName()
+                                    + " has no slot "
+                                    + constraints[cx].getName());
+                    return;
+                }
+                if (variable != null) {
                     CubeBinding binding = new CubeBinding();
                     binding.setTemplateName(template.getName());
-                    binding.setVarName(bc.getVariableName());
-                    BaseSlot slot = template.getSlot(bc.getName());
+                    binding.setVarName(variable);
                     binding.setLeftIndex(slot.getId());
                     binding.setLeftRow(idx);
-                    binding.setSlotName(bc.getName());
+                    binding.setSlotName(constraints[cx].getName());
                     addBinding(binding);
                 }
                 // counter++;
@@ -315,6 +355,15 @@ public class Defcube implements Cube {
                     dmeasure.setDimension(dimension);
                 }
                 CubeBinding dbinding = (CubeBinding) this.bindings.get(dmeasure.getVariableName());
+                if (dbinding == null) {
+                    reject(
+                            engine,
+                            "no source binds ?"
+                                    + dmeasure.getVariableName()
+                                    + " of measure "
+                                    + dmeasure.getMeasureLabel());
+                    break;
+                }
                 CubeBinding binding = new CubeBinding();
                 binding.setTemplateName(this.name);
                 binding.setSlotName(dmeasure.getMeasureLabel());

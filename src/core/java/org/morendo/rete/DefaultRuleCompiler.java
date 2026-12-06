@@ -691,10 +691,12 @@ public class DefaultRuleCompiler implements RuleCompiler {
         // a temporal element first is joined with the initial fact, so its window applies
         // (it had no join, and every fact matched however old)
         boolean temporalFirst = conds.length > 0 && conds[0] instanceof TemporalCondition;
-        if (conds.length > 1 || testFirst || temporalFirst) {
+        // a cubequery is a join as well (it had no left input, and the rule never fired)
+        boolean cubeFirst = conds.length > 0 && conds[0] instanceof CubeQueryCondition;
+        if (conds.length > 1 || testFirst || temporalFirst || cubeFirst) {
             int[] rows = rowsOf(conds);
             int start = 1;
-            if (isNegatedPattern(conds[0]) || testFirst || temporalFirst) {
+            if (isNegatedPattern(conds[0]) || testFirst || temporalFirst || cubeFirst) {
                 // a (test ...) first is evaluated against the initial fact as well
                 // (not ...) first: the rule starts from the initial fact, row 0 of its tuples,
                 // and the negated pattern is its first join
@@ -763,8 +765,8 @@ public class DefaultRuleCompiler implements RuleCompiler {
 
     /**
      * True when the rule's tuples begin with the initial fact: the rule opens with a negated
-     * pattern followed by more conditions, with a forall, a (not (and ...)) group, a test or a
-     * temporal element.
+     * pattern followed by more conditions, with a forall, a (not (and ...)) group, a test, a
+     * temporal element or a cubequery.
      */
     static boolean startsWithInitialFact(Condition[] conds) {
         return conds.length > 0
@@ -772,6 +774,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
                         || conds[0] instanceof NotAndCondition
                         || conds[0] instanceof TestCondition
                         || conds[0] instanceof TemporalCondition
+                        || conds[0] instanceof CubeQueryCondition
                         || (conds.length > 1 && isNegatedPattern(conds[0])));
     }
 

@@ -93,11 +93,17 @@ public class CubeQueryConditionCompiler extends AbstractConditionCompiler {
         ObjectCondition cond = (ObjectCondition) condition;
         CubeTemplate templ = (CubeTemplate) cond.getTemplate();
         // a comparison of a variable an earlier pattern bound keeps the equality, as elsewhere
-        ObjectConditionCompiler.addImpliedEqualities(cond, templ, query::getBinding, name -> false);
+        java.util.function.Predicate<String> parameter =
+                query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
+        ObjectConditionCompiler.addImpliedEqualities(cond, templ, query::getBinding, parameter);
         for (Constraint cnstr : cond.getConstraints()) {
             if (cnstr instanceof BoundConstraint bc) {
-                queryCompiler.compileConstraint(bc, templ, query, position);
+                // a parameter is one of the filters (see filtersOf), not an alpha node
+                if (!parameter.test(bc.getVariableName())) {
+                    queryCompiler.compileConstraint(bc, templ, query, position);
+                }
             } else if (cnstr instanceof PredicateConstraint pc
+                    && !parameter.test(pc.getVariableName())
                     && query.getBinding(pc.getVariableName()) == null) {
                 query.addBinding(pc.getVariableName(), slotBinding(pc, templ, position));
             }
@@ -292,6 +298,13 @@ public class CubeQueryConditionCompiler extends AbstractConditionCompiler {
         CubeFilters filters =
                 new CubeFilters(cubeQuery, engine.getCube(cubeQuery.getTemplateName()), engine);
         for (Object constraint : cubeQuery.getQueryConstraints()) {
+            if (constraint instanceof BoundConstraint bc && parameter.test(bc.getVariableName())) {
+                filters.addParameter(
+                        templ.getColumnIndex(bc.getName()),
+                        bc.getVariableName(),
+                        bc.getNegated(),
+                        templ.getSlot(bc.getName()) instanceof DimensionSlot);
+            }
             if (!(constraint instanceof PredicateConstraint pc)
                     || isComparison(pc, templ, bindings)) {
                 continue;

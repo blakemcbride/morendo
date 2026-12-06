@@ -1629,14 +1629,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 return true;
             }
         }
-        ObjectTypeNode otn = this.workingMem.getRuleCompiler().getObjectTypeNode(template);
-        if (otn != null && otn.getSuccessorNodes().length > 0) {
+        if (templateMatched(template)) {
             return true;
-        }
-        for (Query query : this.queries.values()) {
-            if (uses(query.getConditions(), template)) {
-                return true;
-            }
         }
         for (Module mod : this.workingMem.getModules()) {
             for (Deffacts deffacts : mod.getAllDeffacts()) {
@@ -1646,6 +1640,41 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             }
         }
         return false;
+    }
+
+    /** Whether a rule or a query matches facts of the template. */
+    private boolean templateMatched(Template template) {
+        ObjectTypeNode otn = this.workingMem.getRuleCompiler().getObjectTypeNode(template);
+        if (otn != null && otn.getSuccessorNodes().length > 0) {
+            return true;
+        }
+        for (Query query : this.queries.values()) {
+            if (uses(query.getConditions(), template)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Takes a cube off the engine with its fact, its template and the rule that keeps it, unless a
+     * rule or a query reads the cube.
+     *
+     * @return false when the cube is in use, and nothing was removed
+     */
+    public boolean undefineCube(Cube cube) throws RetractException {
+        Template template = findTemplate(cube.getName());
+        if (template != null && templateMatched(template)) {
+            return false;
+        }
+        Rule update = cube instanceof Defcube defcube ? defcube.getUpdateRule() : null;
+        if (update != null && update.getModule() != null) {
+            update.getModule().removeRule(update, this, this.workingMem);
+        }
+        retractObject(cube);
+        this.templates.undeclareCube(cube);
+        removeCube(cube.getName());
+        return true;
     }
 
     /** Whether one of a query's conditions, those inside a group included, is of the template. */

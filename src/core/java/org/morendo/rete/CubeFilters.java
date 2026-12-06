@@ -53,6 +53,15 @@ public final class CubeFilters {
         }
     }
 
+    /** A slot compared with a parameter of the query, whose value each run gives. */
+    private record Parameter(int column, String name, boolean negated, boolean dimension) {
+
+        boolean accepts(Object value, Rete engine) {
+            return Evaluate.evaluateEqual(value, engine.getBinding(this.name)) != this.negated;
+        }
+    }
+
+    private final List<Parameter> parameters = new ArrayList<>();
     private final List<Filter> dimensions = new ArrayList<>();
     private final List<Filter> measures = new ArrayList<>();
     private final List<Binding2> dimensionCalls = new ArrayList<>();
@@ -116,6 +125,11 @@ public final class CubeFilters {
         return literalsOf(constraint) != null;
     }
 
+    /** Adds a query parameter a dimension or a measure is compared with. */
+    public void addParameter(int column, String name, boolean negated, boolean dimension) {
+        this.parameters.add(new Parameter(column, name, negated, dimension));
+    }
+
     /** Adds a predicate on a dimension or a measure and the tuple's values it reads. */
     public void addCall(Binding2 call, boolean dimension, List<Binding> tupleValues) {
         (dimension ? this.dimensionCalls : this.measureCalls).add(call);
@@ -144,6 +158,12 @@ public final class CubeFilters {
             Binding source = cube.getDimensions()[filter.column()].getBinding();
             rows.removeIf(row -> !filter.accepts(valueOf(row, source)));
         }
+        for (Parameter parameter : this.parameters) {
+            if (parameter.dimension()) {
+                Binding source = cube.getDimensions()[parameter.column()].getBinding();
+                rows.removeIf(row -> !parameter.accepts(valueOf(row, source), engine));
+            }
+        }
         for (Binding2 call : this.dimensionCalls) {
             int column = call.getRightIndex();
             Binding source = cube.getDimensions()[column].getBinding();
@@ -155,7 +175,11 @@ public final class CubeFilters {
         }
         // (Region ?r&"east"): ?r reads the one value the rows have, and nil when they have several
         Stream.concat(
-                        this.dimensions.stream().map(Filter::column),
+                        Stream.concat(
+                                this.dimensions.stream().map(Filter::column),
+                                this.parameters.stream()
+                                        .filter(Parameter::dimension)
+                                        .map(Parameter::column)),
                         this.dimensionCalls.stream().map(Binding2::getRightIndex))
                 .distinct()
                 .forEach(
@@ -180,6 +204,9 @@ public final class CubeFilters {
     public boolean accepts(Fact[] left, ResultsetFact result, Rete engine) {
         return this.measures.stream()
                         .allMatch(filter -> filter.accepts(result.getSlotValue(filter.column())))
+                && this.parameters.stream()
+                        .filter(p -> !p.dimension())
+                        .allMatch(p -> p.accepts(result.getSlotValue(p.column()), engine))
                 && this.measureCalls.stream()
                         .allMatch(call -> call.matches(left, result, engine, false));
     }

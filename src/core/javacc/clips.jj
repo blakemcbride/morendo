@@ -3225,6 +3225,11 @@ Defcube cubeExpr() :
   {
     cube = new Defcube(engine);
     cube.setName(cubename.image);
+    StringBuilder text = new StringBuilder();
+    for (Token t = cubename; t != null; t = t == token ? null : t.next) {
+      text.append(t.image).append(' ');
+    }
+    cube.setSourceText(text.toString());
     cube.setDeftemplates(conditions);
     cube.setDimensions(dimensions);
     cube.setDefmeasures(measures);

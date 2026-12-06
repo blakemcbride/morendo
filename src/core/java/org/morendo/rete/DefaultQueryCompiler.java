@@ -162,20 +162,22 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
      * tests (which can only use parameters, the first pattern's variables and globals) move after
      * the first positive pattern, which changes no answer. A leading negated pattern or group stays
      * where it is, since its variables are its own, and the query starts from the initial fact:
-     * moved after (c (z ?v)), (not (a (x ?v))) was joined with it.
+     * moved after (c (z ?v)), (not (a (x ?v))) was joined with it. So does a query that opens with
+     * a cubequery, which is a join.
      */
     private Condition[] positiveFirst(Condition[] conditions) {
         int first = 0;
         List<Condition> tests = new ArrayList<>();
-        List<Condition> negated = new ArrayList<>();
+        List<Condition> joined = new ArrayList<>();
         while (first < conditions.length) {
             Condition c = conditions[first];
             if (c instanceof TestCondition) {
                 tests.add(c);
             } else if (c instanceof NotAndCondition
+                    || c instanceof CubeQueryCondition
                     || (c.getClass() == ObjectCondition.class
                             && ((ObjectCondition) c).getNegated())) {
-                negated.add(c);
+                joined.add(c);
             } else {
                 break;
             }
@@ -185,12 +187,12 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
             return conditions;
         }
         List<Condition> ordered = new ArrayList<>();
-        if (!negated.isEmpty() || first == conditions.length) {
+        if (!joined.isEmpty() || first == conditions.length) {
             ObjectCondition init = new ObjectCondition();
             init.setTemplateName(engine.getInitFact().getName());
             init.setTemplate(engine.getInitFact());
             ordered.add(init);
-            ordered.addAll(negated);
+            ordered.addAll(joined);
         }
         if (first < conditions.length) {
             ordered.add(conditions[first]);

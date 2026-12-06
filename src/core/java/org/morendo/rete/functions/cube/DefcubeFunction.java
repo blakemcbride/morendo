@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions.cube;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.Cube;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
@@ -26,6 +27,7 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.exception.AssertException;
+import org.morendo.rete.exception.RetractException;
 import org.morendo.rule.Defrule;
 
 /**
@@ -45,7 +47,17 @@ public class DefcubeFunction implements Function {
 
         if (params != null && params.length == 1) {
             Defcube cube = (Defcube) params[0].getValue(engine, ValueType.OBJECT);
+            Cube old = engine.getCube(cube.getName());
+            if (old instanceof Defcube same
+                    && cube.getSourceText() != null
+                    && cube.getSourceText().equals(same.getSourceText())) {
+                // the definition it has, as for a template
+                return answer(true);
+            }
             add = cube.compileCube(engine);
+            if (add && old != null && !undefine(old, engine)) {
+                return answer(false);
+            }
             if (add) {
                 Defrule rule = cube.getUpdateRule();
                 // we have to add the update rule, so the engine will
@@ -59,10 +71,35 @@ public class DefcubeFunction implements Function {
                 }
             }
         }
+        return answer(add);
+    }
+
+    private static ReturnVector answer(boolean defined) {
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, add);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, defined));
         return ret;
+    }
+
+    /**
+     * A new definition replaces the old one unless a rule or a query reads the cube, as for a
+     * template. (It answered true, kept the old one and asserted a second cube fact.)
+     */
+    private static boolean undefine(Cube old, Rete engine) {
+        boolean removed;
+        try {
+            removed = engine.undefineCube(old);
+        } catch (RetractException e) {
+            removed = false;
+        }
+        if (!removed) {
+            engine.writeMessage(
+                    "Cannot redefine defcube "
+                            + old.getName()
+                            + " while it is in use."
+                            + Constants.LINEBREAK,
+                    Constants.DEFAULT_OUTPUT);
+        }
+        return removed;
     }
 
     public String getName() {
