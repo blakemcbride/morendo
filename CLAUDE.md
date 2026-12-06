@@ -11,7 +11,8 @@ ordered facts. Comments in `.clp` files are `;;` (a single `;` is a token in thi
 rule cost function. Design notes for these live in `doc/*.pdf|odt` and `classdiagrams/`. The
 version is 3.3.0 (`Constants.VERSION`; the original code was 2.0.0-SNAPSHOT, the modernization 2.0.0). Documents at the root: `README.md` (the GitHub page:
 origins, what changed from Peter Lin's original, where things are), `README2.md` (the original
-README, kept as is), `BUILDING.md`, `USAGE.md` and this file. The plans that drove the 2.0.0
+README, kept as is), `BUILDING.md`, `USAGE.md`, `MultipleThreads.md` (one session per thread from a
+`RuleBase`) and this file. The plans that drove the 2.0.0
 modernization and the 3.0.0 language work were working files and are not in the repository.
 
 ## Build and run

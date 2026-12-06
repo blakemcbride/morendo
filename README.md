@@ -78,5 +78,7 @@ The version is 3.3.0; the original code was 2.0.0-SNAPSHOT and the modernization
 - [BUILDING.md](BUILDING.md) explains how to build, test, check and package Morendo.
 - [USAGE.md](USAGE.md) is the quick start: the shell, rule files, and embedding the engine in
   Java.
+- [MultipleThreads.md](MultipleThreads.md) explains how many threads each run their own session from
+  a common base of rules and facts, with an example.
 - `manual/morendo.pdf` is the full manual and tutorial.
 - `CLAUDE.md` describes the architecture and the conventions for changing the code.

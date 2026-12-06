@@ -11,6 +11,7 @@ import org.morendo.rete.Constants;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Rete;
 import org.morendo.rete.RuleBase;
+import org.morendo.rete.util.FactUtils;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -137,6 +138,75 @@ public class RuleBaseTest {
     public void aMissingFileThrowsWhenRecorded() {
         assertThrows(
                 java.io.UncheckedIOException.class, () -> new RuleBase().load("no/such/file.clp"));
+    }
+
+    /** What a session of the given number prints and holds at the end. */
+    private static String session(RuleBase base, int id) {
+        java.io.StringWriter out = new java.io.StringWriter();
+        Rete engine = base.newEngine();
+        try {
+            engine.addPrintWriter("out", new java.io.PrintWriter(out));
+            // the same names in every session, each with a meaning of its own
+            String own =
+                    switch (id % 4) {
+                        case 0 -> "(undefrule double)";
+                        case 1 -> "(defrule double (item (n ?n)) => (assert (result (n ?n))))";
+                        case 2 -> "(retract 2)";
+                        default -> "(deffacts base (item (n 7))) (reset)";
+                    };
+            String clips =
+                    own
+                            + "(deftemplate own (slot s"
+                            + id
+                            + "))(assert (own (s"
+                            + id
+                            + " x)))(deffunction f (?n) (+ ?n "
+                            + id
+                            + "))(defglobal ?*g* = "
+                            + id
+                            + ")(defrule extra (item (n ?n)) => (printout t (f ?n) \" \" ?*g*"
+                            + " crlf))(assert (item (n "
+                            + id
+                            + ")))";
+            assertTrue(
+                    engine.loadRuleset(new java.io.ByteArrayInputStream(clips.getBytes())), clips);
+            engine.fire();
+            for (Object fact : FactUtils.sortFacts(engine.getAllFacts())) {
+                out.write(((Fact) fact).toFactString() + "\n");
+            }
+            return out.toString();
+        } finally {
+            engine.close();
+        }
+    }
+
+    /**
+     * Sessions that redefine and remove what the base gave them do not see each other's changes.
+     */
+    @Test
+    public void sessionsThatChangeTheBaseAreIndependent() throws Exception {
+        RuleBase base = new RuleBase().eval(BASE);
+        List<String> alone = new ArrayList<>();
+        for (int id = 0; id < 40; id++) {
+            alone.add(session(base, id));
+        }
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String>> together = new ArrayList<>();
+            for (int run = 0; run < 400; run++) {
+                int id = run % 40;
+                together.add(executor.submit(() -> session(base, id)));
+            }
+            for (int run = 0; run < together.size(); run++) {
+                assertEquals(alone.get(run % 40), together.get(run).get(60, TimeUnit.SECONDS));
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        Rete fresh = base.newEngine();
+        assertEquals(1, fresh.getCurrentFocus().getRuleCount());
+        assertEquals(List.of(1L, 2L), values(fresh, "item"));
+        fresh.close();
     }
 
     /** Engines that need the modules' directory at the same moment all get it. */
