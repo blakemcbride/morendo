@@ -208,10 +208,12 @@ for embedding (`RuleService` -> `RuleApplication` -> `EngineContext`, JSON confi
 `samples/configuration`, plus a `servlet/` variant). Each application has an `EnginePool`
 (`LinkedBlockingDeque`): `getEngine` checks out an idle engine, grows the pool up to `maxPool`,
 else waits `checkoutTimeout` ms; `EngineContext.close()`, unless `keepFacts()` was called, restores the engine
-(`EngineContextImpl.restore`): it retracts the facts the request added (those above the fact-id
-mark taken at check-out), reloads the initial data if the request retracted or modified any of
-it (else refreshes the rules that fired), resets the defglobals, then checks the engine in. Each
-engine gets its own copies of the initial-data beans (`EngineObjects`), and an application has one
+(`CheckedOutEngine`, for both kinds of context): it retracts the facts the request added (those
+above the fact-id mark taken at check-out) with no rule firing (`Rete.withoutFiring`), reloads the
+initial data if the request retracted or modified any of it, resets the defglobals, puts the agenda
+and focus of the check-out back (`rete/AgendaSnapshot`, which finds the matches again by their
+facts' positions), then checks the engine in. An engine whose definitions changed, or that can't be
+restored, is closed and replaced. Each engine gets its own copies of the initial-data beans (`EngineObjects`), and an application has one
 class loader shared by its engines.
 
 ### Rule compilation (rule -> RETE nodes)

@@ -2,6 +2,7 @@ package org.morendo.service;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.morendo.rete.AgendaSnapshot;
 import org.morendo.rete.Cube;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Module;
@@ -38,6 +39,9 @@ public final class CheckedOutEngine {
 
     private final Set<Object> definitions;
 
+    /** The matches waiting to fire at check-out, with their order and the focus. */
+    private final AgendaSnapshot agenda;
+
     public CheckedOutEngine(Rete engine) {
         this.engine = engine;
         for (Fact fact : engine.getAllFacts()) {
@@ -48,6 +52,7 @@ public final class CheckedOutEngine {
         }
         this.rules = rules(engine);
         this.definitions = definitions(engine);
+        this.agenda = new AgendaSnapshot(engine);
     }
 
     /** A cube's fact is not data: it is replaced whenever a source fact comes or goes. */
@@ -135,9 +140,9 @@ public final class CheckedOutEngine {
     /**
      * Puts the engine back to the state its application gave it: the facts the request added go
      * (those above the fact-id mark); if the request retracted or modified a fact of the initial
-     * data, every fact goes and the initial data is asserted again, otherwise the rules' fired
-     * matches are put back on the agenda, as a fresh engine has them; and the defglobals take their
-     * defglobal values. False when the initial data did not load.
+     * data, every fact goes and the initial data is asserted again; the defglobals take their
+     * defglobal values; and the agenda and the focus are those of the check-out. False when the
+     * initial data did not load.
      */
     private boolean restore(EnginePool pool) {
         Set<Fact> remaining = identitySet();
@@ -156,14 +161,19 @@ public final class CheckedOutEngine {
         this.engine.getDefglobalMap().resetValues();
         boolean changed =
                 remaining.size() != this.initial.size() || !this.initial.containsAll(remaining);
-        if (changed && pool != null) {
-            return pool.getApplication().resetFacts(this.engine);
+        if (changed && pool != null && !pool.getApplication().resetFacts(this.engine)) {
+            return false;
         }
-        // whether the rules fired through executeRules or the engine's own fire (only the
-        // former was counted, and the latter left the rules unrefreshed)
-        for (Module module : modules(this.engine)) {
-            for (Object rule : module.getAllRules()) {
-                this.engine.refreshRule((Rule) rule);
+        // the agenda of the check-out, and not a refresh of every rule: that ordered the
+        // activations by rule, so a reused engine fired in another order than a fresh one, and it
+        // brought back matches that had fired while the rulesets were loaded
+        if (!this.agenda.restore()) {
+            // the initial data is not what it was (its file changed): the order is that of the
+            // asserts just made
+            for (Module module : modules(this.engine)) {
+                for (Object rule : module.getAllRules()) {
+                    this.engine.refreshRule((Rule) rule);
+                }
             }
         }
         return true;

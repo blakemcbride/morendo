@@ -558,10 +558,11 @@ as the application made it, so the next request starts from the same
 state: the facts and objects the request added are retracted; if the
 request retracted or modified any of the initial data, every fact goes
 and a fresh initial fact, the facts the rulesets asserted and the
-initial data come back, otherwise the rules that fired are refreshed so
-they can fire again (whether they fired through \fn{executeRules} or the
-engine's own \fn{fire}); and the defglobals get their defined values
-back. Call \fn{keepFacts()} on the context first to leave everything in
+initial data come back; the defglobals get their defined values back; and
+the agenda and the focus are again those of the check-out, so the engine
+fires the same matches in the same order as a new one. No rule fires
+while this happens, except \fn{no-agenda} rules on initial data that is
+loaded again. Call \fn{keepFacts()} on the context first to leave everything in
 place. An engine the request closed, with \fn{(exit)}, or that cannot be
 restored is closed and dropped, and a new one takes its place. That
 includes one whose rules, modules, templates or functions the request

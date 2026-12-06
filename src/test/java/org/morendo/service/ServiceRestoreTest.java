@@ -380,4 +380,106 @@ public class ServiceRestoreTest {
             service.close();
         }
     }
+
+    // ---- Bugs-03 8.3: a reused engine fires as a fresh one does
+
+    /** Runs the request four times, the last two after requests that change the initial data. */
+    private static void sameEveryTime(String rules, String change, String request, String expected)
+            throws Exception {
+        RuleService service = service(rules);
+        try {
+            assertEquals(expected, run(service, request), "a fresh engine");
+            assertEquals(expected, run(service, request), "a reused engine");
+            run(service, change);
+            assertEquals(expected, run(service, request), "after a change of the initial data");
+            run(service, change + request);
+            assertEquals(expected, run(service, request), "after a change and a request");
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    public void aReusedEngineFiresInTheSameOrder() throws Exception {
+        String rules =
+                """
+                (deftemplate item (slot n) (multislot tags))
+                (deftemplate more (slot n))
+                (defrule r1 (item (n ?n)) => (printout t "r1-" ?n " "))
+                (defrule r2 (item (n ?n)) => (printout t "r2-" ?n " "))
+                (defrule r3 (item (n ?n) (tags $? ?t $?)) => (printout t "r3-" ?n ?t " "))
+                (assert (item (n 1) (tags a b)))
+                (assert (item (n 2) (tags c)))
+                (assert (item (n 3)))
+                (modify 2 (n 4))
+                (defrule late (item (n ?n)) (not (more)) => (printout t "late-" ?n " "))
+                """;
+        String change = "(retract 3)\n(assert (more (n 1)))\n";
+        String order = "late-4 late-3 late-2 r1-4 r2-4 r3-4a r3-4b r1-3 r2-3 r1-2 r2-2 r3-2c";
+        sameEveryTime(rules, change, "(fire)\n", order);
+        // a match that goes and comes back in the request keeps its place
+        sameEveryTime(
+                rules,
+                change,
+                "(bind ?m (assert (more (n 1))))\n(retract ?m)\n(fire 1)\n",
+                "late-4");
+        // the request's facts come first, whatever the engine did before
+        sameEveryTime(
+                rules,
+                change,
+                "(assert (more (n 1)))\n(assert (item (n 9)))\n(fire 3)\n",
+                "r1-9 r2-9 r1-4");
+    }
+
+    @Test
+    public void aReusedEngineDoesNotFireAgainWhatFiredAtLoad() throws Exception {
+        sameEveryTime(
+                """
+                (deftemplate item (slot n))
+                (deftemplate done (slot n))
+                (assert (item (n 1)))
+                (defrule ran (item (n ?n)) => (printout t "ran " ?n crlf) (assert (done (n ?n))))
+                (fire)
+                """,
+                "(retract 2)\n",
+                "(fire)\n(assert (item (n 2)))\n(fire)\n",
+                "ran 2");
+    }
+
+    @Test
+    public void aReusedEngineHasTheSameFocus() throws Exception {
+        sameEveryTime(
+                """
+                (deftemplate item (slot n))
+                (defrule last (item (n ?n)) => (printout t "main" crlf))
+                (defmodule CHECK)
+                (defrule first (declare (auto-focus true)) (item (n ?n))
+                  => (printout t "check" crlf))
+                (defmodule OTHER)
+                (set-focus MAIN)
+                (assert (item (n 1)))
+                """,
+                "(retract 2)\n(set-focus OTHER)\n",
+                "(fire)\n",
+                "check|main");
+    }
+
+    @Test
+    public void modificationActionsARequestLeftAreDropped() throws Exception {
+        RuleService service =
+                service(
+                        """
+                        (deftemplate order (slot id))
+                        (defrule undo (order (id ?i))
+                          => (printout t "do " ?i crlf) <<= (printout t "undo " ?i crlf))
+                        """);
+        try {
+            assertEquals(
+                    "do 7",
+                    run(service, "(bind ?o (assert (order (id 7))))\n(fire)\n(retract ?o)\n"));
+            assertEquals("", run(service, "(fire)\n"));
+        } finally {
+            service.close();
+        }
+    }
 }

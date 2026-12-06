@@ -29,6 +29,11 @@ public final class MultifieldFact implements Fact {
         this.fields = fields;
     }
 
+    /** The fields the segmentation gives the pattern's elements. */
+    Object[] getFields() {
+        return this.fields;
+    }
+
     public Object getSlotValue(int id) {
         if (id >= this.base && id < this.base + this.fields.length) {
             return this.fields[id - this.base];
