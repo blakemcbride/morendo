@@ -232,6 +232,16 @@ public final class Defclass {
         }
     }
 
+    /**
+     * The property's value for a shadow fact: an array is copied. The fact shared the object's own
+     * array, so an element changed in place changed the fact too, and its retract looked for the
+     * new value in the join memories.
+     */
+    Object copySlotValue(int col, Object data) {
+        Object value = getSlotValue(col, data);
+        return value instanceof Object[] array ? array.clone() : value;
+    }
+
     /** Writes several properties, by column; when one cannot be written, none is. */
     public void setFieldValues(java.util.Map<Integer, Object> values, Object data) {
         java.util.Map<Integer, Object> written = new java.util.LinkedHashMap<>();

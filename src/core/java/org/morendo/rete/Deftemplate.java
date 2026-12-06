@@ -266,7 +266,7 @@ public class Deftemplate implements Template, Serializable {
         BaseSlot[] values = cloneAllSlots();
         // now we set the values
         for (int idx = 0; idx < values.length; idx++) {
-            Object val = clazz.getSlotValue(idx, data);
+            Object val = clazz.copySlotValue(idx, data);
             if (val == null) {
                 values[idx].value = Symbol.NIL;
             } else {
@@ -282,7 +282,7 @@ public class Deftemplate implements Template, Serializable {
         BaseSlot[] values = cloneAllSlots();
         // now we set the values
         for (int idx = 0; idx < values.length; idx++) {
-            Object val = clazz.getSlotValue(idx, data);
+            Object val = clazz.copySlotValue(idx, data);
             if (val == null) {
                 values[idx].value = Symbol.NIL;
             } else {

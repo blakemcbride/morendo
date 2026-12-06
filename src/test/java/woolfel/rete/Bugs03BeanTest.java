@@ -415,4 +415,41 @@ public class Bugs03BeanTest {
             engine.close();
         }
     }
+
+    // ---- 5.4: an array property changed in place
+
+    public static class Tagged {
+
+        private final String[] tags = {"a", "b"};
+
+        public String[] getTags() {
+            return this.tags;
+        }
+    }
+
+    @Test
+    public void aShadowFactHasItsOwnArray() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Tagged.class, "tagged");
+            run(
+                    engine,
+                    """
+                    (deftemplate t (slot v) (multislot m))
+                    (defrule r (tagged (tags $?x)) (t (v ?v) (m $?x)) => (printout t ?v " "))
+                    """);
+            Tagged object = new Tagged();
+            engine.assertObject(object, "tagged", false, true);
+            run(engine, "(assert (t (v 1) (m a b)) (t (v 2) (m z b)))");
+            object.tags[0] = "z";
+            assertEquals("(\"a\" \"b\")", run(engine, "(printout t (fact-slot-value 2 tags))"));
+            engine.modifyObject(object);
+            // only the new tags match (the activation of the old ones stayed)
+            assertEquals("2", run(engine, "(fire)"));
+            engine.retractObject(object);
+            assertEquals("", run(engine, "(assert (t (v 3) (m z b)) (t (v 4) (m a b)))(fire)"));
+        } finally {
+            engine.close();
+        }
+    }
 }
