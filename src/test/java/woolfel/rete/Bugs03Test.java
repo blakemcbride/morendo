@@ -12,6 +12,8 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StreamChannel;
+import org.morendo.rete.CompileEvent;
+import org.morendo.rete.CompilerListener;
 import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.Deffact;
 import org.morendo.rete.Deftemplate;
@@ -2239,5 +2241,59 @@ public class Bugs03Test {
         } finally {
             engine.close();
         }
+    }
+
+    // ---- 8.10: compileError and ruleRemoved were never called
+
+    @Test
+    public void theCompilersListenersHearOfEveryRule() {
+        Rete engine = new Rete();
+        List<String> heard = new ArrayList<>();
+        engine.getRuleCompiler()
+                .addListener(
+                        new CompilerListener() {
+                            @Override
+                            public void ruleAdded(CompileEvent event) {
+                                heard.add("+" + event.getRule().getName());
+                            }
+
+                            @Override
+                            public void ruleRemoved(CompileEvent event) {
+                                heard.add("-" + event.getRule().getName());
+                            }
+
+                            @Override
+                            public void compileError(CompileEvent event) {
+                                heard.add("!" + event.getMessage());
+                            }
+                        });
+        try {
+            engine.loadRuleset(
+                    new ByteArrayInputStream(
+                            """
+                            (deftemplate p (slot n))
+                            (defrule a (p (n 1)) => )
+                            (defrule b => )
+                            (defrule a (p (n 2)) => )
+                            (defrule c (p (n 1)) => (nosuch 1))
+                            (defrule d (q (n 1)) => )
+                            (undefrule b)
+                            (defrule e => )
+                            (defmodule M)
+                            (defrule f => )
+                            (clear)
+                            """
+                                    .getBytes(StandardCharsets.UTF_8)));
+        } finally {
+            engine.close();
+        }
+        assertEquals("+a +b -a +a", String.join(" ", heard.subList(0, 4)));
+        assertTrue(heard.get(4).startsWith("!c was not added: "), heard.get(4));
+        assertTrue(heard.get(4).contains("nosuch"), heard.get(4));
+        assertTrue(heard.get(5).startsWith("!d was not added: "), heard.get(5));
+        assertEquals("-b +e +f", String.join(" ", heard.subList(6, 9)));
+        assertEquals(
+                List.of("-a", "-e", "-f"),
+                heard.subList(9, heard.size()).stream().sorted().toList());
     }
 }

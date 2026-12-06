@@ -384,7 +384,8 @@ engine.getRuleCompiler().addListener(new CompilerListener() {
 \end{lstlisting}
 
 \fn{CompilerListener} is called when rules are added, removed, or fail
-to compile (a missing template, an unknown function, a parse error);
+to compile (a missing template, an unknown function), with
+\fn{(clear)} and a new definition of a rule counting as removals;
 \fn{CompileEvent.getRule()} and \fn{getMessage()} say which and why.
 \fn{addEngineEventListener} registers an \fn{EngineEventListener} that
 receives an \fn{EngineEvent} of kind \fn{ASSERT} or \fn{RETRACT}, with

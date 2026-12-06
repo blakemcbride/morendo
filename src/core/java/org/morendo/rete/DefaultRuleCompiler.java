@@ -160,19 +160,18 @@ public class DefaultRuleCompiler implements RuleCompiler {
                     this.notifyListener(ce);
                     return true;
                 } catch (AssertException e) {
-                    CompileEvent ce = new CompileEvent(rule, CompileEvent.Kind.INVALID_RULE);
-                    ce.setMessage(Messages.getString("RuleCompiler.assert.error")); // $NON-NLS-1$
-                    this.notifyListener(ce);
                     log.debug(e.toString(), e);
                     // as below: the nodes already attached go with the rule
                     this.pendingInputs.clear();
                     currentMod.removeRule(rule, engine, engine.getWorkingMemory());
+                    reject(rule, Messages.getString("RuleCompiler.assert.error") + ": " + e);
                     return false;
                 } catch (RuntimeException e) {
                     // a rule that fails half-way must leave nothing behind: its pending inputs
                     // would be wired in by the next rule and bring it to life
                     this.pendingInputs.clear();
                     currentMod.removeRule(rule, engine, engine.getWorkingMemory());
+                    reject(rule, e.getMessage() != null ? e.getMessage() : e.toString());
                     throw e;
                 }
             } else if (rule.getConditions().length == 0) {
@@ -200,8 +199,17 @@ public class DefaultRuleCompiler implements RuleCompiler {
             engine.writeMessage(error.getMessage(), Constants.DEFAULT_OUTPUT);
             Summary warn = this.tval.getWarnings();
             engine.writeMessage(warn.getMessage(), Constants.DEFAULT_OUTPUT);
+            reject(rule, error.getMessage().strip());
             return false;
         }
+    }
+
+    /** Tells the listeners that the rule was not added, and why. */
+    private void reject(Rule rule, String reason) {
+        CompileEvent event = new CompileEvent(rule, CompileEvent.Kind.INVALID_RULE);
+        event.setRule(rule);
+        event.setMessage("was not added: " + reason);
+        this.notifyListener(event);
     }
 
     public Condition[] getRuleConditions(Rule rule) {

@@ -197,6 +197,8 @@ public class Defmodule implements Module {
      * for every kind of conditional element and for nodes shared between rules.
      */
     public void removeRule(Rule rl, Rete engine, WorkingMemory mem) {
+        // one that failed to compile is taken apart here too, but was never added
+        boolean added = this.rules.get(rl.getName()) == rl;
         this.rules.remove(rl.getName());
         TerminalNode terminal = rl.getTerminalNode();
         List<ObjectTypeNode> roots = new ArrayList<>();
@@ -223,6 +225,9 @@ public class Defmodule implements Module {
             if (act.getRule() == rl) {
                 this.activations.removeActivation(act);
             }
+        }
+        if (added) {
+            engine.ruleGone(rl);
         }
     }
 

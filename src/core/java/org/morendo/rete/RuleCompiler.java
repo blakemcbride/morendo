@@ -95,4 +95,7 @@ public interface RuleCompiler {
      * @param listener
      */
     void removeListener(CompilerListener listener);
+
+    /** Passes an event on to the listeners. */
+    void notifyListener(CompileEvent event);
 }

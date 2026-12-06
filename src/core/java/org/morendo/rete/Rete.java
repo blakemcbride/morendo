@@ -258,6 +258,12 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /** clear all objects and deffacts */
     public void clearAll() {
+        List<Rule> rules = new ArrayList<>();
+        for (Module mod : this.workingMem.getModules()) {
+            for (Object rule : mod.getAllRules()) {
+                rules.add((Rule) rule);
+            }
+        }
         closeResourcesExcept(java.util.Set.of());
         this.workingMem.stopListening();
         this.workingMem.getDynamicFacts().clear();
@@ -301,6 +307,15 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         FactUtils.reset();
         declareInitialFact();
         declareGraph();
+        rules.forEach(this::ruleGone);
+    }
+
+    /** Tells the compiler's listeners that a rule was removed. */
+    void ruleGone(Rule rule) {
+        CompileEvent event = new CompileEvent(rule, CompileEvent.Kind.REMOVE_RULE);
+        event.setRule(rule);
+        event.setMessage("was removed");
+        this.compiler.notifyListener(event);
     }
 
     public void clearDefclass() {
@@ -2153,16 +2168,12 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @param event
      */
     public void ruleRemoved(CompileEvent event) {
-        this.log.info("removed: " + event.getMessage());
+        this.log.info(event.getMessage());
     }
 
-    /**
-     * For now, this is not implemented
-     *
-     * @param event
-     */
+    /** The reason is logged at level INFO: the engine's output has it as well. */
     public void compileError(CompileEvent event) {
-        this.log.warn(event.getMessage());
+        this.log.info(event.getMessage());
     }
 
     public MessageRouter getMessageRouter() {
