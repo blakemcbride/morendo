@@ -60,7 +60,8 @@ within a few minutes of each other:
 A temporal fact is a fact with a validity interval. It is asserted with
 \fn{assert-temporal}, which accepts, besides the template's own slots,
 the pseudo-slots \fn{effective-time} and \fn{expiration-time} (epoch
-milliseconds), \fn{source}, \fn{service-type} and \fn{validity}:
+milliseconds), \fn{source}, \fn{service-type} and \fn{validity}. A slot
+the template itself declares under one of these names comes first:
 
 \begin{lstlisting}[style=shell]
 Morendo> (deftemplate evt (slot a))

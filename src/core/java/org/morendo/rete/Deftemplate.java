@@ -390,11 +390,13 @@ public class Deftemplate implements Template, Serializable {
         String service = "";
         int valid = 0;
         requireSlots(
-                Arrays.stream(data).filter(slot -> !isTemporalAttribute((Slot) slot)).toArray());
+                Arrays.stream(data)
+                        .filter(slot -> !isTemporalAttribute(((Slot) slot).getName()))
+                        .toArray());
         for (int idz = 0; idz < data.length; idz++) {
             Slot s = (Slot) data[idz];
             // check to see if the slot is a temporal fact attribute
-            if (isTemporalAttribute(s)) {
+            if (isTemporalAttribute(s.getName())) {
                 if (s.getName().equals(TemporalFact.EFFECTIVE)) {
                     effective = temporalMillis(s.getValue());
                 } else if (s.getName().equals(TemporalFact.EXPIRATION)) {
@@ -572,16 +574,17 @@ public class Deftemplate implements Template, Serializable {
                 "slot " + slot + " of " + template + " holds one value: a list needs a multislot");
     }
 
-    public static boolean isTemporalAttribute(Slot s) {
-        if (s.getName().equals(TemporalFact.EFFECTIVE)
-                || s.getName().equals(TemporalFact.EXPIRATION)
-                || s.getName().equals(TemporalFact.SERVICE_TYPE)
-                || s.getName().equals(TemporalFact.SOURCE)
-                || s.getName().equals(TemporalFact.VALIDITY)) {
-            return true;
-        } else {
-            return false;
-        }
+    /**
+     * Whether the name is one of the attributes a temporal fact has besides its slots. A slot of
+     * the template with that name comes first: (source 1) set the attribute, and the slot never.
+     */
+    public boolean isTemporalAttribute(String name) {
+        return getSlot(name) == null
+                && (name.equals(TemporalFact.EFFECTIVE)
+                        || name.equals(TemporalFact.EXPIRATION)
+                        || name.equals(TemporalFact.SERVICE_TYPE)
+                        || name.equals(TemporalFact.SOURCE)
+                        || name.equals(TemporalFact.VALIDITY));
     }
 
     /**

@@ -2046,4 +2046,19 @@ public class Bugs03Test {
             assertEquals("C|1 1", run(cube.formatted(measure[0], measure[1])), measure[0]);
         }
     }
+
+    // ---- 6.19: a template's slot with the name of a temporal attribute
+
+    @Test
+    public void assertTemporalSetsTheTemplatesOwnSlots() {
+        assertEquals(
+                "1 2",
+                run(
+                        """
+                        (deftemplate link (slot source) (slot target))
+                        (assert-temporal (link (source 1) (target 2) (expiration-time 4102444800000)))
+                        (do-for-all-facts ((?f link)) TRUE
+                          (printout t (fact-slot-value ?f source) " " (fact-slot-value ?f target) crlf))
+                        """));
+    }
 }
