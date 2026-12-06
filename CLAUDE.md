@@ -9,7 +9,7 @@ Jamocha/Sumatra engine; the package root was `org.jamocha` until 2.0.0 and is no
 ordered facts. Comments in `.clp` files are `;;` (a single `;` is a token in this grammar). Added on top of plain RETE: MOLAP cubes, graph queries, temporal facts/rules,
 `only`/`multiple` conditional elements, no-agenda (event-driven) rules, fuzzy bindings, and a
 rule cost function. Design notes for these live in `doc/*.pdf|odt` and `classdiagrams/`. The
-version is 3.2.0 (`Constants.VERSION`; the original code was 2.0.0-SNAPSHOT, the modernization 2.0.0). Documents at the root: `README.md` (the GitHub page:
+version is 3.3.0 (`Constants.VERSION`; the original code was 2.0.0-SNAPSHOT, the modernization 2.0.0). Documents at the root: `README.md` (the GitHub page:
 origins, what changed from Peter Lin's original, where things are), `README2.md` (the original
 README, kept as is), `BUILDING.md`, `USAGE.md` and this file. The plans that drove the 2.0.0
 modernization and the 3.0.0 language work were working files and are not in the repository.
@@ -191,6 +191,14 @@ operations (`batch`, `build`, `eval`, `deftemplate`, `defrule`, `fire`, `assert`
   function throws (`FunctionParam2.require`); a top-level one still answers `false`.
 
 Even `Rete.loadRuleset()` and `Rete.build()` just invoke `BatchFunction` / `BuildFunction`.
+`ClipsSource.execute` runs one parsed expression for `batch`, `build`, `RuleBase` and the service's
+rulesets and answers false when a construct was not defined; `ClipsSource.load` throws then. A new
+function that defines or loads something and answers FALSE on failure goes into its `DEFINING` set.
+
+What a function keeps open outside the engine (a JMS connection) is registered with
+`Rete.addResource` and closed by `(clear)`, by `close()` and after a pooled engine's request.
+Reading a variable that has no value is an error (`BoundParam`, `DefaultWM.boundValue`); `(bind ?x)`
+takes the value away (`Scope.unbind`).
 
 ### Input path
 
@@ -203,7 +211,9 @@ command thread takes it from a blocking queue, hands it to `CLIPSInterpreter`, a
 shell uses `StringChannel.executeCommand(text, sink)`, which hands each event to the sink as it
 arrives; while a channel streams, the router holds the command thread whenever
 `MessageRouter.STREAM_LIMIT` events are waiting for it, so a runaway loop's output stays bounded
-(the `true` variant still collects a command's events for `fillEventList`). The
+(the `true` variant still collects a command's events for `fillEventList`).
+`MessageRouter.execute(Runnable)` runs Java code on the command thread between two commands; the GUI
+reads the engine that way. The
 shell returns when the input ends or the engine is closed. `service/` wraps the same engine
 for embedding (`RuleService` -> `RuleApplication` -> `EngineContext`, JSON config in
 `samples/configuration`, plus a `servlet/` variant). Each application has an `EnginePool`
@@ -213,15 +223,22 @@ else waits `checkoutTimeout` ms; `EngineContext.close()`, unless `keepFacts()` w
 above the fact-id mark taken at check-out) with no rule firing (`Rete.withoutFiring`), reloads the
 initial data if the request retracted or modified any of it, resets the defglobals, puts the agenda
 and focus of the check-out back (`rete/AgendaSnapshot`, which finds the matches again by their
-facts' positions), then checks the engine in. An engine whose definitions changed, or that can't be
+facts' positions), then checks the engine in. Top-level variables, the strategy, what is watched, the
+files and other resources the request opened go back too. An engine whose definitions changed, or that can't be
 restored, is closed and replaced. Each engine gets its own copies of the initial-data beans (`EngineObjects`), and an application has one
-class loader shared by its engines.
+class loader shared by its engines. An administration reload (`EnginePool.renew`) builds new engines
+and retires the old ones, the checked-out ones when they come back;
+`RuleApplication.withNewClasses` gives that load a fresh class loader. An application loads whole or
+not at all: a rule that does not compile or a missing model class leaves it without engines.
 
 ### Rule compilation (rule -> RETE nodes)
 
 `rete/DefaultRuleCompiler.addRule(Rule)`:
 
-1. `rule.resolveTemplates(engine)`, compute `Complexity`, optionally validate (`rule/TemplateValidation`).
+1. `rule.resolveTemplates(engine)`, compute `Complexity`, validate (`rule/TemplateValidation`: the
+   templates, slots, and the functions called at any depth). A refused rule is printed and sent to the
+   `CompilerListener`s (`DefaultRuleCompiler.reject`). Queries go through the same check and
+   `rule/QueryVariables`, which requires their variables to be bound.
 2. For each `Condition`, `condition.getCompiler(ruleCompiler).compile(...)` builds the alpha side.
    `rete/compiler/CompilerProvider` is a singleton holding one `ConditionCompiler` per CE type:
    Object, Exist, Temporal, Test, And, CubeQuery, Only, Multiple, Forall. The And compiler is a
@@ -294,7 +311,8 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   `rete/query/QueryQuantifierJoin` (a `QueryBaseNot`, run by `executeJoin` once the facts are in,
   in definition order with the not joins); as the first condition it has no left input and passes
   the first matching fact as row 0. Query rows follow the rule's (`DefaultQueryCompiler.queryRows`).
-  `defgraphquery` refuses them (graph queries run no deferred joins).
+  `defgraphquery` refuses them (graph queries run no deferred joins). A `temporal` element in a query
+  is a `QueryWindowNode`.
 - `(slot ?x&~?y)` parses as an intra-fact chain; `ObjectConditionCompiler.expandCrossPatternBindings`
   turns the entries whose variable another pattern bound into ordinary (negated) bound
   constraints, i.e. join bindings.
@@ -319,7 +337,8 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   before taking the next activation (it used to drop one).
 - Routers: `EngineOutput` holds the console writers (`addPrintWriter`, which receive everything
   sent to `t`), the file routers of `(open)` (`Rete.openRouter`/`closeRouter`; a message to an
-  open name goes there alone) and the input side (`readLine`; `setInputSupplier` is how the
+  open name goes there alone; `nil` drops it, and `accepts` reports a name that is not open) and the
+  input side (`readLine`; `setInputSupplier` is how the
   shell feeds `(readline t)` from JLine). The old `read` function is now `read-command`.
 - Predicate constraints: `PredicateConstraint.isPredicateJoin` is true only when the predicate
   uses a variable of another pattern (globals and nested calls are searched, `?*x*` never counts);
@@ -421,7 +440,9 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   DATE slot values are Instants; `Evaluate` also accepts `java.util.Date`/`Calendar` from beans,
   and time strings are ISO-8601. `model/Graph|Node|Edge` are
   auto-declared for graph queries; `Cube`/`Defcube`/`Defdimension`/`Defmeasure` + `rete/measures`
-  implement MOLAP.
+  implement MOLAP. A cube is filled by a generated no-agenda rule; a new definition replaces the old
+  one (`Rete.undefineCube`) unless a rule or query reads the cube. A shadow fact copies array
+  properties and holds other objects by reference.
 
 ### Agenda and firing
 
@@ -439,4 +460,5 @@ parsed into `Rule` setters in `clips.jj` (`ruleBody()`).
 `messaging/` is a Jakarta Messaging (JMS) client; `service/servlet` targets Jakarta Servlet;
 `rete/util/IOUtilities.open` is the one place that turns a location string (URL, `classpath:`
 resource or file path) into a stream; `rule/util/TopologyCostCalculation`
-is the README's rule cost function. `benchmark/manners` holds the classic Manners benchmark rule files.
+is the README's rule cost function, and `rule/util/FactSearch` finds the facts of `generate-facts`
+and `test-rule` by trying values from the rule's literals. `benchmark/manners` holds the classic Manners benchmark rule files.
