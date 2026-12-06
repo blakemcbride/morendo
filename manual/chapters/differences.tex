@@ -22,9 +22,9 @@ or behaves differently. It is written against \Morendo\ \version.
   new module current.
 \item The \fn{logical} conditional element is not supported.
   \fn{forall} is supported in rules, over plain patterns, and not in
-  queries; \fn{(not (and ...))} is likewise a rule element only.
-  \fn{exists}, \fn{only} and \fn{multiple} work in rules and in a
-  \fn{defquery}, not in a \fn{defgraphquery} (refused with a message).
+  queries. \fn{(not (and ...))}, \fn{exists}, \fn{only} and
+  \fn{multiple} work in rules and in a \fn{defquery}, not in a
+  \fn{defgraphquery} (refused with a message).
 \item A standalone predicate constraint \fn{:(expr)} is not accepted.
   A slot, or one field of a multislot, takes one predicate; combine tests
   with \fn{and} inside it.

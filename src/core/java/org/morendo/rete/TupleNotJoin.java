@@ -48,7 +48,7 @@ public class TupleNotJoin extends BaseJoin {
         ONE,
         MANY;
 
-        boolean passes(int count) {
+        public boolean passes(int count) {
             return switch (this) {
                 case NONE -> count == 0;
                 case ONE -> count == 1;

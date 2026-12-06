@@ -1771,4 +1771,72 @@ public class Bugs03Test {
                 "f-5 (a (x 1) ) f-2 (c (z 1) ) f-5 (a (x 1) ) f-3 (c (z 2) )",
                 run(exists + "(assert (a (x 1)))" + show));
     }
+
+    // ---- 6.5: exists, only, multiple and not around a group in a defquery
+
+    private static final String GROUP_FACTS =
+            """
+            (deftemplate a (slot x))
+            (deftemplate b (slot y))
+            (deftemplate c (slot z))
+            (assert (a (x 1)) (a (x 2)) (a (x 3)) (b (y 1)) (b (y 2)) (b (y 2.5)) (c (z 1)))
+            """;
+
+    private static String group(String conditions, String... values) {
+        StringBuilder clips = new StringBuilder(GROUP_FACTS);
+        clips.append("(defquery q (declare (variables ?p)) ").append(conditions).append(")\n");
+        for (String value : values) {
+            clips.append("(printout t (run-query q ").append(value).append(") crlf)\n");
+        }
+        return run(clips.toString());
+    }
+
+    @Test
+    public void groupsInAQuery() {
+        assertEquals("f-2 (a (x 1) )", group("(a (x ?v)) (exists (b (y ?v)) (c (z ?v)))", "0"));
+        assertEquals(
+                "f-2 (a (x 1) ) f-3 (a (x 2) )",
+                group("(a (x ?v)) (exists (b (y ?w)) (test (> ?w ?v)))", "0"));
+        assertEquals("f-4 (a (x 3) )", group("(a (x ?v)) (exists (not (b (y ?v))))", "0"));
+        assertEquals(
+                "f-3 (a (x 2) ) f-4 (a (x 3) )",
+                group("(a (x ?v)) (not (and (b (y ?v)) (c (z ?v))))", "0"));
+        assertEquals("f-3 (a (x 2) )", group("(a (x ?v)) (only (b (y ?w)) (test (> ?w ?v)))", "0"));
+        assertEquals(
+                "f-2 (a (x 1) )", group("(a (x ?v)) (multiple (b (y ?w)) (test (> ?w ?v)))", "0"));
+    }
+
+    @Test
+    public void groupsInAQueryReadItsParameters() {
+        // a second run starts afresh
+        assertEquals(
+                "f-2 (a (x 1) ) ||f-2 (a (x 1) )",
+                group("(a (x ?v)) (exists (b (y ?p)) (test (< ?v ?p)))", "2", "3", "2"));
+    }
+
+    @Test
+    public void groupThatOpensAQuery() {
+        // alone it answers the initial fact; before a pattern its variables are its own
+        assertEquals("f-1 (_initialFact)", group("(exists (a (x ?v)) (b (y ?v)))", "0"));
+        assertEquals("", group("(not (and (a (x ?v)) (b (y ?v))))", "0"));
+        assertEquals("f-8 (c (z 1) )", group("(exists (a (x ?z)) (b (y ?z))) (c (z ?z))", "0"));
+        // nested: no a without a b of its value
+        assertEquals("", group("(not (and (a (x ?v)) (not (and (b (y ?v)) (c)))))", "0"));
+        assertEquals(
+                "f-1 (_initialFact)",
+                group("(not (and (a (x ?v&:(< ?v 3))) (not (and (b (y ?v)) (c)))))", "0"));
+    }
+
+    @Test
+    public void templateInsideAQuerysGroupIsInUse() {
+        assertEquals(
+                "Cannot undefine deftemplate c while it is in use.|FALSE",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate c (slot z))
+                        (defquery q (declare (variables ?p)) (a (x ?v)) (not (and (a) (c (z ?v)))))
+                        (printout t (undeftemplate c) crlf)
+                        """));
+    }
 }

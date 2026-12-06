@@ -1634,11 +1634,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             return true;
         }
         for (Query query : this.queries.values()) {
-            for (org.morendo.rule.Condition c : query.getConditions()) {
-                if (c instanceof org.morendo.rule.ObjectCondition oc
-                        && template.getName().equals(oc.getTemplateName())) {
-                    return true;
-                }
+            if (uses(query.getConditions(), template)) {
+                return true;
             }
         }
         for (Module mod : this.workingMem.getModules()) {
@@ -1646,6 +1643,19 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 if (deffacts.uses(this, template)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /** Whether one of a query's conditions, those inside a group included, is of the template. */
+    private static boolean uses(org.morendo.rule.Condition[] conditions, Template template) {
+        for (org.morendo.rule.Condition c : conditions) {
+            if (c instanceof org.morendo.rule.ObjectCondition oc
+                    ? template.getName().equals(oc.getTemplateName())
+                    : c instanceof org.morendo.rule.NotAndCondition group
+                            && uses(group.getConditions(), template)) {
+                return true;
             }
         }
         return false;

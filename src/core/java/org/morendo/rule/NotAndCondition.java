@@ -26,6 +26,8 @@ import org.morendo.rete.RuleCompiler;
 import org.morendo.rete.TupleNotJoin;
 import org.morendo.rete.compiler.CompilerProvider;
 import org.morendo.rete.compiler.ConditionCompiler;
+import org.morendo.rete.query.QueryBaseJoin;
+import org.morendo.rete.query.QueryTupleNotJoin;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -35,8 +37,8 @@ import java.util.Map;
 /**
  * {@code (not (and CE+))}: no combination of facts matches every element of the group. The elements
  * are patterns, negated patterns, tests and nested groups. Compiled as a {@link TupleNotJoin} over
- * a sub-network that joins the tuples entering the group with its elements. Rules only; a variable
- * first bound inside the group is local to it.
+ * a sub-network that joins the tuples entering the group with its elements, in a defquery as a
+ * {@link QueryTupleNotJoin}. A variable first bound inside the group is local to it.
  */
 public final class NotAndCondition implements Condition {
 
@@ -51,6 +53,9 @@ public final class NotAndCondition implements Condition {
     private int outerWidth = 0;
 
     private TupleNotJoin outer = null;
+
+    /** The nodes of a defquery's group that take the entering tuples, the group's own last. */
+    private final List<QueryBaseJoin> queryEntries = new ArrayList<>();
 
     /** How many combinations the group wants: none, or for (only A B) one, (multiple A B) more. */
     private TupleNotJoin.Count count = TupleNotJoin.Count.NONE;
@@ -105,6 +110,19 @@ public final class NotAndCondition implements Condition {
         this.nodes.add(outer);
     }
 
+    /** As setNodes, for a defquery. */
+    public void setQueryNodes(List<QueryBaseJoin> entries, QueryTupleNotJoin end) {
+        this.queryEntries.clear();
+        this.queryEntries.addAll(entries);
+        this.queryEntries.add(end);
+        this.nodes.clear();
+        this.nodes.add(end);
+    }
+
+    public List<QueryBaseJoin> getQueryEntries() {
+        return this.queryEntries;
+    }
+
     public List<BaseJoin> getEntries() {
         return this.entries;
     }
@@ -144,6 +162,7 @@ public final class NotAndCondition implements Condition {
     public void clear() {
         this.nodes.clear();
         this.entries.clear();
+        this.queryEntries.clear();
         for (Condition c : this.conditions) {
             c.clear();
         }
@@ -169,12 +188,13 @@ public final class NotAndCondition implements Condition {
         return CompilerProvider.getInstance(ruleCompiler).notAndConditionCompiler;
     }
 
-    public ConditionCompiler getCompiler(QueryCompiler ruleCompiler) {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+    public ConditionCompiler getCompiler(QueryCompiler queryCompiler) {
+        return CompilerProvider.getInstance(queryCompiler).notAndConditionCompiler;
     }
 
     public ConditionCompiler getCompiler(GraphQueryCompiler ruleCompiler) {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+        throw new UnsupportedOperationException(
+                "a group, (not (and ...)) or (exists A B), is not supported in a defgraphquery");
     }
 
     public List<Object> getBindConstraints() {

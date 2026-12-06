@@ -372,7 +372,11 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   tuple. The group's own variables are local: `compile` takes their bindings off the rule
   (`Rule.removeBinding`) and `build` puts them back only while the group's joins are made. Every
   `(not (and (` parses as a group (a call among its elements is a `TestCondition`); other CEs
-  inside it are a parse error. Rules only.
+  inside it are a parse error. In a `defquery` the same construction ends in a deferred
+  `rete/query/QueryTupleNotJoin`, whose `Input` counts the group's tuples per entering tuple; the
+  group's own not joins are registered before it, so `notJoins` runs them in the right order. A
+  query that opens with a negated pattern or a group starts from the initial fact
+  (`DefaultQueryCompiler.positiveFirst`), which `QueryResultNode` leaves out of the rows.
 - `Defmodule.removeRule` also detaches the rule's terminal node, which is what stops a rule whose
   tuples come from the initial fact or a sub-network, and takes the rule's activations off the
   agenda.

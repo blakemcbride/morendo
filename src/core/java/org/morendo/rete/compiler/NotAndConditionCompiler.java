@@ -25,12 +25,16 @@ import org.morendo.rete.GraphQueryCompiler;
 import org.morendo.rete.LIANode;
 import org.morendo.rete.ObjectTypeNode;
 import org.morendo.rete.QueryCompiler;
+import org.morendo.rete.Rete;
 import org.morendo.rete.RightInputAdapter;
 import org.morendo.rete.RuleCompiler;
 import org.morendo.rete.TupleNotJoin;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.query.QueryBaseJoin;
+import org.morendo.rete.query.QueryBaseNot;
+import org.morendo.rete.query.QueryTupleNotJoin;
 import org.morendo.rule.Condition;
+import org.morendo.rule.Defquery;
 import org.morendo.rule.NotAndCondition;
 import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.Query;
@@ -38,9 +42,9 @@ import org.morendo.rule.Rule;
 import org.morendo.rule.TestCondition;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -105,7 +109,23 @@ public class NotAndConditionCompiler implements ConditionCompiler {
     }
 
     public void compile(Condition condition, int position, Query query) {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+        NotAndCondition group = (NotAndCondition) condition;
+        group.setOuterWidth(position);
+        Set<String> before = bindingNames(query.getBindingIterator());
+        int row = position;
+        for (Condition element : group.getConditions()) {
+            element.getCompiler(this.queryCompiler).compile(element, row, query);
+            if (takesRow(element)) {
+                row++;
+            }
+        }
+        Map<String, Binding> local = new LinkedHashMap<>();
+        for (String name : bindingNames(query.getBindingIterator())) {
+            if (!before.contains(name)) {
+                local.put(name, query.removeBinding(name));
+            }
+        }
+        group.setLocalBindings(local);
     }
 
     /** A group that opens the rule hangs off the initial fact. */
@@ -116,7 +136,8 @@ public class NotAndConditionCompiler implements ConditionCompiler {
     }
 
     public void compileFirstJoin(Condition condition, Query query) throws AssertException {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+        // a query that opens with a group starts from the initial fact
+        throw new IllegalStateException("a group is never a query's first condition");
     }
 
     /** Builds the sub-network and returns the outer node; the left source is attached later. */
@@ -133,7 +154,11 @@ public class NotAndConditionCompiler implements ConditionCompiler {
 
     public QueryBaseJoin compileJoin(
             Condition condition, int position, Query query, Condition previousCond) {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+        try {
+            return build((NotAndCondition) condition, query);
+        } catch (AssertException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public void connectJoinNode(
@@ -151,8 +176,13 @@ public class NotAndConditionCompiler implements ConditionCompiler {
             Condition previousCondition,
             Condition condition,
             QueryBaseJoin previousJoinNode,
-            QueryBaseJoin joinNode) {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+            QueryBaseJoin joinNode)
+            throws AssertException {
+        BaseNode left =
+                previousJoinNode != null ? previousJoinNode : previousCondition.getLastNode();
+        for (QueryBaseJoin entry : ((NotAndCondition) condition).getQueryEntries()) {
+            queryCompiler.attachJoinNode(left, entry);
+        }
     }
 
     public void connectJoinNode(
@@ -161,7 +191,7 @@ public class NotAndConditionCompiler implements ConditionCompiler {
             QueryBaseJoin previousJoinNode,
             QueryBaseJoin joinNode,
             GraphQueryCompiler compiler) {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+        throw new UnsupportedOperationException("a group is not supported in a defgraphquery");
     }
 
     /** A rule whose only condition is a group: the sub-network hangs off the initial fact. */
@@ -172,7 +202,7 @@ public class NotAndConditionCompiler implements ConditionCompiler {
     }
 
     public void compileSingleCE(Query query) throws AssertException {
-        throw new UnsupportedOperationException("(not (and ...)) is supported in rules only");
+        throw new IllegalStateException("a group is never a query's first condition");
     }
 
     /** A positive, plain pattern adds a fact to the tuples; nothing else in a group does. */
@@ -182,8 +212,12 @@ public class NotAndConditionCompiler implements ConditionCompiler {
     }
 
     static Set<String> bindingNames(Rule rule) {
-        Set<String> names = new HashSet<>();
-        for (Iterator<?> itr = rule.getBindingIterator(); itr.hasNext(); ) {
+        return bindingNames(rule.getBindingIterator());
+    }
+
+    private static Set<String> bindingNames(Iterator<?> bindings) {
+        Set<String> names = new LinkedHashSet<>();
+        for (Iterator<?> itr = bindings; itr.hasNext(); ) {
             names.add(((Binding) itr.next()).getVarName());
         }
         return names;
@@ -245,6 +279,74 @@ public class NotAndConditionCompiler implements ConditionCompiler {
         } finally {
             hideLocalBindings(rule, displaced);
         }
+    }
+
+    /**
+     * Creates the nodes of a defquery's group and wires everything but the entering tuples; returns
+     * the node the query continues from. The group's own not joins are registered with the query as
+     * they are made, so each runs after what feeds it and before the end of its group.
+     */
+    private QueryTupleNotJoin build(NotAndCondition group, Query query) throws AssertException {
+        Map<String, Binding> displaced = new LinkedHashMap<>();
+        for (Map.Entry<String, Binding> local : group.getLocalBindings().entrySet()) {
+            displaced.put(local.getKey(), query.removeBinding(local.getKey()));
+            query.addBinding(local.getKey(), local.getValue());
+        }
+        Rete engine = queryCompiler.getEngine();
+        int row = group.getOuterWidth();
+        List<QueryBaseJoin> entries = new ArrayList<>();
+        QueryBaseJoin last = null;
+        for (Condition element : group.getConditions()) {
+            List<QueryBaseJoin> inputs;
+            QueryBaseJoin output;
+            if (element instanceof NotAndCondition nested) {
+                output = build(nested, query);
+                inputs = nested.getQueryEntries();
+            } else if (element instanceof TestCondition) {
+                output = this.tests.compileJoin(element, row, query, null);
+                inputs = List.of(output);
+            } else {
+                ObjectCondition pattern = (ObjectCondition) element;
+                output = this.patterns.compileJoin(pattern, row, query, null);
+                if (pattern.getNodes().size() > 0) {
+                    queryCompiler.attachJoinNode(pattern.getLastNode(), output);
+                } else {
+                    queryCompiler
+                            .findQueryObjTypeNode(pattern.getTemplate())
+                            .addSuccessorNode(output, engine, engine.getWorkingMemory());
+                }
+                inputs = List.of(output);
+            }
+            if (output instanceof QueryBaseNot not) {
+                ((Defquery) query).addNotNode(not);
+            }
+            if (last == null) {
+                entries.addAll(inputs);
+            } else {
+                for (QueryBaseJoin input : inputs) {
+                    queryCompiler.attachJoinNode(last, input);
+                }
+            }
+            last = output;
+            if (takesRow(element)) {
+                row++;
+            }
+        }
+        QueryTupleNotJoin end =
+                new QueryTupleNotJoin(
+                        engine.nextNodeId(),
+                        engine.nextNodeId(),
+                        group.getOuterWidth(),
+                        group.getCount());
+        queryCompiler.attachJoinNode(last, end.getInput());
+        group.setQueryNodes(entries, end);
+        for (Map.Entry<String, Binding> entry : displaced.entrySet()) {
+            query.removeBinding(entry.getKey());
+            if (entry.getValue() != null) {
+                query.addBinding(entry.getKey(), entry.getValue());
+            }
+        }
+        return end;
     }
 
     /**

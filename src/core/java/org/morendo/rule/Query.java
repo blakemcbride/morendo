@@ -119,6 +119,9 @@ public interface Query {
      */
     void addBinding(String key, Binding bind);
 
+    /** Takes a variable's binding off the query and returns it, or null. */
+    Binding removeBinding(String varName);
+
     /**
      * Get the Binding object for the given key
      *

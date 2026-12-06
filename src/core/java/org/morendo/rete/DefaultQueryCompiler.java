@@ -160,9 +160,9 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
     /**
      * A query's first condition must be a positive pattern, whose join starts the tuples. Leading
      * tests (which can only use parameters, the first pattern's variables and globals) move after
-     * the first positive pattern, which changes no answer. A leading negated pattern stays where it
-     * is, since its variables are its own, and the query starts from the initial fact: moved after
-     * (c (z ?v)), (not (a (x ?v))) was joined with it.
+     * the first positive pattern, which changes no answer. A leading negated pattern or group stays
+     * where it is, since its variables are its own, and the query starts from the initial fact:
+     * moved after (c (z ?v)), (not (a (x ?v))) was joined with it.
      */
     private Condition[] positiveFirst(Condition[] conditions) {
         int first = 0;
@@ -172,8 +172,9 @@ public class DefaultQueryCompiler extends AbstractQueryCompiler {
             Condition c = conditions[first];
             if (c instanceof TestCondition) {
                 tests.add(c);
-            } else if (c.getClass() == ObjectCondition.class
-                    && ((ObjectCondition) c).getNegated()) {
+            } else if (c instanceof NotAndCondition
+                    || (c.getClass() == ObjectCondition.class
+                            && ((ObjectCondition) c).getNegated())) {
                 negated.add(c);
             } else {
                 break;

@@ -197,6 +197,10 @@ public class Defquery implements Query, org.morendo.rete.Scope {
         }
     }
 
+    public Binding removeBinding(String varName) {
+        return this.bindings.remove(varName);
+    }
+
     /**
      * Return the Binding matching the variable name
      *
@@ -350,6 +354,8 @@ public class Defquery implements Query, org.morendo.rete.Scope {
                 }
             } else if (cnd instanceof AndCondition andCondition) {
                 resolveConditionTemplates(engine, (andCondition).getConditions());
+            } else if (cnd instanceof NotAndCondition group) {
+                resolveConditionTemplates(engine, group.getConditions());
             }
         }
     }
