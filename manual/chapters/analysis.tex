@@ -89,12 +89,18 @@ is meant for comparing rules.
 \section{Generating test facts}
 
 \fn{(generate-facts rule)} constructs a set of facts that satisfies a
-rule's patterns, from the literal constraints in the rule and default
-values for the rest, and prints them (\fn{(generate-facts rule false)}
-returns them instead); a negated pattern gets no fact. \fn{(test-rule rule)}
-generates them, asserts them and
-fires, which is a quick way to check that a freshly written rule can
-activate at all.
+rule's patterns and tests together and prints them (\fn{(generate-facts
+rule false)} returns them instead). It tries values taken from the rule's
+own literals and their neighbours, 6 and 4 for a 5, evaluating the
+predicates and tests with them; slots the rule does not constrain keep
+their defaults. A negated pattern or group gets no fact, and nothing
+checks that the facts made for the other patterns do not match it. When no
+values are found, because the conditions contradict each other or ask for
+something far from the rule's literals, it says so and answers
+\fn{FALSE}. \fn{(test-rule rule)}
+generates the facts, asserts them and
+fires with everything watched, which is a quick way to check that a
+freshly written rule can activate at all.
 
 \section{Profiling the engine}
 

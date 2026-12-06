@@ -20,6 +20,7 @@ import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffact;
+import org.morendo.rete.Fact;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -27,10 +28,10 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.util.IOUtilities;
-import org.morendo.rule.Defrule;
+import org.morendo.rule.Rule;
 import org.morendo.rule.util.GenerateFacts;
 
-import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @author Peter Lin
@@ -55,10 +56,9 @@ public class GenerateFactsFunction implements Function {
         DefaultReturnVector ret = new DefaultReturnVector();
         // printed unless false is given (the shell showed the facts as Deffact@5082d622)
         boolean echo = true;
-        ArrayList<?> facts = null;
         String output = null;
         if (params != null && params.length >= 1) {
-            Defrule r = (Defrule) engine.findRule(params[0].getStringValue());
+            Rule r = rule(engine, params[0], GENERATEFACTS);
             if (params.length >= 2) {
                 echo =
                         org.morendo.rete.functions.Truth.isTrue(
@@ -69,8 +69,8 @@ public class GenerateFactsFunction implements Function {
             if (params.length == 3) {
                 output = params[2].getStringValue();
             }
-            facts = GenerateFacts.generateFacts(r, engine);
-            if (facts.size() > 0) {
+            List<Object> facts = GenerateFacts.findFacts(r, engine);
+            if (facts != null && !facts.isEmpty()) {
                 if (echo) {
                     for (Object data : facts) {
                         if (data instanceof Deffact f) {
@@ -82,18 +82,49 @@ public class GenerateFactsFunction implements Function {
                 }
                 if (output != null) {
                     // we need to save facts to a file
-                    IOUtilities.saveFacts(facts, output);
+                    save(facts, output);
                 }
                 if (!echo) {
                     ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, facts.toArray()));
                 }
             } else {
+                engine.writeMessage(
+                        GENERATEFACTS
+                                + ": "
+                                + (facts == null
+                                        ? "found no facts for rule " + r.getName()
+                                        : "rule " + r.getName() + " needs no facts")
+                                + Constants.LINEBREAK);
                 DefaultReturnValue rv =
                         new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
                 ret.addReturnValue(rv);
             }
         }
         return ret;
+    }
+
+    /** The rule a parameter names; of a rule with an or, the first branch. */
+    static Rule rule(Rete engine, Parameter param, String function) {
+        String name = String.valueOf(param.getValue(engine, ValueType.STRING));
+        Rule rule = engine.findRule(name);
+        if (rule == null) {
+            throw new IllegalArgumentException(function + ": no rule named " + name);
+        }
+        return rule;
+    }
+
+    private static void save(List<?> facts, String output) {
+        for (Object fact : facts) {
+            if (!(fact instanceof Fact)) {
+                throw new IllegalArgumentException(
+                        GENERATEFACTS
+                                + ": a Java object cannot be saved as a fact: "
+                                + fact.getClass().getName());
+            }
+        }
+        if (!IOUtilities.saveFacts(facts, output)) {
+            throw new IllegalArgumentException(GENERATEFACTS + ": cannot write " + output);
+        }
     }
 
     public String getName() {

@@ -16,17 +16,9 @@
  */
 package org.morendo.rule.util;
 
-import org.morendo.rete.Defclass;
-import org.morendo.rete.Deftemplate;
-import org.morendo.rete.Fact;
-import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
-import org.morendo.rete.Slot;
-import org.morendo.rete.ValueParam;
-import org.morendo.rule.*;
+import org.morendo.rule.Rule;
 
-import java.lang.reflect.InvocationTargetException;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,102 +33,19 @@ public class GenerateFacts {
         super();
     }
 
+    /**
+     * Facts, and Java objects for the patterns on classes, that satisfy the rule's patterns and
+     * tests together; a negated pattern gets none. Empty when the rule has no pattern to satisfy or
+     * no values were found.
+     */
     public static ArrayList<Object> generateFacts(Rule rule, Rete engine) {
-        ArrayList<Object> facts = new ArrayList<>();
-        if (rule != null) {
-            Condition[] conditions = rule.getConditions();
-            for (int idx = 0; idx < conditions.length; idx++) {
-                Condition c = conditions[idx];
-                // a negated pattern needs no fact: one would block the rule (test-rule
-                // asserted it)
-                if (c instanceof ObjectCondition oc && !oc.getNegated()) {
-                    Deftemplate tpl = (Deftemplate) engine.findTemplate(oc.getTemplateName());
-                    if (tpl.getClassName() != null) {
-                        Object data = generateJavaFacts(oc, tpl, engine);
-                        facts.add(data);
-                    } else {
-                        Object data = generateDeffact(oc, tpl, engine);
-                        facts.add(data);
-                    }
-                } else if (c instanceof TestCondition) {
-
-                }
-            }
-        }
-        return facts;
+        List<Object> facts = rule == null ? null : findFacts(rule, engine);
+        return facts == null ? new ArrayList<>() : new ArrayList<>(facts);
     }
 
-    /**
-     * The method uses Defclass, Class, Deftemplate and Rete to create a new instance of the java
-     * object. Once the instance is created, the method uses Defclass to look up the write method
-     * and calls it with the appropriate value.
-     *
-     * @param cond
-     * @param templ
-     * @param engine
-     * @return
-     */
-    public static Object generateJavaFacts(ObjectCondition cond, Deftemplate templ, Rete engine) {
-        try {
-            Class<?> theclz = Class.forName(templ.getClassName());
-            Defclass dfc = engine.findDefclass(theclz);
-            Object data = theclz.getDeclaredConstructor().newInstance();
-            Constraint[] cnstr = cond.getConstraints();
-            for (int idx = 0; idx < cnstr.length; idx++) {
-                Constraint cn = cnstr[idx];
-                if (cn instanceof LiteralConstraint) {
-                    java.lang.reflect.Method meth = dfc.getWriteMethod(cn.getName());
-                    meth.invoke(data, new Object[] {cn.getValue()});
-                }
-            }
-            // for now the method doesn't inspect the bindings
-            // later on it needs to be added
-
-            return data;
-        } catch (ClassNotFoundException e) {
-            return null;
-        } catch (InstantiationException e) {
-            return null;
-        } catch (IllegalAccessException e) {
-            return null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        } catch (InvocationTargetException e) {
-            return null;
-        } catch (NoSuchMethodException e) {
-            return null;
-        } catch (SecurityException e) {
-            return null;
-        }
-    }
-
-    /**
-     * @param cond
-     * @param templ
-     * @param engine
-     * @return
-     */
-    public static Object generateDeffact(ObjectCondition cond, Deftemplate templ, Rete engine) {
-        ArrayList<Slot> list = new ArrayList<>();
-        Constraint[] cnstr = cond.getConstraints();
-        for (int idx = 0; idx < cnstr.length; idx++) {
-            Constraint cn = cnstr[idx];
-            if (cn instanceof LiteralConstraint) {
-                Slot s = new Slot(cn.getName(), cn.getValue());
-                list.add(s);
-            } else if (cn instanceof PredicateConstraint pc) {
-                Object val = generatePredicateValue(pc);
-                Slot s = new Slot(cn.getName(), val);
-                list.add(s);
-            } else if (cn instanceof BoundConstraint) {
-                // for now we do the simple thing and just set
-                // any bound slots to 1
-                Slot s = new Slot(cn.getName(), Integer.valueOf(1));
-                list.add(s);
-            }
-        }
-        Fact f = templ.createFact(list, engine.nextFactId());
-        return f;
+    /** The same, but null when no values were found; empty when the rule needs no facts. */
+    public static List<Object> findFacts(Rule rule, Rete engine) {
+        return new FactSearch(rule, engine).find();
     }
 
     public static String parseModuleName(Rule rule, Rete engine) {
@@ -146,38 +55,5 @@ public class GenerateFacts {
             return sp[0];
         }
         return null;
-    }
-
-    public static Object generatePredicateValue(PredicateConstraint pc) {
-        String fname = pc.getFunctionName();
-        Object value = null;
-        Parameter p = null;
-        // first find the literal value
-        List<?> prms = pc.getParameters();
-        boolean literalFirst = false;
-        for (int idx = 0; idx < prms.size(); idx++) {
-            if (prms.get(idx) instanceof ValueParam) {
-                // the literal itself, wherever it is (it used to read parameter 1 always)
-                p = (Parameter) prms.get(idx);
-                literalFirst = idx == 0;
-            }
-        }
-        if (p == null) {
-            return null;
-        }
-        boolean greater = fname.equals(">") || fname.equals(">=");
-        boolean less = fname.equals("<") || fname.equals("<=");
-        if (literalFirst) {
-            // (> 5 ?x) asks for a value below 5
-            boolean swap = greater;
-            greater = less;
-            less = swap;
-        }
-        if (greater) {
-            value = p.getBigDecimalValue().add(new BigDecimal(1));
-        } else if (less) {
-            value = p.getBigDecimalValue().subtract(new BigDecimal(1));
-        }
-        return value;
     }
 }

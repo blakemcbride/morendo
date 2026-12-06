@@ -431,8 +431,8 @@ topology-\br{}cost-\br{}all & (topology-cost-all) & The same for every rule. \\
 average-cost & (average-cost) & Average cost over the rules of the current module. \\
 partial-\br{}match-\br{}cost & (partial-match-cost <rule>) & An estimate of the partial matches a rule keeps, from the counts set with \fn{set-distinct-count}. \\
 set-\br{}distinct-\br{}count & (set-distinct-count <template> <slot> <n>) & Records how many distinct values a slot has, for cost estimates. \\
-generate-facts & (generate-facts <rule> [true|false] [<file>]) & Generates facts that would activate the rule and prints them, or with \fn{false} returns them. \\
-test-rule & (test-rule <rule>) & Generates facts for a rule, asserts them and fires. \\
+generate-facts & (generate-facts <rule> [true|false] [<file>]) & Generates facts that would activate the rule and prints them, or with \fn{false} returns them; also writes them to the file, if one is given. \fn{FALSE} when it finds none. \\
+test-rule & (test-rule <rule>) & Generates facts for a rule, asserts them and fires, with everything watched; \fn{FALSE} when it finds none. \\
 validate-rule & (validate-rule true|false) & Turns validation of rules against their templates on or off. \\
 \bottomrule
 \end{longtable}

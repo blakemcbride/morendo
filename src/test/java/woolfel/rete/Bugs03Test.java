@@ -2529,4 +2529,46 @@ public class Bugs03Test {
                         IllegalArgumentException.class, () -> run("(partial-match-cost nosuch)"));
         assertEquals("partial-match-cost: no rule named nosuch", e.getMessage());
     }
+
+    @Test
+    public void generatedFactsSatisfyTheRule() {
+        String templates =
+                """
+                (deftemplate p (slot n) (slot k) (multislot tags)) (deftemplate e (slot n))
+                (deftemplate t (slot i (type INTEGER)) (slot s (type STRING)))
+                (defclass woolfel.examples.model.Account)
+                """;
+        for (String patterns :
+                List.of(
+                        "(p (n ~\"bob\"))",
+                        "(p (n \"x\"|\"y\"))",
+                        "(p (n ?x&~3&~4))",
+                        "(p (tags x y))",
+                        "(p (tags a|b ?x&:(numberp ?x)))",
+                        "(p (tags ?a $?r)) (test (> (length$ $?r) 1))",
+                        "(p (n ?x&:(> ?x 5)&:(< ?x 6)))",
+                        "(p (n ?x) (k ?y&~?x))",
+                        "(p (n ?x) (k =(+ ?x 10))) (e (n =(* ?x 7)))",
+                        "(p (n ?x)) (e (n ?y&:(> ?y ?x))) (test (> ?x 10))",
+                        "(p (n ?x)) (e (n ?y)) (test (= (+ ?x ?y) 100))",
+                        "(t (i ?i&~1&~2) (s ?s)) (t (i ?j&:(> ?j ?i)) (s ~?s))",
+                        "(multiple (p (n 4))) (multiple (e (n ?x)))",
+                        "(exists (p (n ?v))) (e (n ?v&:(> ?v 20)))",
+                        "(not (p (n 8))) (e (n ?x&:(stringp ?x)))",
+                        "(forall (p (n ?x)) (e (n ?x)))",
+                        "(woolfel.examples.model.Account (first ?x&~\"ann\")) (p (n ?x))")) {
+            String rule = templates + "(defrule r " + patterns + " => (printout t \"fired\" crlf))";
+            String out = run(rule + "(printout t (test-rule r))");
+            assertTrue(out.contains("|fired|"), patterns + ": " + out);
+            assertTrue(out.endsWith("TRUE"), patterns + ": " + out);
+        }
+        String none = "(deftemplate p (slot n)) (defrule r (p (n ?x&:(> ?x 5)&:(< ?x 5))) => )";
+        assertEquals(
+                "test-rule: found no facts for rule r|FALSE",
+                run(none + "(printout t (test-rule r))"));
+        // what was watched before is watched after it
+        String after = templates + "(defrule r (e (n 1)) => ) %s (test-rule r) (assert (e (n 2)))";
+        assertFalse(run(after.formatted("")).contains("(e (n 2) )"));
+        assertTrue(run(after.formatted("(watch facts)")).endsWith("==> f-3 (e (n 2) )"));
+    }
 }

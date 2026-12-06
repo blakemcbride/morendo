@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions.analysis;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffact;
@@ -25,11 +26,12 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.WorkingMemory;
 import org.morendo.rete.exception.AssertException;
-import org.morendo.rule.Defrule;
+import org.morendo.rule.Rule;
 import org.morendo.rule.util.GenerateFacts;
 
-import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @author Peter Lin
@@ -48,32 +50,51 @@ public class TestRuleFunction implements Function {
         return ValueType.BOOLEAN_OBJECT;
     }
 
+    /** TRUE when there are facts for the rule; what they do is printed, as by (watch all). */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        DefaultReturnVector ret = new DefaultReturnVector();
+        boolean found = false;
         if (params != null && params.length == 1) {
-            // String rlz = params[0].getStringValue(); Unused
-            Defrule r = (Defrule) engine.findRule(params[0].getStringValue());
-            ArrayList<?> facts = GenerateFacts.generateFacts(r, engine);
-            if (facts.size() > 0) {
-                try {
-                    engine.setWatch(Rete.Watch.ALL);
-                    for (Object data : facts) {
-                        if (data instanceof Deffact deffact) {
-                            engine.assertFact(deffact);
-                        } else {
-                            engine.assertObject(data, null, false, true);
-                        }
-                    }
-                    engine.fire();
-                    engine.setUnWatch(Rete.Watch.ALL);
-                } catch (AssertException e) {
-                    e.printStackTrace();
-                }
+            Rule r = GenerateFactsFunction.rule(engine, params[0], TESTRULE);
+            List<Object> facts = GenerateFacts.findFacts(r, engine);
+            found = facts != null;
+            if (found) {
+                test(engine, facts);
+            } else {
+                engine.writeMessage(
+                        TESTRULE
+                                + ": found no facts for rule "
+                                + r.getName()
+                                + Constants.LINEBREAK);
             }
         }
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE);
-        ret.addReturnValue(rv);
+        DefaultReturnVector ret = new DefaultReturnVector();
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, found));
         return ret;
+    }
+
+    private static void test(Rete engine, List<Object> facts) {
+        WorkingMemory memory = engine.getWorkingMemory();
+        boolean activations = memory.getAgenda().watch();
+        boolean watchFacts = memory.watchFact();
+        boolean rules = memory.watchRules();
+        engine.setWatch(Rete.Watch.ALL);
+        try {
+            for (Object data : facts) {
+                if (data instanceof Deffact deffact) {
+                    engine.assertFact(deffact);
+                } else {
+                    engine.assertObject(data, null, false, true);
+                }
+            }
+            engine.fire();
+        } catch (AssertException e) {
+            throw new IllegalArgumentException(TESTRULE + ": " + e, e);
+        } finally {
+            // what was watched before, also after an error (everything, or nothing)
+            memory.getAgenda().setWatch(activations);
+            memory.setWatchFact(watchFacts);
+            memory.setWatchRules(rules);
+        }
     }
 
     public String getName() {
