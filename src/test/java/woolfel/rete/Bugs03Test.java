@@ -367,4 +367,81 @@ public class Bugs03Test {
             Files.deleteIfExists(file);
         }
     }
+
+    // ---- 6.8: the filters of a cubequery
+
+    private static final String CUBE =
+            """
+            (deftemplate sale (slot region) (slot year) (slot amount))
+            (deftemplate ask (slot r) (slot lo) (slot hi))
+            (defcube S <- (sale (region ?r) (year ?y) (amount ?a))
+              (dimension Region ?r) (dimension Year ?y) (Total (sum ?a)))
+            (assert (sale (region "east") (year 1) (amount 10)))
+            (assert (sale (region "west") (year 1) (amount 100)))
+            (assert (sale (region "north") (year 2) (amount 1000)))
+            (assert (sale (region "east") (year 3) (amount 10000)))
+            """;
+
+    /** Runs CLIPS text after the cube's definition, without the name defcube prints. */
+    private static String runCube(String clips) {
+        return run(CUBE + clips).replaceFirst("^S\\|?", "");
+    }
+
+    /** What a rule with the cubequery prints: its ?x when it has one, and the Total ?t. */
+    private static String slice(String filters) {
+        return runCube(
+                """
+                (defrule slice (ask (r ?r) (lo ?lo) (hi ?hi)) (cubequery (S %s))
+                  => (printout t %s ?t crlf))
+                (assert (ask (r "west") (lo 1) (hi 3)))
+                (fire)
+                """
+                        .formatted(filters, filters.contains("?x") ? "?x \" \"" : ""));
+    }
+
+    @Test
+    public void aCubequeryFiltersByLiterals() {
+        assertEquals("10010", slice("(Region \"east\") (Total ?t)"));
+        assertEquals("1100", slice("(Region ~\"east\") (Total ?t)"));
+        assertEquals("11010", slice("(Region \"east\"|\"north\") (Total ?t)"));
+        assertEquals("1000", slice("(Region ~\"east\"&~\"west\") (Total ?t)"));
+        assertEquals("east 10", slice("(Region ?x&\"east\") (Year 1) (Total ?t)"));
+        assertEquals("nil 10110", slice("(Region ?x&\"east\"|\"west\") (Total ?t)"));
+        assertEquals("", slice("(Region \"none\") (Total ?t)"));
+        assertEquals("100", slice("(Region ?r) (Year 1) (Total ?t)"));
+        assertEquals("110", slice("(Year 1) (Total ?t&~1000)"));
+        assertEquals("", slice("(Year 2) (Total ?t&~1000)"));
+    }
+
+    @Test
+    public void aCubequeryFiltersByAnyPredicate() {
+        assertEquals("east 10010", slice("(Region ?x&:(eq ?x \"east\")) (Total ?t)"));
+        assertEquals("1100", slice("(Region ?y&:(neq ?y \"east\")) (Total ?t)"));
+        assertEquals("11000", slice("(Year ?y&:(> ?y ?lo)) (Total ?t)"));
+        assertEquals("1110", slice("(Year ?y&:(> ?hi ?y)) (Total ?t)"));
+        assertEquals("1000", slice("(Year ?y&:(> ?y 1)&:(< ?y 3)) (Total ?t)"));
+        assertEquals("11000", slice("(Year ?y&:(> (+ ?y 1) (* ?lo 2))) (Total ?t)"));
+        assertEquals("10000", slice("(Year ?hi&:(> ?hi 1)) (Total ?t)"));
+        assertEquals("110", slice("(Year 1) (Total ?t&:(> ?t 5))"));
+        assertEquals("", slice("(Year 1) (Total ?t&:(> ?t 500))"));
+    }
+
+    @Test
+    public void aQuerysCubequeryFilters() {
+        assertEquals(
+                "1 0 1 1 0",
+                runCube(
+                        """
+                        (assert (ask (r "west") (lo 1) (hi 3)))
+                        (defquery q1 (declare (variables ?p)) (ask (r ?p))
+                          (cubequery (S (Region "east") (Total 10010))))
+                        (defquery q2 (declare (variables ?p)) (ask (r ?p))
+                          (cubequery (S (Region "none") (Total ?t))))
+                        (defquery q3 (declare (variables ?p)) (ask)
+                          (cubequery (S (Year ?y&:(> ?y ?p)) (Total ?t))))
+                        (printout t (length$ (run-query q1 "west")) " "
+                          (length$ (run-query q2 "west")) " " (length$ (run-query q3 0)) " "
+                          (length$ (run-query q3 2)) " " (length$ (run-query q3 3)) crlf)
+                        """));
+    }
 }

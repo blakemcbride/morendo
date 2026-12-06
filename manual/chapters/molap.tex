@@ -140,6 +140,15 @@ the cube changes. The result of a query is cached, so several rules
 asking for the same slice, with the same thresholds, share one
 computation. A \fn{cubequery} works in a \fn{defquery} as well.
 
+A dimension can also be filtered by any other constraint a pattern allows:
+\fn{(Region "east")}, \fn{(Region \~{}"east")}, \fn{(Region
+"east"|"west")}, or a predicate such as \fn{(Year ?y\&:(> ?y 2020))}. A
+variable on a dimension filtered by literals holds the value of the
+selected rows when they share one, and \fn{nil} otherwise; on a dimension
+compared with a threshold it holds the threshold. A constraint on a
+measure, \fn{(Total ?t\&:(> ?t 1000))}, is tested after the aggregation:
+the element matches only when the measure passes.
+
 The compiler switches indexing on for every dimension a \fn{cubequery}
 uses; other dimensions are not indexed. \fn{(index-dimension cube dim
 ...)} turns indexing on by hand, for dimensions queried only from Java.

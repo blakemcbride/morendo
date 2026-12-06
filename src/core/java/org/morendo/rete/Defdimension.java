@@ -186,8 +186,13 @@ public class Defdimension implements CubeDimension {
         }
     }
 
-    /** method will only return data if the value is an instance of Number of a subclass. */
+    /**
+     * The rows whose value compares so with the value: equal or not to any, ordered by a number.
+     */
     public Map<Object, Object> getData(Object value, Operator operator) {
+        if (operator == Operator.EQUAL || operator == Operator.NOTEQUAL) {
+            return getData(value, operator == Operator.NOTEQUAL);
+        }
         Object normalized = Evaluate.key(value);
         if (normalized instanceof Number n) {
             switch (operator) {
@@ -199,10 +204,8 @@ public class Defdimension implements CubeDimension {
                     return queryGreaterEqual(n);
                 case LESSEQUAL:
                     return queryLesserEqual(n);
-                case NOTEQUAL:
-                    return getData(value, true);
                 default:
-                    return getData(value, false);
+                    return null;
             }
         } else {
             return null;

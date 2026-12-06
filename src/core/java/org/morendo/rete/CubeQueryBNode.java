@@ -40,9 +40,11 @@ public class CubeQueryBNode extends BaseJoin {
     private Binding[] numericBindings = null;
     private CubeBinding[] measureBindings = null;
     private CubeBinding[] dimensionBindings = null;
+    private final CubeFilters filters;
 
-    public CubeQueryBNode(int id) {
+    public CubeQueryBNode(int id, CubeFilters filters) {
         super(id);
+        this.filters = filters;
     }
 
     public void setNumericBindings(Binding[] bindings) {
@@ -79,7 +81,9 @@ public class CubeQueryBNode extends BaseJoin {
     public void assertLeft(Index linx, Rete engine, WorkingMemory mem) throws AssertException {
         Map<EqHashIndex, Map<?, ?>> leftmem = mem.getBetaLeftMemory(this);
         // first we create the hashIndex and put it in the left memory
-        EqHashIndex eqIndex = NodeUtils.cubeKey(this.binds, this.numericBindings, linx.getFacts());
+        EqHashIndex eqIndex =
+                NodeUtils.cubeKey(
+                        this.binds, this.filters.keys(this.numericBindings), linx.getFacts());
         @SuppressWarnings("unchecked")
         Map<Object, Object> values = (Map<Object, Object>) leftmem.get(eqIndex);
         if (values == null) {
@@ -102,12 +106,8 @@ public class CubeQueryBNode extends BaseJoin {
                 }
             } else {
                 Cube c = (Cube) cubeFact.getObjectInstance();
-                // create the ResultsetFact
-                ResultsetFact rsFact = cubeFact.createResultsetFact(engine);
-                Object[] result = queryCube(linx, c, engine, mem, rsFact);
-                if (result != null && result.length > 0) {
-                    rsFact.setResultsetData(result);
-                    this.executeMeasures(c, engine, mem, rsFact);
+                ResultsetFact rsFact = answer(linx, c, engine, mem);
+                if (rsFact != null) {
                     // cache the ResultsetFact
                     rightmem.addPartialMatch(eqIndex, rsFact, engine);
                     this.propagateAssert(linx.add(rsFact), engine, mem);
@@ -144,14 +144,8 @@ public class CubeQueryBNode extends BaseJoin {
                 ArrayList<?> matchValues = new ArrayList<>(values.values());
                 // get the first match, so we can use it to query the cube
                 Index linx = (Index) matchValues.get(0);
-                // create the ResultsetFact
-                ResultsetFact rsFact = cubeFact.createResultsetFact(engine);
-                // query the cube
-                Object[] result = queryCube(linx, cube, engine, mem, rsFact);
-                if (result != null && result.length > 0) {
-                    // set the result data
-                    rsFact.setResultsetData(result);
-                    this.executeMeasures(cube, engine, mem, rsFact);
+                ResultsetFact rsFact = answer(linx, cube, engine, mem);
+                if (rsFact != null) {
                     // cache the ResultsetFact
                     rightmem.addPartialMatch(eqIndex, rsFact, engine);
                     // iterate over all Index with the given EqHashIndex
@@ -176,7 +170,9 @@ public class CubeQueryBNode extends BaseJoin {
         // Get the Left memory, which is a Map
         Map<?, ?> leftmem = mem.getBetaLeftMemory(this);
         // Create the EqHashIndex
-        EqHashIndex eqIndex = NodeUtils.cubeKey(this.binds, this.numericBindings, linx.getFacts());
+        EqHashIndex eqIndex =
+                NodeUtils.cubeKey(
+                        this.binds, this.filters.keys(this.numericBindings), linx.getFacts());
         // Get the entries matching the EqHashIndex from the Map
         Map<?, ?> entries = (Map<?, ?>) leftmem.get(eqIndex);
         if (entries == null || entries.remove(linx) == null) {
@@ -224,6 +220,21 @@ public class CubeQueryBNode extends BaseJoin {
         // (they used to stay, stale, and a re-assert added a second result per group)
         rightmem.clear();
         this.cubeFact = null;
+    }
+
+    /**
+     * Queries the cube for a tuple: the result with its measures, or null when no row is selected
+     * or a measure's filter refuses it.
+     */
+    private ResultsetFact answer(Index linx, Cube cube, Rete engine, WorkingMemory mem) {
+        ResultsetFact rsFact = cubeFact.createResultsetFact(engine);
+        Object[] rows = queryCube(linx, cube, engine, mem, rsFact);
+        if (rows.length == 0) {
+            return null;
+        }
+        rsFact.setResultsetData(rows);
+        this.executeMeasures(cube, engine, mem, rsFact);
+        return this.filters.accepts(linx.getFacts(), rsFact, engine) ? rsFact : null;
     }
 
     @SuppressWarnings("unchecked")
@@ -291,6 +302,7 @@ public class CubeQueryBNode extends BaseJoin {
                 }
             }
         }
+        this.filters.select(result, c, linx.getFacts(), resultFact, engine);
         if (c.profileQuery()) {
             engine.getProfileStats().endCubeQuery();
         }

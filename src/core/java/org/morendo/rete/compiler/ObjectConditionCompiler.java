@@ -244,7 +244,7 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
      * requires the slot to equal that variable: the equality becomes a bound constraint, which the
      * join tests. The same holds for a query's parameter.
      */
-    private static void addImpliedEqualities(
+    static void addImpliedEqualities(
             ObjectCondition cond,
             Template templ,
             java.util.function.Function<String, Binding> bindings,
