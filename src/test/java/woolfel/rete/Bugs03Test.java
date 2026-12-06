@@ -2061,4 +2061,68 @@ public class Bugs03Test {
                           (printout t (fact-slot-value ?f source) " " (fact-slot-value ?f target) crlf))
                         """));
     }
+
+    // ---- 6.14: lists in a temporal fact; its window in a saved file
+
+    @Test
+    public void assertTemporalTakesAListVariable() {
+        assertEquals(
+                "(a 1 2 c)",
+                run(
+                        """
+                        (deftemplate m (slot a) (multislot items))
+                        (bind ?l (create$ 1 2))
+                        (assert-temporal (m (a z) (items a ?l c)))
+                        (do-for-all-facts ((?f m)) TRUE
+                          (printout t (fact-slot-value ?f items) crlf))
+                        """));
+    }
+
+    @Test
+    public void savedTemporalFactsKeepTheirWindow() throws Exception {
+        Path file = Files.createTempFile("morendo-facts", ".clp");
+        try {
+            String path = file.toString().replace("\\", "/");
+            String evt = "(deftemplate evt (slot a))\n";
+            run(
+                    evt
+                            + """
+                            (assert-temporal (evt (effective-time 5) (expiration-time 4102444800000)
+                              (source "http://x y") (service-type s) (validity 3) (a "long")))
+                            (assert-temporal (evt (expiration-time 1) (a over)))
+                            (assert (evt (a plain)))
+                            (save-facts "%s")
+                            """
+                                    .formatted(path));
+            assertEquals(
+                    """
+                    (evt (a "long") (effective-time 5) (expiration-time 4102444800000) \
+                    (service-type "s") (source "http://x y") (validity 3))
+                    (evt (a over) (effective-time 0) (expiration-time 1))
+                    (evt (a plain))
+                    """,
+                    Files.readString(file).replace("\r\n", "\n"));
+            for (String load : new String[] {"load-facts", "load-stream"}) {
+                Rete engine = new Rete();
+                try {
+                    engine.loadRuleset(
+                            new java.io.ByteArrayInputStream(
+                                    (evt + "(" + load + " \"" + path + "\")")
+                                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    StringBuilder facts = new StringBuilder();
+                    for (Object fact : engine.getDeffacts()) {
+                        if (fact instanceof org.morendo.rete.TemporalFact t) {
+                            facts.append(t.getEffectiveTime()).append('-');
+                            facts.append(t.getExpirationTime()).append(t.getSource()).append(' ');
+                        }
+                    }
+                    assertEquals("5-4102444800000http://x y 0-1 ", facts.toString(), load);
+                } finally {
+                    engine.close();
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
 }

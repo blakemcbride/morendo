@@ -106,6 +106,35 @@ public class TemporalDeffact extends Deffact implements TemporalFact {
         return buf.toString();
     }
 
+    /**
+     * With the window and the other attributes given, so load-facts makes a temporal fact again.
+     */
+    @Override
+    public String toSaveString() {
+        StringBuilder buf = new StringBuilder(super.toSaveString());
+        buf.setLength(buf.length() - 1);
+        save(buf, TemporalFact.EFFECTIVE, this.effectiveTime);
+        save(buf, TemporalFact.EXPIRATION, this.expirationTime);
+        if (this.serviceType != null && !this.serviceType.isEmpty()) {
+            save(buf, TemporalFact.SERVICE_TYPE, this.serviceType);
+        }
+        if (this.sourceURL != null && !this.sourceURL.isEmpty()) {
+            save(buf, TemporalFact.SOURCE, this.sourceURL);
+        }
+        if (this.validity != 0) {
+            save(buf, TemporalFact.VALIDITY, this.validity);
+        }
+        return buf.append(")").toString();
+    }
+
+    /** An attribute a slot of the template hides cannot be given in a file. */
+    private void save(StringBuilder buf, String attribute, Object value) {
+        if (this.deftemplate.getSlot(attribute) == null) {
+            buf.append(" (").append(attribute).append(' ');
+            buf.append(ConversionUtils.formatSlot(value)).append(')');
+        }
+    }
+
     /** the class overrides the method to include the additional attributes. */
     public String toPPString() {
         StringBuilder buf = new StringBuilder();

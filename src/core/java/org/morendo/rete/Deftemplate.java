@@ -382,6 +382,19 @@ public class Deftemplate implements Template, Serializable {
         return newfact;
     }
 
+    /**
+     * The fact of an entry of a data file: a temporal one when it gives a temporal attribute, as
+     * save-facts writes them, and an ordinary one otherwise.
+     */
+    public Deffact loadFact(Object[] data) {
+        for (Object slot : data) {
+            if (isTemporalAttribute(((Slot) slot).getName())) {
+                return (Deffact) createTemporalFact(data, -1);
+            }
+        }
+        return (Deffact) createFact(data, -1);
+    }
+
     public Fact createTemporalFact(Object[] data, long id) {
         BaseSlot[] values = cloneAllSlots();
         long effective = 0;

@@ -88,8 +88,7 @@ public class LoadFactsFunction implements Function {
                             if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
                                 throw new AssertException("no template named " + name);
                             }
-                            Deffact fact =
-                                    (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
+                            Deffact fact = tmpl.loadFact((Object[]) vp[1].getValue());
 
                             engine.assertFact(fact);
                         }
