@@ -52,9 +52,8 @@ public class Round implements Function {
             throw new IllegalArgumentException(getName() + ": expected one number");
         }
         BigDecimal value = Numbers.of(engine, params[0], getName());
-        // the closest integer; exactly between two, toward negative infinity (as CLIPS does,
-        // ceil(x - 0.5)); it used to truncate
-        BigDecimal result = value.subtract(new BigDecimal("0.5")).setScale(0, RoundingMode.CEILING);
+        // the closest integer; exactly between two, away from zero, as CLIPS 6.4 does
+        BigDecimal result = value.setScale(0, RoundingMode.HALF_UP);
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, result));
         return ret;

@@ -18,17 +18,22 @@ package org.morendo.rete.functions;
 
 import org.morendo.messagerouter.CLIPSInterpreter;
 import org.morendo.parser.clips.CLIPSParser;
+import org.morendo.parser.clips.CLIPSParserConstants;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.Token;
 import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.Constants;
+import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.ShellBoundParam;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.functions.string.StringToFieldFunction;
 
 import java.io.StringReader;
 
@@ -68,6 +73,18 @@ public class EvalFunction implements Function {
         try {
             CLIPSParser parser = new CLIPSParser(engine, new StringReader(command));
             CLIPSInterpreter interpreter = new CLIPSInterpreter(engine);
+            Object constant = constant(engine, parser);
+            if (constant != null) {
+                result = new DefaultReturnVector();
+                ((DefaultReturnVector) result)
+                        .addReturnValue(
+                                new DefaultReturnValue(
+                                        constant instanceof Object[]
+                                                ? ValueType.ARRAY
+                                                : ValueType.OBJECT,
+                                        constant));
+                return result;
+            }
             Object expr = null;
             while ((expr = parser.basicExpr()) != null) {
                 result = interpreter.executeCommand(expr);
@@ -76,6 +93,40 @@ public class EvalFunction implements Function {
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
         }
         return result;
+    }
+
+    /**
+     * The value of a text that is a constant or a variable, as in CLIPS (a constant was "not a
+     * recognized command", a variable was printed); null for one that is neither.
+     */
+    private static Object constant(Rete engine, CLIPSParser parser) {
+        Token first = parser.getToken(1);
+        Object value;
+        switch (first.kind) {
+            case CLIPSParserConstants.EOF,
+                    CLIPSParserConstants.LBRACE,
+                    CLIPSParserConstants.UNEXPECTED_CHARACTER -> {
+                return null;
+            }
+            case CLIPSParserConstants.BIND,
+                    CLIPSParserConstants.BIND3,
+                    CLIPSParserConstants.BIND4 -> {
+                ShellBoundParam variable = new ShellBoundParam();
+                variable.setDefglobalName(first.image);
+                value = variable.getValue(engine, ValueType.OBJECT);
+                if (value == null) {
+                    throw new IllegalArgumentException(
+                            "eval: the variable " + first.image + " is not bound");
+                }
+            }
+            default -> value = StringToFieldFunction.field(first.image);
+        }
+        Token next = parser.getToken(2);
+        if (next.kind != CLIPSParserConstants.EOF) {
+            throw new IllegalArgumentException(
+                    "eval: unexpected " + next.image + " after " + first.image);
+        }
+        return value;
     }
 
     public String getName() {

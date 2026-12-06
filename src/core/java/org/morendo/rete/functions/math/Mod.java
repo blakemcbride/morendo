@@ -57,6 +57,10 @@ public class Mod implements Function {
         }
         // the remainder takes the sign of the dividend, as in CLIPS: (mod -7 3) is -1
         BigDecimal result = left.remainder(right);
+        if (left.scale() > 0 || right.scale() > 0) {
+            // a float when either number is one: (mod 1 2.5) is 1.0
+            result = org.morendo.rete.ConversionUtils.toFloat(result);
+        }
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, result));
         return ret;

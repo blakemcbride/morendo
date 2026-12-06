@@ -21,6 +21,15 @@ final class Numbers {
         return toBigDecimal(param.getValue(engine, ValueType.OBJECT), function);
     }
 
+    /** An argument that has to be an integer; a float is an error, whatever its value. */
+    static BigDecimal integer(Rete engine, Parameter param, String function) {
+        BigDecimal value = of(engine, param, function);
+        if (value.scale() > 0) {
+            throw new IllegalArgumentException(function + ": expected an integer, got " + value);
+        }
+        return value;
+    }
+
     static BigDecimal toBigDecimal(Object value, String function) {
         if (value instanceof BigDecimal bd) {
             return bd;

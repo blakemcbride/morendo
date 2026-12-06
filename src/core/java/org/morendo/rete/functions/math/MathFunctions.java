@@ -163,6 +163,10 @@ public class MathFunctions implements FunctionGroup {
         Tanh tanh = new Tanh();
         engine.declareFunction(tanh);
         funcs.add(tanh);
+        for (Function f : MoreTrigonometry.functions()) {
+            engine.declareFunction(f);
+            funcs.add(f);
+        }
         // now we add the functions under alias
         try {
             engine.declareFunction("+", add);

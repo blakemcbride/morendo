@@ -49,15 +49,12 @@ public class Oddp implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         if (params == null || params.length != 1) {
-            throw new IllegalArgumentException(getName() + ": expected one number");
+            throw new IllegalArgumentException(getName() + ": expected one integer");
         }
-        BigDecimal value = Numbers.of(engine, params[0], getName());
+        BigDecimal value = Numbers.integer(engine, params[0], getName());
         // an integer is odd by its remainder, whatever its sign: (oddp -3) is TRUE
         BigDecimal result = value.remainder(BigDecimal.valueOf(2));
-        Boolean eval =
-                value.stripTrailingZeros().scale() <= 0 && result.signum() != 0
-                        ? Boolean.TRUE
-                        : Boolean.FALSE;
+        Boolean eval = result.signum() != 0;
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, eval));
         return ret;

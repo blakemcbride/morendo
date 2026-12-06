@@ -37,27 +37,25 @@ public class Div implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Object result = Boolean.FALSE;
-        if (params != null && params.length >= 2) {
-            try {
-                BigDecimal value = number(engine, params[0]).setScale(0, RoundingMode.DOWN);
-                for (int i = 1; i < params.length; i++) {
-                    BigDecimal divisor = number(engine, params[i]).setScale(0, RoundingMode.DOWN);
-                    value = value.divideToIntegralValue(divisor).setScale(0, RoundingMode.DOWN);
-                }
-                result = value;
-            } catch (ArithmeticException | NumberFormatException e) {
-                engine.writeMessage("div: " + e.getMessage() + System.lineSeparator());
+        if (params == null || params.length < 2) {
+            throw new IllegalArgumentException(getName() + ": expected at least two numbers");
+        }
+        BigDecimal value = integer(engine, params[0]);
+        for (int i = 1; i < params.length; i++) {
+            BigDecimal divisor = integer(engine, params[i]);
+            if (divisor.signum() == 0) {
+                // an error, as in / and mod (it wrote a message and answered FALSE)
+                throw new IllegalArgumentException(getName() + ": division by zero");
             }
+            value = value.divideToIntegralValue(divisor).setScale(0, RoundingMode.DOWN);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        ret.addReturnValue(
-                new DefaultReturnValue(
-                        result instanceof BigDecimal
-                                ? ValueType.BIG_DECIMAL
-                                : ValueType.BOOLEAN_OBJECT,
-                        result));
+        ret.addReturnValue(new DefaultReturnValue(ValueType.BIG_DECIMAL, value));
         return ret;
+    }
+
+    private BigDecimal integer(Rete engine, Parameter param) {
+        return Numbers.of(engine, param, getName()).setScale(0, RoundingMode.DOWN);
     }
 
     static BigDecimal number(Rete engine, Parameter param) {

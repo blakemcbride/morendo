@@ -45,7 +45,7 @@ deftemplate & (deftemplate <name> (slot <name> [(type T)] [(default v)]) | (mult
 duplicate & (duplicate ?<fact> | <id> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed. \\
 echo & (echo <value>+) & Echoes its arguments. \\
 eq & (eq <value>+) & True if all arguments are equal: a string never equals a symbol, and text compares exactly (\fn{(eq "true" "TRUE")} is false). \\
-eval & (eval <string>) & Evaluates CLIPS text held in a string. \\
+eval & (eval <string>) & Evaluates CLIPS text held in a string: calls, or one constant or variable. \\
 exit & (exit) & Closes the engine; the shell then ends. Does not call \fn{System.exit}. \\
 fact-count & (fact-count) & Number of facts in working memory. \\
 fact-existp & (fact-existp <fact> | <id>) & True while the fact is in working memory. \\
@@ -53,7 +53,7 @@ fact-id & (fact-id <id>) & Prints the fact with the given id. \\
 fact-index & (fact-index <fact>) & The id of a bound fact. \\
 fact-relation & (fact-relation <fact> | <id>) & The template name of a fact. \\
 fact-slot-names & (fact-slot-names <fact> | <id>) & The names of the fact's slots, a list. \\
-fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{false} for an unknown fact or slot. \fn{?f:slot} is short for \fn{(fact-slot-value ?f slot)}. \\
+fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{FALSE} for an unknown fact, an error for an unknown slot. \fn{?f:slot} is short for \fn{(fact-slot-value ?f slot)}. \\
 facts & (facts [<template>]* [<start> [<end> [<max>]]]) & Prints working memory: the facts of the named templates, from fact index \fn{start} to \fn{end}, at most \fn{max} of them. \\
 fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations (a negative \fn{n} fires them all); returns the number fired. This is CLIPS's \fn{run}. \\
 focus & (focus [<module>+]) & Without arguments, returns the name of the module in focus; with modules, pushes them so the first is in focus, and returns TRUE. \\
@@ -191,20 +191,23 @@ of arguments and test each adjacent pair.
 {**} & (** <number> <number>+) & Power. \\
 > >= < <= & (> <number> <number>+) & Ordering comparisons. \\
 eq neq & (eq <value>+) & Equality and inequality; \fn{=} and \fn{==} are \fn{eq}, \fn{<>} and \fn{!=} are \fn{neq}. \\
-div & (div <number> <number>+) & Integer division, truncating toward zero. \\
+div & (div <number> <number>+) & Integer division, truncating toward zero; a division by zero is an error, as in \fn{/} and \fn{mod}. \\
 abs & (abs <number>) & Absolute value. \\
 ceil, floor & (ceil <number>) & Rounding up and down. \\
-round, rint & (round <number>) & Round to the nearest integer, a tie toward negative infinity as in CLIPS (\fn{(round 2.5)} is 2); \fn{rint} returns the nearest integral double, a tie to the even one. \\
-mod & (mod <number> <number>) & Remainder. \\
+round, rint & (round <number>) & Round to the nearest integer, a tie away from zero as in CLIPS (\fn{(round 2.5)} is 3); \fn{rint} returns the nearest integral double, a tie to the even one. \\
+mod & (mod <number> <number>) & Remainder, with the sign of the first number; a float when either number is one. \\
 max, min & (max <number>+) & Largest and smallest argument. \\
 sqrt, exp, log, log10 & (sqrt <number>) & Square root, $e^x$, natural and base-10 logarithm. \\
 pi & (pi) & The number $\pi$. \\
 sin, cos, tan & (sin <number>) & Trigonometric functions of an angle in radians (return a double). \\
 asin, acos, atan & (asin <number>) & Inverse trigonometric functions. \\
-sinh, cosh, tanh & (sinh <number>) & Hyperbolic functions. \\
+atan2 & (atan2 <y> <x>) & The angle of the point $(x, y)$. \\
+sinh, cosh, tanh & (sinh <number>) & Hyperbolic functions; \fn{asinh}, \fn{acosh}, \fn{atanh} are their inverses. \\
+sec, csc, cot & (sec <number>) & $1/\cos$, $1/\sin$, $1/\tan$; also \fn{sech}, \fn{csch}, \fn{coth} and the inverses of all six, \fn{asec} to \fn{acoth}. \\
 degrees, radians & (degrees <number>) & Convert radians to degrees and back. \\
+deg-rad, rad-deg, deg-grad, grad-deg & (deg-rad <number>) & CLIPS's conversions between degrees, radians and grads. \\
 const & (const e|pi) & Euler's number or $\pi$. \\
-evenp, oddp & (evenp <integer>) & Parity tests. \\
+evenp, oddp & (evenp <integer>) & Parity tests; a float is an error. \\
 random & (random [<start> <end>]) & Pseudo-random double in $[0,1)$, or an integer between \fn{start} and \fn{end} inclusive. \\
 seed & (seed <integer>) & Restarts the random number generator. \\
 \bottomrule
@@ -249,7 +252,7 @@ str-not-empty & (str-not-empty <s>) & True if \fn{s} is neither \fn{nil} nor emp
 str-cat & (str-cat <value>+) & Concatenates the string form of its arguments. \\
 sub-string & (sub-string <begin> <end> <s>) & Substring by index. \\
 sym-cat & (sym-cat <value>+) & Like \fn{str-cat}; the result is a symbol. \\
-string-to-field & (string-to-field <s>) & The first field of the text as the parser would read it: a number, a quoted string, \fn{TRUE}, \fn{FALSE}, \fn{nil} or a symbol. \\
+string-to-field & (string-to-field <s>) & The first field of the text as the parser would read it: a number, a quoted string, \fn{TRUE}, \fn{FALSE}, \fn{nil} or a symbol; \fn{EOF} when there is none. \\
 format & (format <router> <format> <value>*) & Formats the values with the directives below, writes the text to the router unless it is \fn{nil}, and returns it. \\
 \bottomrule
 \end{longtable}

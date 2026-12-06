@@ -1513,4 +1513,90 @@ public class Bugs03Test {
             assertThrows(RuntimeException.class, () -> format(wrong), wrong);
         }
     }
+
+    // ---- 4.6: arithmetic, eval, string-to-field and slot references as in CLIPS
+
+    @Test
+    public void arithmeticFollowsClips() {
+        assertEquals(
+                "3 -3 4 1 -1 2|3 1.0 1.0 1|TRUE FALSE TRUE",
+                run(
+                        """
+                        (printout t (round 2.5) " " (round -2.5) " " (round 3.5) " " (round 0.5) " "
+                          (round -0.5) " " (round 2.4) crlf)
+                        (printout t (div 7 2) " " (mod 1 2.5) " " (mod 7.0 2) " " (mod 7 2) crlf)
+                        (printout t (evenp 2) " " (oddp 2) " " (oddp -3) crlf)
+                        """));
+        for (String wrong :
+                new String[] {
+                    "(div 1 0)", "(div 7 0.5)", "(div a 2)", "(div 5)", "(evenp 2.0)", "(oddp 2.5)"
+                }) {
+            assertThrows(RuntimeException.class, () -> run("(printout t " + wrong + ")"), wrong);
+        }
+    }
+
+    @Test
+    public void theOtherTrigonometricFunctions() {
+        assertEquals(
+                "1.0 1.850816 1.188395 0.642093|0.648054 0.850918 1.313035|"
+                        + "1.047198 0.523599 0.463648 1.570796|0.881374 1.316958 0.549306|"
+                        + "1.316958 0.481212 0.549306|0.463648 1.570796 57.295780 100.0 90.0",
+                run(
+                        """
+                        (deffunction p (?x) (format nil "%.6f" ?x))
+                        (printout t (sec 0) " " (p (sec 1)) " " (p (csc 1)) " " (p (cot 1)) crlf)
+                        (printout t (p (sech 1)) " " (p (csch 1)) " " (p (coth 1)) crlf)
+                        (printout t (p (asec 2)) " " (p (acsc 2)) " " (p (acot 2)) " " (p (acot 0))
+                          crlf)
+                        (printout t (p (asinh 1)) " " (p (acosh 2)) " " (p (atanh 0.5)) crlf)
+                        (printout t (p (asech 0.5)) " " (p (acsch 2)) " " (p (acoth 2)) crlf)
+                        (printout t (p (atan2 1 2)) " " (p (deg-rad 90)) " " (p (rad-deg 1)) " "
+                          (deg-grad 90) " " (grad-deg 100) crlf)
+                        """));
+        for (String wrong :
+                new String[] {
+                    "(csc 0)",
+                    "(cot (pi))",
+                    "(asec 0.5)",
+                    "(acoth 1)",
+                    "(atanh 1)",
+                    "(acosh 0)",
+                    "(atan2 0 0)",
+                    "(atan2 1)",
+                    "(sec)"
+                }) {
+            assertThrows(RuntimeException.class, () -> run("(printout t " + wrong + ")"), wrong);
+        }
+    }
+
+    @Test
+    public void evalOfAConstantOrAVariable() {
+        assertEquals(
+                "abc 1 -5 1.5 a b TRUE nil 3|[7] [(a b)]|EOF EOF a",
+                run(
+                        """
+                        (defglobal ?*g* = 7)
+                        (bind ?l (create$ a b))
+                        (printout t (eval "abc") " " (eval "1") " " (eval "-5") " " (eval "1.5") " "
+                          (eval "\\"a b\\"") " " (eval "TRUE") " " (eval "nil") " " (eval "(+ 1 2)")
+                          crlf)
+                        (printout t "[" (eval "?*g*") "] [" (eval "?l") "]" crlf)
+                        (printout t (string-to-field "") " " (string-to-field "  ") " "
+                          (string-to-field "a b") crlf)
+                        """));
+        assertThrows(RuntimeException.class, () -> run("(eval \"a b\")"));
+        assertThrows(RuntimeException.class, () -> run("(eval \"?unbound\")"));
+    }
+
+    @Test
+    public void referenceToAnUnknownSlotIsAnError() {
+        String facts = "(deftemplate a (slot x))\n(assert (a (x 1)))\n";
+        assertEquals("TRUE", run(facts + "(printout t (any-factp ((?f a)) (eq ?f:x 1)))"));
+        assertThrows(
+                RuntimeException.class,
+                () -> run(facts + "(printout t (any-factp ((?f a)) (eq ?f:zz 1)))"));
+        assertThrows(
+                RuntimeException.class, () -> run(facts + "(printout t (fact-slot-value 2 zz))"));
+        assertEquals("FALSE", run(facts + "(printout t (fact-slot-value 99 x))"));
+    }
 }

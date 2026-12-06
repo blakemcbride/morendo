@@ -41,12 +41,18 @@ public class FactSlotValueFunction implements Function {
         if (fact != null) {
             String slot = String.valueOf(params[1].getValue(engine, ValueType.STRING));
             int column = fact.getDeftemplate().getColumnIndex(slot);
-            if (column >= 0) {
-                Object value = fact.getSlotValue(column);
-                ValueType type = value instanceof Object[] ? ValueType.ARRAY : ValueType.OBJECT;
-                ret.addReturnValue(new DefaultReturnValue(type, value));
-                return ret;
+            if (column < 0) {
+                // an error, as in CLIPS (it was FALSE, so ?f:wrong made a query find nothing)
+                throw new IllegalArgumentException(
+                        "the template "
+                                + fact.getDeftemplate().getName()
+                                + " has no slot named "
+                                + slot);
             }
+            Object value = fact.getSlotValue(column);
+            ValueType type = value instanceof Object[] ? ValueType.ARRAY : ValueType.OBJECT;
+            ret.addReturnValue(new DefaultReturnValue(type, value));
+            return ret;
         }
         ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
         return ret;
@@ -61,7 +67,7 @@ public class FactSlotValueFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(fact-slot-value <fact> <slot>)\n the value of a slot; false for an unknown fact"
-                + " or slot.";
+        return "(fact-slot-value <fact> <slot>)\n the value of a slot; false for an unknown"
+                + " fact.";
     }
 }

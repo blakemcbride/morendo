@@ -4,7 +4,7 @@
 (bind ?f (assert (item (name "a") (price 5) (tags x y))))
 (printout t (fact-slot-value ?f name) " " (fact-slot-value ?f price) " " (fact-slot-value ?f tags) crlf)
 (printout t (fact-relation ?f) " " (fact-index ?f) " " (fact-existp ?f) " " (fact-existp 99) crlf)
-(printout t (fact-slot-value 2 name) " " (fact-slot-value ?f missing) crlf)
+(printout t (fact-slot-value 2 name) " " (fact-slot-value 99 name) crlf)
 (defrule show
   ?f <- (item (name ?n))
 =>
