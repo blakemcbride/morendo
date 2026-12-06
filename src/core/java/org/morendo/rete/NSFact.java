@@ -134,6 +134,10 @@ public class NSFact implements Fact, Serializable {
         return this.timeStamp;
     }
 
+    public void renewTimeStamp() {
+        this.timeStamp = System.currentTimeMillis();
+    }
+
     /** clear will set all the references to null. this makes sure objects are GC. */
     public void clear() {
         this.slots = null;

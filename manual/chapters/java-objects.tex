@@ -228,10 +228,9 @@ hand. The service module (Chapter~\ref{ch:embedding}) loads macros this
 way for every class listed in its configuration.
 
 \begin{caution}
-In this version loaded macros make no difference to matching: shadow
-facts, and objects asserted without a shadow copy, are still read by
-reflection. \fn{use-macro} also answers \fn{true} when the classes are
-missing.
+The macros of a class are used only when those of every property are
+found; otherwise the engine goes on reading the objects by reflection, and
+\fn{use-macro} still answers \fn{true}.
 \end{caution}
 
 \section{Objects that are not beans}

@@ -10,6 +10,8 @@ import java.beans.PropertyDescriptor;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.Method;
 
 public class MacroGenerator {
 
@@ -44,13 +46,13 @@ public class MacroGenerator {
                     prop,
                     packagename,
                     formattedClassname,
-                    defclass.getClassObject().getName());
+                    defclass.getClassObject().getCanonicalName());
             generateWriteMacro(
                     writebuf,
                     prop,
                     packagename,
                     formattedClassname,
-                    defclass.getClassObject().getName());
+                    defclass.getClassObject().getCanonicalName());
 
             // write the classes
             writeClass(readbuf, readClass);
@@ -78,24 +80,27 @@ public class MacroGenerator {
         writeTabs(buf);
         buf.append("public " + readName + "() {}" + Constants.LINEBREAK);
         buf.append(Constants.LINEBREAK);
-        generateReadMethod(buf, castClassName, className);
+        generateReadMethod(buf, castClassName, property.getReadMethod());
         // end body of the class
         popTab();
         writeTabs(buf);
         buf.append("}" + Constants.LINEBREAK);
     }
 
-    public void generateReadMethod(StringBuilder buf, String castClassName, String propertyName) {
+    /** The getter by its own name, isZ() for a boolean (it was always getZ()); null for none. */
+    public void generateReadMethod(StringBuilder buf, String castClassName, Method getter) {
         writeTabs(buf);
         buf.append("public Object getProperty(Object instance) {" + Constants.LINEBREAK);
         pushTab();
         writeTabs(buf);
         buf.append(
-                "return (("
-                        + castClassName
-                        + ")instance).get"
-                        + propertyName
-                        + "();"
+                (getter == null
+                                ? "return null;"
+                                : "return (("
+                                        + castClassName
+                                        + ")instance)."
+                                        + getter.getName()
+                                        + "();")
                         + Constants.LINEBREAK);
         popTab();
         writeTabs(buf);
@@ -122,46 +127,40 @@ public class MacroGenerator {
         writeTabs(buf);
         buf.append("public " + writeName + "() {}" + Constants.LINEBREAK);
         buf.append(Constants.LINEBREAK);
-        generateWriteMethod(
-                buf, castClassName, className, property.getReadMethod().getReturnType());
+        generateWriteMethod(buf, castClassName, property);
         // end body of the class
         popTab();
         writeTabs(buf);
         buf.append("}" + Constants.LINEBREAK);
     }
 
+    /** The setter; a property without one refuses the value (its set method did not compile). */
     public void generateWriteMethod(
-            StringBuilder buf, String castClassName, String propertyName, Class<?> propertyType) {
+            StringBuilder buf, String castClassName, PropertyDescriptor property) {
         writeTabs(buf);
         buf.append(
                 "public void setProperty(Object instance, Object value) {" + Constants.LINEBREAK);
         pushTab();
         writeTabs(buf);
-        buf.append("((" + castClassName + ")instance).set" + propertyName + "(");
-        // check the type
-        buf.append("(" + formattedPropertyType(propertyType) + ")value");
-        buf.append(");" + Constants.LINEBREAK);
+        Method setter = property.getWriteMethod();
+        if (setter == null) {
+            buf.append(
+                    "throw new IllegalArgumentException(\"property "
+                            + property.getName()
+                            + " cannot be written\");");
+        } else {
+            buf.append("((" + castClassName + ")instance)." + setter.getName() + "(");
+            buf.append("(" + formattedPropertyType(property.getPropertyType()) + ")value);");
+        }
+        buf.append(Constants.LINEBREAK);
         popTab();
         writeTabs(buf);
         buf.append("}" + Constants.LINEBREAK);
     }
 
+    /** The type as a source names it, a primitive one by the class of its boxed values. */
     protected String formattedPropertyType(Class<?> propertyType) {
-        if (propertyType.getName() == "int") {
-            return "Integer";
-        } else if (propertyType.getName() == "short") {
-            return "Short";
-        } else if (propertyType.getName() == "float") {
-            return "Float";
-        } else if (propertyType.getName() == "long") {
-            return "Long";
-        } else if (propertyType.getName() == "double") {
-            return "Double";
-        } else if (propertyType.getName() == "boolean") {
-            return "Boolean";
-        } else {
-            return propertyType.getTypeName();
-        }
+        return MethodType.methodType(propertyType).wrap().returnType().getCanonicalName();
     }
 
     public void writeTabs(StringBuilder buf) {

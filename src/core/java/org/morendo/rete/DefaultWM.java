@@ -893,10 +893,16 @@ public class DefaultWM implements WorkingMemory {
                 // and of the same template, whichever module is in focus: a cube's was looked up by
                 // name in the focus module, and the cube lost its fact when another module was
                 Template templ = old.getDeftemplate();
-                ft =
-                        temporal
-                                ? templ.createTemporalFact(data, dc, fid)
-                                : templ.createFact(data, dc, fid);
+                if (old instanceof NSFact) {
+                    // without a shadow copy still (it got one)
+                    Deftemplate dft = (Deftemplate) templ;
+                    ft = new NSFact(dft, dc, data, dft.getAllSlots(), fid);
+                } else {
+                    ft =
+                            temporal
+                                    ? templ.createTemporalFact(data, dc, fid)
+                                    : templ.createFact(data, dc, fid);
+                }
                 if (old instanceof TemporalFact o && ft instanceof TemporalFact n) {
                     n.setEffectiveTime(o.getEffectiveTime());
                     n.setExpirationTime(o.getExpirationTime());

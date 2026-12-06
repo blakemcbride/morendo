@@ -24,6 +24,11 @@ public class GenerateMacroFunction implements Function {
             for (int idx = 0; idx < params.length; idx++) {
                 String classname = params[idx].getStringValue();
                 Defclass defclass = engine.findDefclassByName(classname);
+                if (defclass == null) {
+                    // as use-macro (it threw NullPointerException)
+                    throw new IllegalArgumentException(
+                            "generate-macro: no class " + classname + " is declared");
+                }
                 generator.generateMacros(defclass, engine.getCurrentFocus());
             }
             generate = Boolean.TRUE;

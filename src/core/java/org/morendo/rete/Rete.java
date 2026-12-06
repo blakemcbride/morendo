@@ -1767,7 +1767,11 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 List.of(this.workingMem.getStaticFacts(), this.workingMem.getDynamicFacts())) {
             for (Map.Entry<Object, Object> entry : new ArrayList<>(objects.entrySet())) {
                 if (objects.get(entry.getKey()) == entry.getValue()) {
-                    this.workingMem.assertFact((Fact) entry.getValue());
+                    Fact fact = (Fact) entry.getValue();
+                    // as fresh as the deffacts' facts (a temporal window counted from the first
+                    // assert)
+                    fact.renewTimeStamp();
+                    this.workingMem.assertFact(fact);
                 }
             }
         }
@@ -1862,6 +1866,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 itr = facts.iterator();
                 while (itr.hasNext()) {
                     Fact ft = (Fact) itr.next();
+                    ft.renewTimeStamp();
                     this.workingMem.assertFact(ft);
                 }
             } catch (RetractException e) {

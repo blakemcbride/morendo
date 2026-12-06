@@ -22,6 +22,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.morendo.rete.Constants;
+import org.morendo.rete.Fact;
+import org.morendo.rete.NSFact;
 import org.morendo.rete.Rete;
 import org.morendo.rete.TemporalFact;
 import org.morendo.rete.exception.AssertException;
@@ -29,14 +33,22 @@ import org.morendo.rete.exception.AssertException;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+
+import javax.tools.ToolProvider;
 
 /** Java objects as facts (Bugs-03 5). */
 public class Bugs03BeanTest {
@@ -530,6 +542,193 @@ public class Bugs03BeanTest {
                     () -> engine.assertTemporalObject(new Bean(), "bean", from, from, true));
         } finally {
             engine.close();
+        }
+    }
+
+    // ---- 5.7: objects without a shadow fact, reset, definstance and macros
+
+    public static class Plain {
+
+        private String name = "none";
+        private int age;
+        private boolean z;
+        private byte small;
+        private String[] tags = {};
+
+        public String getName() {
+            return this.name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public int getAge() {
+            return this.age;
+        }
+
+        public void setAge(int age) {
+            this.age = age;
+        }
+
+        public boolean isZ() {
+            return this.z;
+        }
+
+        public void setZ(boolean z) {
+            this.z = z;
+        }
+
+        public byte getSmall() {
+            return this.small;
+        }
+
+        public void setSmall(byte small) {
+            this.small = small;
+        }
+
+        public String[] getTags() {
+            return this.tags;
+        }
+
+        public void setTags(String[] tags) {
+            this.tags = tags;
+        }
+
+        /** No setter. */
+        public String getKind() {
+            return "plain";
+        }
+    }
+
+    @Test
+    public void modifyObjectKeepsAFactWithoutAShadow() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Plain.class, "plain");
+            Plain plain = new Plain();
+            engine.assertObject(plain, "plain", false, false);
+            assertTrue(engine.getFactById(2) instanceof NSFact);
+            plain.setAge(7);
+            engine.modifyObject(plain);
+            assertTrue(engine.getFactById(2) instanceof NSFact);
+            // read from the object itself
+            plain.setAge(8);
+            assertEquals("8", run(engine, "(printout t (fact-slot-value 2 age))"));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void resetRenewsTheTimeOfAnObject() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Plain.class, "plain");
+            engine.assertObject(new Plain(), "plain", true, true);
+            engine.assertObject(new Plain(), "plain", false, false);
+            long asserted = System.currentTimeMillis();
+            while (System.currentTimeMillis() <= asserted) {
+                Thread.sleep(1);
+            }
+            run(engine, "(reset)");
+            int objects = 0;
+            for (Fact fact : engine.getAllFacts()) {
+                if (fact.getObjectInstance() instanceof Plain) {
+                    objects++;
+                    assertTrue(fact.timeStamp() > asserted);
+                }
+            }
+            assertEquals(2, objects);
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void definstanceEvaluatesTheProperties() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Plain.class, "plain");
+            String name = Plain.class.getName();
+            assertEquals(
+                    "x 3 TRUE (\"a\" \"b\")",
+                    run(
+                            engine,
+                            """
+                            (bind ?n x)
+                            (definstance (CLASS (name ?n) (age (+ 1 2)) (z TRUE) (tags a b)) plain)
+                            (do-for-all-facts ((?p plain)) TRUE
+                              (printout t ?p:name " " ?p:age " " ?p:z " " ?p:tags))
+                            """
+                                    .replace("CLASS", name)));
+            for (String wrong : new String[] {"(nme x)", "(age x)", "(kind x)", "(name)"}) {
+                assertThrows(
+                        RuntimeException.class,
+                        () -> run(engine, "(definstance (" + name + " " + wrong + ") plain)"),
+                        wrong);
+            }
+        } finally {
+            engine.close();
+        }
+    }
+
+    /** Where a class was loaded from; the launcher has a class path of its own. */
+    private static Path location(Class<?> type) throws Exception {
+        return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI());
+    }
+
+    @Test
+    public void generatedMacrosCompileAndWork(@TempDir Path dir) throws Exception {
+        String old = System.getProperty(Constants.WORKING_DIRECTORY_PROPERTY);
+        System.setProperty(Constants.WORKING_DIRECTORY_PROPERTY, dir.toString());
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Plain.class, "plain");
+            run(engine, "(generate-macro " + Plain.class.getName() + ")");
+            List<String> arguments = new ArrayList<>(List.of("-cp"));
+            arguments.add(location(Rete.class) + File.pathSeparator + location(Plain.class));
+            try (Stream<Path> files = Files.walk(dir)) {
+                files.filter(f -> f.toString().endsWith(".java"))
+                        .forEach(f -> arguments.add(f.toString()));
+            }
+            assertEquals(2 + 2 * 6, arguments.size());
+            // a mark that shows the macro is what reads the property
+            for (String file : arguments) {
+                if (file.endsWith("ReadKind.java")) {
+                    Path kind = Path.of(file);
+                    Files.writeString(
+                            kind, Files.readString(kind).replace("getKind()", "getKind() + \"!\""));
+                }
+            }
+            ByteArrayOutputStream errors = new ByteArrayOutputStream();
+            int rc =
+                    ToolProvider.getSystemJavaCompiler()
+                            .run(null, null, errors, arguments.toArray(new String[0]));
+            assertEquals(0, rc, errors.toString(StandardCharsets.UTF_8));
+            run(engine, "(use-macro " + Plain.class.getName() + ")");
+            Plain plain = new Plain();
+            engine.assertObject(plain, "plain", false, true);
+            assertEquals(
+                    "TRUE 5 plain!",
+                    run(
+                            engine,
+                            """
+                            (modify 2 (z TRUE) (small 5) (tags q))
+                            (do-for-all-facts ((?p plain)) TRUE
+                              (printout t ?p:z " " ?p:small " " ?p:kind))
+                            """));
+            assertTrue(plain.isZ());
+            assertArrayEquals(new String[] {"q"}, plain.getTags());
+            assertThrows(RuntimeException.class, () -> run(engine, "(modify 2 (kind other))"));
+            assertThrows(RuntimeException.class, () -> run(engine, "(generate-macro no.Such)"));
+        } finally {
+            engine.close();
+            if (old == null) {
+                System.clearProperty(Constants.WORKING_DIRECTORY_PROPERTY);
+            } else {
+                System.setProperty(Constants.WORKING_DIRECTORY_PROPERTY, old);
+            }
         }
     }
 }

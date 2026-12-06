@@ -466,6 +466,11 @@ public class Deffact implements Fact {
         return this.timeStamp;
     }
 
+    /** The fact is asserted again: a temporal window counts from now. */
+    public void renewTimeStamp() {
+        this.timeStamp = System.currentTimeMillis();
+    }
+
     /**
      * the current implementation only compares the values, since the slot names are equal. It would
      * be a waste of time to compare the slot names. The exception to the case is when a deftemplate

@@ -16,8 +16,6 @@
  */
 package org.morendo.rete.functions.java;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
@@ -31,9 +29,10 @@ import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.exception.AssertException;
 
-import java.lang.reflect.InvocationTargetException;
-import java.math.BigDecimal;
-import java.math.BigInteger;
+import java.beans.PropertyDescriptor;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * @author Peter Lin
@@ -43,8 +42,6 @@ public class DefinstanceFunction implements Function {
 
     /** */
     public static final String DEFINSTANCE = "definstance";
-
-    private Logger log = LogManager.getLogger(DefinstanceFunction.class);
 
     public DefinstanceFunction() {
         super();
@@ -63,50 +60,14 @@ public class DefinstanceFunction implements Function {
                 // not (class (property value)...) but a call that gives the object, (new class)
                 instance = call.getValue(engine, ValueType.OBJECT);
             } else if (params[0] instanceof FunctionParam2) {
-                FunctionParam2 func = (FunctionParam2) params[0];
-                String classname = func.getFunctionName();
-                try {
-                    Defclass defclass = engine.findDefclassByName(classname);
-                    if (defclass != null) {
-                        instance = defclass.getClassObject().getDeclaredConstructor().newInstance();
-                        Parameter[] parameters = func.getParameters();
-                        for (int idx = 0; idx < parameters.length; idx++) {
-                            if (parameters[idx] instanceof FunctionParam2) {
-                                FunctionParam2 fp = (FunctionParam2) parameters[idx];
-                                String slotname = fp.getFunctionName();
-                                ValueParam paramVal = (ValueParam) fp.getParameters()[0];
-                                Class<?> returnType =
-                                        defclass.getReadMethod(slotname).getReturnType();
-                                Object value = getTypedValue(paramVal, returnType);
-                                defclass.getWriteMethod(slotname)
-                                        .invoke(instance, new Object[] {value});
-                            }
-                        }
-                    }
-                } catch (InstantiationException
-                        | IllegalAccessException
-                        | IllegalArgumentException
-                        | InvocationTargetException
-                        | NoSuchMethodException
-                        | SecurityException e) {
-                    log.debug(e.toString(), e);
-                }
+                instance = build(engine, (FunctionParam2) params[0]);
             } else if (params[0] instanceof BoundParam) {
                 instance = ((BoundParam) params[0]).getValue(engine, ValueType.OBJECT);
             } else if (params[0] instanceof ValueParam) {
                 String classname = params[0].getStringValue();
                 Defclass defclass = engine.findDefclassByName(classname);
                 if (defclass != null) {
-                    try {
-                        instance = defclass.getClassObject().getDeclaredConstructor().newInstance();
-                    } catch (InstantiationException
-                            | IllegalAccessException
-                            | IllegalArgumentException
-                            | InvocationTargetException
-                            | NoSuchMethodException
-                            | SecurityException e) {
-                        log.debug(e.toString(), e);
-                    }
+                    instance = newInstance(defclass);
                 }
             }
             String template = null;
@@ -134,25 +95,72 @@ public class DefinstanceFunction implements Function {
         return ret;
     }
 
-    protected Object getTypedValue(ValueParam param, Class<?> clzz) {
-        if (clzz == String.class) {
-            return param.getStringValue();
-        } else if (clzz == int.class || clzz == Integer.class) {
-            return Integer.valueOf(param.getIntValue());
-        } else if (clzz == short.class || clzz == Short.class) {
-            return Short.valueOf(param.getShortValue());
-        } else if (clzz == float.class || clzz == Float.class) {
-            return Float.valueOf(param.getFloatValue());
-        } else if (clzz == long.class || clzz == Long.class) {
-            return Long.valueOf(param.getLongValue());
-        } else if (clzz == double.class || clzz == Double.class) {
-            return Double.valueOf(param.getDoubleValue());
-        } else if (clzz == BigDecimal.class) {
-            return param.getBigDecimalValue();
-        } else if (clzz == BigInteger.class) {
-            return param.getBigIntegerValue();
-        } else {
-            return org.morendo.rete.Symbol.toJava(param.getValue());
+    /** The object of (class (property value)...); a value may be a call or a variable. */
+    private static Object build(Rete engine, FunctionParam2 spec) {
+        Defclass defclass = engine.findDefclassByName(spec.getFunctionName());
+        Object instance = newInstance(defclass);
+        Parameter[] properties = spec.getParameters();
+        for (int idx = 0; properties != null && idx < properties.length; idx++) {
+            if (!(properties[idx] instanceof FunctionParam2 property)) {
+                throw new IllegalArgumentException(
+                        "definstance: expected (property value) after " + spec.getFunctionName());
+            }
+            defclass.setFieldValue(
+                    column(defclass, property.getFunctionName()),
+                    instance,
+                    value(engine, property));
+        }
+        return instance;
+    }
+
+    /** The one value of a property, or several as a list, lists among them spliced in. */
+    private static Object value(Rete engine, FunctionParam2 property) {
+        Parameter[] params = property.getParameters();
+        if (params == null || params.length == 0) {
+            throw new IllegalArgumentException(
+                    "definstance: no value for the property " + property.getFunctionName());
+        }
+        List<Object> values = new ArrayList<>();
+        for (Parameter param : params) {
+            if (param instanceof FunctionParam2 call) {
+                call.setEngine(engine);
+            }
+            Object value = param.getValue(engine, ValueType.OBJECT);
+            if (params.length == 1) {
+                return value;
+            } else if (value instanceof Object[] list) {
+                values.addAll(Arrays.asList(list));
+            } else {
+                values.add(value);
+            }
+        }
+        return values.toArray();
+    }
+
+    private static int column(Defclass defclass, String property) {
+        PropertyDescriptor[] properties = defclass.getPropertyDescriptors();
+        for (int idx = 0; idx < properties.length; idx++) {
+            if (properties[idx].getName().equals(property)) {
+                return idx;
+            }
+        }
+        throw new IllegalArgumentException(
+                "definstance: "
+                        + defclass.getClassObject().getName()
+                        + " has no property "
+                        + property);
+    }
+
+    private static Object newInstance(Defclass defclass) {
+        try {
+            return defclass.getClassObject().getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException(
+                    "definstance: cannot make a "
+                            + defclass.getClassObject().getName()
+                            + ": "
+                            + (e.getCause() == null ? e : e.getCause()),
+                    e);
         }
     }
 

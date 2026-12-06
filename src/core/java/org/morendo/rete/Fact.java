@@ -85,6 +85,9 @@ public interface Fact extends Serializable {
      */
     long timeStamp();
 
+    /** Sets the time stamp to now, for a fact that a reset asserts again. */
+    default void renewTimeStamp() {}
+
     /**
      * The change (Rete.changeClock()) that last asserted or modified the fact: a modified fact is
      * as recent as a new one, though it keeps its id. The depth strategy orders one change's
