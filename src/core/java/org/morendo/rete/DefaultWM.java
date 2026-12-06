@@ -183,14 +183,19 @@ public class DefaultWM implements WorkingMemory {
             if (this.watchFact) {
                 engine.writeMessage("==> " + fact.toFactString() + Constants.LINEBREAK, "t");
             }
-            if (this.profileAssert) {
-                this.assertFactWProfile(f);
-            } else {
-                this.root.assertObject(f, engine, this);
+            engine.beginChange();
+            try {
+                if (this.profileAssert) {
+                    this.assertFactWProfile(f);
+                } else {
+                    this.root.assertObject(f, engine, this);
+                }
+                engine.fireEngineEvent(
+                        new EngineEvent(this, EngineEvent.Kind.ASSERT, null, new Fact[] {f}));
+                engine.flushPendingRetracts();
+            } finally {
+                engine.endChange();
             }
-            engine.fireEngineEvent(
-                    new EngineEvent(this, EngineEvent.Kind.ASSERT, null, new Fact[] {f}));
-            engine.flushPendingRetracts();
         } else {
             f.resetID((Fact) this.deffactMap.get(fact.equalityIndex()));
         }
@@ -328,10 +333,13 @@ public class DefaultWM implements WorkingMemory {
      * @throws AssertException
      */
     public void assertObjects(List<?> objs) throws AssertException {
-        Iterator<?> itr = objs.iterator();
-        while (itr.hasNext()) {
-            Object fact = itr.next();
-            assertObject(fact, null, false, true);
+        engine.beginChange();
+        try {
+            for (Object fact : objs) {
+                assertObject(fact, null, false, true);
+            }
+        } finally {
+            engine.endChange();
         }
     }
 
@@ -835,16 +843,21 @@ public class DefaultWM implements WorkingMemory {
             }
             String tname = ft.getDeftemplate().getName();
             long fid = ft.getFactId();
-            this.retractFact(ft);
-            // create a new fact with the same ID, in the same time window
-            Fact old = ft;
-            ft = createFact(data, dc, tname, fid, temporal);
-            if (old instanceof TemporalFact o && ft instanceof TemporalFact n) {
-                n.setEffectiveTime(o.getEffectiveTime());
-                n.setExpirationTime(o.getExpirationTime());
+            engine.beginChange();
+            try {
+                this.retractFact(ft);
+                // create a new fact with the same ID, in the same time window
+                Fact old = ft;
+                ft = createFact(data, dc, tname, fid, temporal);
+                if (old instanceof TemporalFact o && ft instanceof TemporalFact n) {
+                    n.setEffectiveTime(o.getEffectiveTime());
+                    n.setExpirationTime(o.getExpirationTime());
+                }
+                objects.put(data, ft);
+                this.assertFact(ft);
+            } finally {
+                engine.endChange();
             }
-            objects.put(data, ft);
-            this.assertFact(ft);
         }
     }
 
@@ -904,16 +917,21 @@ public class DefaultWM implements WorkingMemory {
         if (watchFact) {
             engine.writeMessage("<== " + fact.toFactString() + Constants.LINEBREAK, "t");
         }
-        if (this.profileRetract) {
-            this.retractFactWProfile(fact);
-        } else {
-            this.root.retractObject(fact, engine, this);
+        engine.beginChange();
+        try {
+            if (this.profileRetract) {
+                this.retractFactWProfile(fact);
+            } else {
+                this.root.retractObject(fact, engine, this);
+            }
+            engine.fireEngineEvent(
+                    new EngineEvent(this, EngineEvent.Kind.RETRACT, null, new Fact[] {fact}));
+            // a no-agenda rule the retract made true fires now, as after an assert (it used to
+            // wait for the next assert or fire)
+            engine.flushPendingRetracts();
+        } finally {
+            engine.endChange();
         }
-        engine.fireEngineEvent(
-                new EngineEvent(this, EngineEvent.Kind.RETRACT, null, new Fact[] {fact}));
-        // a no-agenda rule the retract made true fires now, as after an assert (it used to
-        // wait for the next assert or fire)
-        engine.flushPendingRetracts();
     }
 
     /**

@@ -80,6 +80,14 @@ public class Binding2 extends Binding {
         this.queryValue = value;
     }
 
+    /**
+     * As {@link #evaluate(Fact[], Fact, Rete)} in a rule's network, where an error is kept for the
+     * end of the change and answers {@code onError}.
+     */
+    boolean matches(Fact[] left, Fact right, Rete engine, boolean onError) {
+        return engine.matches(() -> evaluate(left, right, engine), onError);
+    }
+
     public boolean evaluate(Fact[] left, Fact right, Rete engine) {
         if (this.function != null) {
             Fact[] facts = new Fact[left.length + 1];

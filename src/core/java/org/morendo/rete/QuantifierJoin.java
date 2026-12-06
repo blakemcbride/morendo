@@ -39,7 +39,7 @@ public abstract class QuantifierJoin extends BaseJoin {
         for (Binding bnd : this.binds) {
             boolean ok =
                     bnd instanceof Binding2 b2
-                            ? b2.evaluate(left, right, engine)
+                            ? b2.matches(left, right, engine, false)
                             : bnd.evaluate(left, right);
             if (!ok) {
                 return false;

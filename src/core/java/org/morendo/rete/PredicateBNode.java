@@ -168,7 +168,7 @@ public class PredicateBNode extends BaseJoin {
         for (int idx = 0; idx < this.binds.length; idx++) {
             Binding bnd = binds[idx];
             if (bnd instanceof Binding2 binding2) {
-                eval = (binding2).evaluate(leftlist, right, engine);
+                eval = binding2.matches(leftlist, right, engine, false);
             } else {
                 eval = bnd.evaluate(leftlist, right);
             }

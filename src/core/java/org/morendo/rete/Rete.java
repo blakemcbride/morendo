@@ -417,6 +417,74 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         return false;
     }
 
+    /** The errors met while matching, of the change being made. */
+    private static final class MatchErrors {
+        /** How many changes are open, one inside the other. */
+        private int depth = 0;
+
+        private @Nullable Throwable first = null;
+    }
+
+    private MatchErrors matchErrors = new MatchErrors();
+
+    /**
+     * Opens a change: an assert, a retract, or several that belong together (a modify, a reset, a
+     * rule's definition). An expression that fails while facts are matched is false for that match
+     * and the change goes on to its end, so that every rule sees the same facts; {@link
+     * #endChange()} then throws the first error. (The error used to stop the fact half-way: rules
+     * after the failing one never saw it, and a not of it still held.) Always followed by endChange
+     * in a finally block.
+     */
+    public void beginChange() {
+        this.matchErrors.depth++;
+    }
+
+    /** Closes a change; the outermost one throws the first error its matching met. */
+    public void endChange() {
+        MatchErrors errors = this.matchErrors;
+        if (--errors.depth == 0 && errors.first != null) {
+            Throwable first = errors.first;
+            errors.first = null;
+            if (first instanceof Error error) {
+                throw error;
+            }
+            throw (RuntimeException) first;
+        }
+    }
+
+    /**
+     * Evaluates an expression of a rule's conditions: an error is kept for the end of the change
+     * and the answer is then {@code onError}.
+     */
+    boolean matches(java.util.function.BooleanSupplier expression, boolean onError) {
+        try {
+            return expression.getAsBoolean();
+        } catch (RuntimeException | StackOverflowError e) {
+            if (this.matchErrors.depth == 0) {
+                throw e;
+            }
+            if (this.matchErrors.first == null) {
+                this.matchErrors.first = e;
+            }
+            return onError;
+        }
+    }
+
+    /** Runs a rule's actions, whose changes are their own and not part of the one being made. */
+    private void execute(Activation act) throws ExecuteException {
+        MatchErrors outer = this.matchErrors;
+        this.matchErrors = new MatchErrors();
+        this.pushScope(act.getRule());
+        try {
+            this.addRuleFired(act.getRule());
+            act.executeActivation(this);
+            act.clear();
+        } finally {
+            this.popScope();
+            this.matchErrors = outer;
+        }
+    }
+
     /** While true (reset retracting every fact), no-agenda rules do not fire. */
     private boolean firingSuspended = false;
 
@@ -491,15 +559,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                         if (this.workingMem.watchRules()) {
                             this.writeMessage("==> fire: " + actv.toPPString() + "\r\n", "t");
                         }
-                        // we push the rule into the scope
-                        this.pushScope(actv.getRule());
-                        try {
-                            this.addRuleFired(actv.getRule());
-                            actv.executeActivation(this);
-                            actv.clear();
-                        } finally {
-                            this.popScope();
-                        }
+                        execute(actv);
                         this.firingcount++;
                     } catch (ExecuteException e) {
                         log.debug(e.toString(), e);
@@ -529,14 +589,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 this.writeMessage("==> fire: " + act.toPPString() + "\r\n", "t");
             }
             try {
-                this.pushScope(act.getRule());
-                try {
-                    this.addRuleFired(act.getRule());
-                    act.executeActivation(this);
-                    act.clear();
-                } finally {
-                    this.popScope();
-                }
+                execute(act);
                 this.firingcount++;
             } catch (ExecuteException e) {
                 log.debug(e.toString(), e);
@@ -1534,8 +1587,13 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     public void modifyFact(Fact old, Fact newfact) throws RetractException, AssertException {
-        retractFact(old);
-        assertFact(newfact);
+        beginChange();
+        try {
+            retractFact(old);
+            assertFact(newfact);
+        } finally {
+            endChange();
+        }
     }
 
     // -------------- method for reseting the rule engine ----------------- //
@@ -1550,54 +1608,64 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * patterns, a leading not or test) are activated again.
      */
     public void renewInitialFact() {
-        for (Fact fact : new ArrayList<>(getAllFacts())) {
-            if (fact.getDeftemplate() instanceof InitialFact) {
-                try {
-                    this.workingMem.retractFact(fact);
-                } catch (RetractException e) {
-                    log.debug(e.toString(), e);
+        beginChange();
+        try {
+            for (Fact fact : new ArrayList<>(getAllFacts())) {
+                if (fact.getDeftemplate() instanceof InitialFact) {
+                    try {
+                        this.workingMem.retractFact(fact);
+                    } catch (RetractException e) {
+                        log.debug(e.toString(), e);
+                    }
                 }
             }
+            assertInitialFact();
+        } finally {
+            endChange();
         }
-        assertInitialFact();
     }
 
     public void resetAll() {
-        this.profileStats.reset();
-        // no rule fires while every fact goes (a not that the retracts unblock)
-        this.firingSuspended = true;
+        beginChange();
         try {
-            for (Fact fact : new ArrayList<>(this.workingMem.getDeffacts())) {
-                this.workingMem.retractFact(fact);
+            this.profileStats.reset();
+            // no rule fires while every fact goes (a not that the retracts unblock)
+            this.firingSuspended = true;
+            try {
+                for (Fact fact : new ArrayList<>(this.workingMem.getDeffacts())) {
+                    this.workingMem.retractFact(fact);
+                }
+            } catch (RetractException e) {
+                log.debug(e.toString(), e);
+            } finally {
+                this.firingSuspended = false;
+                this.pendingFirings.clear();
+                this.pendingRetracts.clear();
             }
-        } catch (RetractException e) {
-            log.debug(e.toString(), e);
+            if (this.workingMem.getStaticFacts().isEmpty()
+                    && this.workingMem.getDynamicFacts().isEmpty()) {
+                this.lastFactId = 1;
+            }
+            // MAIN is in focus again and the focus stack is empty, as in CLIPS: a reset after
+            // (defmodule B) used to leave B in focus, so MAIN's rules never fired
+            this.workingMem.resetFocus();
+            // globals go back to their defglobal values first, so deffacts see them
+            this.workingMem.getDefglobals().resetValues();
+            assertInitialFact();
+            try {
+                assertDeffacts();
+            } catch (AssertException e) {
+                this.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
+            }
+            // their shadow facts went with every other fact above: retracting them a second time
+            // (resetObjects) left a stale activation behind a not join
+            try {
+                assertObjects();
+            } catch (AssertException e) {
+                log.debug(e.toString(), e);
+            }
         } finally {
-            this.firingSuspended = false;
-            this.pendingFirings.clear();
-            this.pendingRetracts.clear();
-        }
-        if (this.workingMem.getStaticFacts().isEmpty()
-                && this.workingMem.getDynamicFacts().isEmpty()) {
-            this.lastFactId = 1;
-        }
-        // MAIN is in focus again and the focus stack is empty, as in CLIPS: a reset after
-        // (defmodule B) used to leave B in focus, so MAIN's rules never fired
-        this.workingMem.resetFocus();
-        // globals go back to their defglobal values first, so deffacts see them
-        this.workingMem.getDefglobals().resetValues();
-        assertInitialFact();
-        try {
-            assertDeffacts();
-        } catch (AssertException e) {
-            this.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
-        }
-        // their shadow facts went with every other fact above: retracting them a second time
-        // (resetObjects) left a stale activation behind a not join
-        try {
-            assertObjects();
-        } catch (AssertException e) {
-            log.debug(e.toString(), e);
+            endChange();
         }
     }
 
@@ -1620,23 +1688,28 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /** Asserts the facts of every deffacts, module by module, and returns how many. */
     public int assertDeffacts() throws AssertException {
-        int count = 0;
-        // one deffacts that fails does not stop the others (an error that was not an
-        // AssertException stopped the reset, and the objects were not asserted again)
-        List<String> errors = new ArrayList<>();
-        for (Module mod : this.workingMem.getModules()) {
-            for (Deffacts dfs : new ArrayList<>(mod.getAllDeffacts())) {
-                try {
-                    count += dfs.assertFacts(this);
-                } catch (AssertException | RuntimeException e) {
-                    errors.add(e.getMessage());
+        beginChange();
+        try {
+            int count = 0;
+            // one deffacts that fails does not stop the others (an error that was not an
+            // AssertException stopped the reset, and the objects were not asserted again)
+            List<String> errors = new ArrayList<>();
+            for (Module mod : this.workingMem.getModules()) {
+                for (Deffacts dfs : new ArrayList<>(mod.getAllDeffacts())) {
+                    try {
+                        count += dfs.assertFacts(this);
+                    } catch (AssertException | RuntimeException e) {
+                        errors.add(e.getMessage());
+                    }
                 }
             }
+            if (!errors.isEmpty()) {
+                throw new AssertException(String.join(Constants.LINEBREAK, errors));
+            }
+            return count;
+        } finally {
+            endChange();
         }
-        if (!errors.isEmpty()) {
-            throw new AssertException(String.join(Constants.LINEBREAK, errors));
-        }
-        return count;
     }
 
     /**
@@ -1653,23 +1726,28 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /** Method will retract the objects and re-assert them. It does not reset the deffacts. */
     public void resetObjects() {
+        beginChange();
         try {
-            this.workingMem.getAgenda().startReset();
+            try {
+                this.workingMem.getAgenda().startReset();
 
-            // copies: a rule may retract an object meanwhile
-            for (Object ft : new ArrayList<>(this.workingMem.getStaticFacts().values())) {
-                this.workingMem.retractFact((Fact) ft);
+                // copies: a rule may retract an object meanwhile
+                for (Object ft : new ArrayList<>(this.workingMem.getStaticFacts().values())) {
+                    this.workingMem.retractFact((Fact) ft);
+                }
+                for (Object ft : new ArrayList<>(this.workingMem.getDynamicFacts().values())) {
+                    this.workingMem.retractFact((Fact) ft);
+                }
+                // now assert
+                this.workingMem.getAgenda().endReset();
+                assertObjects();
+            } catch (RetractException e) {
+                log.debug(e.toString(), e);
+            } catch (AssertException e) {
+                log.debug(e.toString(), e);
             }
-            for (Object ft : new ArrayList<>(this.workingMem.getDynamicFacts().values())) {
-                this.workingMem.retractFact((Fact) ft);
-            }
-            // now assert
-            this.workingMem.getAgenda().endReset();
-            assertObjects();
-        } catch (RetractException e) {
-            log.debug(e.toString(), e);
-        } catch (AssertException e) {
-            log.debug(e.toString(), e);
+        } finally {
+            endChange();
         }
     }
 
@@ -1679,28 +1757,33 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * which are not derived from objects.
      */
     public void resetFacts() {
+        beginChange();
         try {
-            this.workingMem.getAgenda().startReset();
+            try {
+                this.workingMem.getAgenda().startReset();
 
-            List<?> facts = new ArrayList<>(this.workingMem.getDeffactMap().values());
-            Iterator<?> itr = facts.iterator();
-            while (itr.hasNext()) {
-                Fact ft = (Fact) itr.next();
-                this.workingMem.retractFact(ft);
+                List<?> facts = new ArrayList<>(this.workingMem.getDeffactMap().values());
+                Iterator<?> itr = facts.iterator();
+                while (itr.hasNext()) {
+                    Fact ft = (Fact) itr.next();
+                    this.workingMem.retractFact(ft);
+                }
+
+                // now assert
+                this.workingMem.getAgenda().endReset();
+
+                itr = facts.iterator();
+                while (itr.hasNext()) {
+                    Fact ft = (Fact) itr.next();
+                    this.workingMem.assertFact(ft);
+                }
+            } catch (RetractException e) {
+                log.debug(e.toString(), e);
+            } catch (AssertException e) {
+                log.debug(e.toString(), e);
             }
-
-            // now assert
-            this.workingMem.getAgenda().endReset();
-
-            itr = facts.iterator();
-            while (itr.hasNext()) {
-                Fact ft = (Fact) itr.next();
-                this.workingMem.assertFact(ft);
-            }
-        } catch (RetractException e) {
-            log.debug(e.toString(), e);
-        } catch (AssertException e) {
-            log.debug(e.toString(), e);
+        } finally {
+            endChange();
         }
     }
 

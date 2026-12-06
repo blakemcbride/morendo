@@ -82,15 +82,20 @@ public final class Deffacts {
      */
     public int assertFacts(Rete engine) throws AssertException {
         int count = 0;
-        for (ValueParam[] entry : this.facts) {
-            Deftemplate tmpl = templateOf(engine, entry);
-            Deffact fact = (Deffact) tmpl.createFact((Object[]) entry[1].getValue(), -1);
-            if (fact.hasBinding()) {
-                fact.resolveValues(engine, null);
-                fact = fact.cloneFact();
+        engine.beginChange();
+        try {
+            for (ValueParam[] entry : this.facts) {
+                Deftemplate tmpl = templateOf(engine, entry);
+                Deffact fact = (Deffact) tmpl.createFact((Object[]) entry[1].getValue(), -1);
+                if (fact.hasBinding()) {
+                    fact.resolveValues(engine, null);
+                    fact = fact.cloneFact();
+                }
+                engine.assertFact(fact);
+                count++;
             }
-            engine.assertFact(fact);
-            count++;
+        } finally {
+            engine.endChange();
         }
         return count;
     }

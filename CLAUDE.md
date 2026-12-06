@@ -273,6 +273,12 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   `are_we_done` before `continue`, as the classic CLIPS version does; the old fact-id-sum
   order hid that. A `LIANode` replays its parent's alpha memory into a new successor,
   which is how a rule defined after its facts still matches them.
+- An error in a condition's expression never stops propagation: the evaluating nodes go through
+  `Rete.matches(expression, onError)`, which records the first error of the change and answers
+  `onError` (false; true in a not join), and `Rete.endChange()` throws it when the outermost change
+  is complete. Anything that makes several asserts or retracts that belong together (modify, reset,
+  `load-facts`, a rule's definition) brackets them with `beginChange()`/`endChange()`; a fired
+  rule's actions start a level of their own (`Rete.execute`).
 - `DefaultRuleCompiler.attachJoinNode` postpones every alpha-side input of a join (recorded in
   `pendingInputs`) until the terminal node is attached (`attachPendingInputs`), so the facts a
   new rule replays flow through the complete rule; only join-to-join links are made at once.

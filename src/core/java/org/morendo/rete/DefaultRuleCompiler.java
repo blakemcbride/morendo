@@ -92,6 +92,16 @@ public class DefaultRuleCompiler implements RuleCompiler {
      * don't the next rule won't compile correctly.
      */
     public boolean addRule(Rule rule) {
+        // the rule is added whole, and then an error met while matching the facts is thrown
+        engine.beginChange();
+        try {
+            return compileRule(rule);
+        } finally {
+            engine.endChange();
+        }
+    }
+
+    private boolean compileRule(Rule rule) {
         // a rule's definition is a change of its own: the activations it makes on existing facts
         // are the most recent, and among one change's activations definition order decides
         rule.setOrdinal(engine.nextRuleOrdinal());

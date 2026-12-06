@@ -83,16 +83,22 @@ public class LoadStreamFunction implements Function {
                 try (InputStream inStream = getInputStream(input)) {
                     CLIPSParser parser = new CLIPSParser(inStream);
                     Object data = null;
-                    while ((data = parser.streamExpr()) != null) {
-                        ValueParam[] vp = (ValueParam[]) data;
-                        // any module's template, as assert finds it (only the focus module's
-                        // were searched: a NullPointerException after a defmodule)
-                        String name = vp[0].getStringValue();
-                        if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
-                            throw new AssertException("no template named " + name);
+                    engine.beginChange();
+                    try {
+                        while ((data = parser.streamExpr()) != null) {
+                            ValueParam[] vp = (ValueParam[]) data;
+                            // any module's template, as assert finds it (only the focus module's
+                            // were searched: a NullPointerException after a defmodule)
+                            String name = vp[0].getStringValue();
+                            if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
+                                throw new AssertException("no template named " + name);
+                            }
+                            Deffact fact =
+                                    (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
+                            engine.assertFact(fact);
                         }
-                        Deffact fact = (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
-                        engine.assertFact(fact);
+                    } finally {
+                        engine.endChange();
                     }
                 } catch (FileNotFoundException e) {
                     loaded = Boolean.FALSE;

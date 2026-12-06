@@ -115,9 +115,8 @@ public class ModifyFunction implements RuleFunction {
                     // fact is not retracted and asserted again, so no rule is activated again
                     // (a rule that modified a fact to the values it had used to loop forever)
                     if (!updated.slotEquals(fact)) {
-                        engine.retractFact(fact);
-                        // now assert the fact using the same fact-id
-                        engine.assertFact(updated);
+                        // the new fact has the same id
+                        engine.modifyFact(fact, updated);
                     }
                     exec = Boolean.TRUE;
                 } else {

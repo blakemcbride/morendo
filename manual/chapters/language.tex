@@ -459,6 +459,13 @@ error. A \fn{defquery} pattern takes a multislot only whole, as
 \item[\fn{(cubequery ...)}] A slice of a MOLAP cube; Chapter~\ref{ch:molap}.
 \end{description}
 
+An expression in a condition that fails, such as \fn{(> ?w 3)} with
+\fn{?w} the symbol \fn{abc}, is false for that match (in a \fn{not} it
+counts as a match, so an error never makes a \fn{not} true). As in CLIPS
+the assertion, \fn{modify} or rule definition is completed for every rule
+and then the error is reported: at the prompt as the command's error, in
+a rule's actions by ending them, in Java as the exception.
+
 \fn{only} and \fn{multiple} are what make the second-order rules of
 \file{samples/only/} possible. \file{only\_4.clp} finds cars that have
 exactly one unresolved violation of a kind, and \file{only\_5.clp} the one

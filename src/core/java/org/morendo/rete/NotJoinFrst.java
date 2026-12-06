@@ -194,7 +194,8 @@ public class NotJoinFrst extends BaseJoin {
         for (int idx = 0; idx < this.binds.length; idx++) {
             Binding bnd = binds[idx];
             if (bnd instanceof Binding2 b2) {
-                eval = b2.evaluate(leftlist, right, engine);
+                // an error counts as a match, as in CLIPS: it can't make the not true
+                eval = b2.matches(leftlist, right, engine, true);
             } else {
                 eval = bnd.evaluate(leftlist, right);
             }

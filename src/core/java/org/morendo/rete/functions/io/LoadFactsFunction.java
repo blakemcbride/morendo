@@ -83,17 +83,23 @@ public class LoadFactsFunction implements Function {
                 try (InputStream inStream = getInputStream(input)) {
                     CLIPSParser parser = new CLIPSParser(inStream);
                     List<?> data = parser.loadExpr();
-                    for (Object val : data) {
-                        ValueParam[] vp = (ValueParam[]) val;
-                        // any module's template, as assert finds it (only the focus module's
-                        // were searched: a NullPointerException after a defmodule)
-                        String name = vp[0].getStringValue();
-                        if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
-                            throw new AssertException("no template named " + name);
-                        }
-                        Deffact fact = (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
+                    engine.beginChange();
+                    try {
+                        for (Object val : data) {
+                            ValueParam[] vp = (ValueParam[]) val;
+                            // any module's template, as assert finds it (only the focus module's
+                            // were searched: a NullPointerException after a defmodule)
+                            String name = vp[0].getStringValue();
+                            if (!(engine.findTemplate(name) instanceof Deftemplate tmpl)) {
+                                throw new AssertException("no template named " + name);
+                            }
+                            Deffact fact =
+                                    (Deffact) tmpl.createFact((Object[]) vp[1].getValue(), -1);
 
-                        engine.assertFact(fact);
+                            engine.assertFact(fact);
+                        }
+                    } finally {
+                        engine.endChange();
                     }
                 } catch (FileNotFoundException e) {
                     loaded = Boolean.FALSE;

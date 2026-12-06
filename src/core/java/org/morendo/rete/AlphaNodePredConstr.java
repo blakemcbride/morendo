@@ -18,6 +18,7 @@ package org.morendo.rete;
 
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
+import org.morendo.rete.functions.Truth;
 
 /**
  * @author Peter Lin
@@ -91,8 +92,8 @@ public class AlphaNodePredConstr extends BaseAlpha {
                 ((FunctionParam2) params[idx]).setFacts(new Fact[] {factInstance});
             }
         }
-        ReturnVector rv = this.function.executeFunction(engine, this.params);
-        return org.morendo.rete.functions.Truth.isTrue(rv);
+        return engine.matches(
+                () -> Truth.isTrue(this.function.executeFunction(engine, this.params)), false);
     }
 
     public CompositeIndex getHashIndex() {

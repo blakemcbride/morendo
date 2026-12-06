@@ -58,11 +58,16 @@ public class AssertFunction implements RuleFunction {
                 }
             }
         } else {
-            for (int idx = 0; idx + 1 < params.length; idx += 2) {
-                asrt = assertOne(engine, params[idx], params[idx + 1]);
-                if (asrt.startsWith("false")) {
-                    break;
+            engine.beginChange();
+            try {
+                for (int idx = 0; idx + 1 < params.length; idx += 2) {
+                    asrt = assertOne(engine, params[idx], params[idx + 1]);
+                    if (asrt.startsWith("false")) {
+                        break;
+                    }
                 }
+            } finally {
+                engine.endChange();
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

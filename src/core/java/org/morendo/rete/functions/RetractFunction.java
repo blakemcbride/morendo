@@ -55,91 +55,102 @@ public class RetractFunction implements Function {
             }
         }
         facts.sort(java.util.Comparator.comparingLong(org.morendo.rete.Fact::getFactId));
-        for (org.morendo.rete.Fact fact : facts) {
-            try {
-                if (fact.getObjectInstance() != null) {
-                    engine.retractObject(fact.getObjectInstance());
-                } else {
-                    engine.retractFact(fact);
+        engine.beginChange();
+        try {
+            for (org.morendo.rete.Fact fact : facts) {
+                try {
+                    if (fact.getObjectInstance() != null) {
+                        engine.retractObject(fact.getObjectInstance());
+                    } else {
+                        engine.retractFact(fact);
+                    }
+                } catch (RetractException e) {
+                    throw new IllegalStateException("retract *: " + e.getMessage(), e);
                 }
-            } catch (RetractException e) {
-                throw new IllegalStateException("retract *: " + e.getMessage(), e);
             }
+        } finally {
+            engine.endChange();
         }
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector rv = new DefaultReturnVector();
         if (params != null && params.length >= 1) {
-            for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof BoundParam) {
-                    BoundParam bp = (BoundParam) params[idx];
-                    Deffact fact = (Deffact) bp.getFactAddress();
-                    try {
-                        if (fact == null) {
-                            // an id, or a fact passed as a value (a deffunction's parameter)
-                            fact = (Deffact) FactLookup.find(engine, bp);
-                        } else {
-                            // a modify earlier in the actions may have replaced the matched
-                            // fact; null when it was retracted already
-                            fact = (Deffact) engine.currentFact(fact);
+            engine.beginChange();
+            try {
+                for (int idx = 0; idx < params.length; idx++) {
+                    if (params[idx] instanceof BoundParam) {
+                        BoundParam bp = (BoundParam) params[idx];
+                        Deffact fact = (Deffact) bp.getFactAddress();
+                        try {
+                            if (fact == null) {
+                                // an id, or a fact passed as a value (a deffunction's parameter)
+                                fact = (Deffact) FactLookup.find(engine, bp);
+                            } else {
+                                // a modify earlier in the actions may have replaced the matched
+                                // fact; null when it was retracted already
+                                fact = (Deffact) engine.currentFact(fact);
+                            }
+                            if (fact == null) {
+                                // no such fact (any more)
+                                rv.addReturnValue(
+                                        new DefaultReturnValue(
+                                                ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
+                                continue;
+                            }
+                            if (fact.getObjectInstance() != null)
+                                engine.retractObject(fact.getObjectInstance());
+                            else engine.retractFact(fact);
+                            DefaultReturnValue rval =
+                                    new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE);
+                            rv.addReturnValue(rval);
+                        } catch (RetractException | NumberFormatException e) {
+                            DefaultReturnValue rval =
+                                    new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
+                            rv.addReturnValue(rval);
                         }
-                        if (fact == null) {
-                            // no such fact (any more)
+                    } else {
+                        // an id, or a call giving a fact or an id
+                        Object value = params[idx].getValue(engine, ValueType.OBJECT);
+                        if (value instanceof org.morendo.rete.Symbol star
+                                && star.name().equals("*")) {
+                            // (retract *): every fact but the initial fact, which rules opening
+                            // with a not need
+                            retractAll(engine);
                             rv.addReturnValue(
-                                    new DefaultReturnValue(
-                                            ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
+                                    new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
                             continue;
                         }
-                        if (fact.getObjectInstance() != null)
-                            engine.retractObject(fact.getObjectInstance());
-                        else engine.retractFact(fact);
-                        DefaultReturnValue rval =
-                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE);
-                        rv.addReturnValue(rval);
-                    } catch (RetractException | NumberFormatException e) {
-                        DefaultReturnValue rval =
-                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
-                        rv.addReturnValue(rval);
-                    }
-                } else {
-                    // an id, or a call giving a fact or an id
-                    Object value = params[idx].getValue(engine, ValueType.OBJECT);
-                    if (value instanceof org.morendo.rete.Symbol star && star.name().equals("*")) {
-                        // (retract *): every fact but the initial fact, which rules opening
-                        // with a not need
-                        retractAll(engine);
-                        rv.addReturnValue(
-                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
-                        continue;
-                    }
-                    try {
-                        if (value instanceof org.morendo.rete.Fact f) {
-                            org.morendo.rete.Fact current = engine.currentFact(f);
-                            if (current == null) {
-                                throw new RetractException("no such fact");
-                            }
-                            if (current.getObjectInstance() != null) {
-                                engine.retractObject(current.getObjectInstance());
+                        try {
+                            if (value instanceof org.morendo.rete.Fact f) {
+                                org.morendo.rete.Fact current = engine.currentFact(f);
+                                if (current == null) {
+                                    throw new RetractException("no such fact");
+                                }
+                                if (current.getObjectInstance() != null) {
+                                    engine.retractObject(current.getObjectInstance());
+                                } else {
+                                    engine.retractFact(current);
+                                }
                             } else {
-                                engine.retractFact(current);
+                                engine.retractById(
+                                        value instanceof Number n
+                                                ? n.longValue()
+                                                : new BigDecimal(String.valueOf(value).trim())
+                                                        .longValue());
                             }
-                        } else {
-                            engine.retractById(
-                                    value instanceof Number n
-                                            ? n.longValue()
-                                            : new BigDecimal(String.valueOf(value).trim())
-                                                    .longValue());
+                            DefaultReturnValue rval =
+                                    new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE);
+                            rv.addReturnValue(rval);
+                        } catch (RetractException | NumberFormatException e) {
+                            DefaultReturnValue rval =
+                                    new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
+                            rv.addReturnValue(rval);
                         }
-                        DefaultReturnValue rval =
-                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE);
-                        rv.addReturnValue(rval);
-                    } catch (RetractException | NumberFormatException e) {
-                        DefaultReturnValue rval =
-                                new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
-                        rv.addReturnValue(rval);
                     }
                 }
+            } finally {
+                engine.endChange();
             }
         }
         return rv;

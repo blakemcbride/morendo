@@ -49,20 +49,26 @@ public class DefruleFunction implements Function {
             // same name is replaced by the compiler). The group is defined whole or not at all:
             // a member that fails takes back the members added before it (they stayed and fired)
             java.util.List<Defrule> added = new java.util.ArrayList<>();
+            // the members are one change: an error while matching one leaves the group whole
+            engine.beginChange();
             try {
-                for (Defrule rl : group) {
-                    if (!engine.getRuleCompiler().addRule(rl)) {
-                        add = Boolean.FALSE;
-                        break;
+                try {
+                    for (Defrule rl : group) {
+                        if (!engine.getRuleCompiler().addRule(rl)) {
+                            add = Boolean.FALSE;
+                            break;
+                        }
+                        added.add(rl);
                     }
-                    added.add(rl);
+                } catch (RuntimeException e) {
+                    undo(engine, added);
+                    throw e;
                 }
-            } catch (RuntimeException e) {
-                undo(engine, added);
-                throw e;
-            }
-            if (!add) {
-                undo(engine, added);
+                if (!add) {
+                    undo(engine, added);
+                }
+            } finally {
+                engine.endChange();
             }
         } else if (params.length == 1 && params[0].getValue() instanceof Defrule) {
             Defrule rl = (Defrule) params[0].getValue();

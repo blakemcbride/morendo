@@ -1,16 +1,22 @@
 package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StreamChannel;
+import org.morendo.rete.Deffact;
+import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.Slot;
 
+import java.io.ByteArrayInputStream;
 import java.io.PipedReader;
 import java.io.PipedWriter;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -231,5 +237,100 @@ public class Bugs03Test {
         assertEquals("1", rows("(b (x ?v) (y ?v&:(> ?v 1)))", 0));
         assertEquals("0", rows("(b (x ?v) (y ?v&:(> ?v 3)))", 0));
         assertEquals("1 0", rows("(a (x ?w)) (c (x ?p&:(> ?p ?w)))", 2, 1));
+    }
+
+    // ---- 2.1: an error while matching doesn't keep the fact from the other rules
+
+    private static final String FAILING_RULES =
+            """
+            (deftemplate go (slot v))
+            (deftemplate q (slot v))
+            (defrule chk (q (v ?w)) (test (> ?w 3)) => (printout t "chk " ?w crlf))
+            (defrule ntst (q (v ?w)) (not (test (> ?w 3))) => (printout t "ntst " ?w crlf))
+            (defrule none (go) (not (q (v ?w))) => (printout t "none" crlf))
+            (defrule pred (go (v ?g)) (not (q (v ?w&:(> (+ ?w 1) ?g))))
+              => (printout t "pred " ?g crlf))
+            (defrule xst (go (v ?g)) (exists (q (v ?w&:(> (+ ?w 1) ?g))))
+              => (printout t "xst " ?g crlf))
+            (defrule one (q (v ?w&:(> (+ ?w 1) 2))) => (printout t "one " ?w crlf))
+            (defrule all (q (v ?w)) => (printout t "all " ?w crlf))
+            (defrule act (go (v 9)) => (printout t "before" crlf) (assert (q (v def)))
+              (printout t "after" crlf))
+            """;
+
+    private static final String NOT_A_NUMBER = "[ERROR] greater: expected a number, got ";
+
+    @Test
+    public void aMatchErrorDoesNotStopAnAssert() {
+        assertEquals(
+                NOT_A_NUMBER + "abc|all abc|none|pred 1",
+                Bugs01Test.runLenient(
+                        FAILING_RULES
+                                + """
+                                (assert (go (v 1)))
+                                (assert (q (v abc)))
+                                (fire)
+                                (retract 3)
+                                (fire)
+                                """));
+    }
+
+    @Test
+    public void aMatchErrorDoesNotStopAModifyOrTheOtherFacts() {
+        assertEquals(
+                "ntst 2|xst 1|one 2|all 2|" + NOT_A_NUMBER + "abc|all abc",
+                Bugs01Test.runLenient(
+                        FAILING_RULES
+                                + """
+                                (assert (go (v 1)))
+                                (assert (q (v 2)))
+                                (fire)
+                                (modify 3 (v abc))
+                                (fire)
+                                """));
+        // the deffacts after the failing one are asserted too, and the rule defined last is added
+        assertEquals(
+                NOT_A_NUMBER + "abc|all x|all abc|" + NOT_A_NUMBER + "abc|late",
+                Bugs01Test.runLenient(
+                        """
+                        (deftemplate go (slot v))
+                        (deftemplate q (slot v))
+                        (defrule chk (q (v ?w&~x)) (test (> ?w 3)) => (printout t "chk" crlf))
+                        (defrule all (q (v ?w)) => (printout t "all " ?w crlf))
+                        (deffacts d (q (v abc)) (q (v x)))
+                        (reset)
+                        (fire)
+                        (defrule late (q (v ?w&~x)) (or (test (> ?w 5)) (q (v x)))
+                          => (printout t "late" crlf))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void aMatchErrorEndsTheActionsThatMadeIt() {
+        assertEquals(
+                "before|" + NOT_A_NUMBER + "def|all def",
+                Bugs01Test.runLenient(
+                        FAILING_RULES
+                                + "(assert (go (v 9)))\n"
+                                + "(undefrule none)\n"
+                                + "(undefrule pred)\n"
+                                + "(fire)\n"
+                                + "(fire)\n"));
+    }
+
+    @Test
+    public void aMatchErrorIsThrownToJavaOnceTheFactIsInEveryRule() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.loadRuleset(
+                    new ByteArrayInputStream(FAILING_RULES.getBytes(StandardCharsets.UTF_8)));
+            Deftemplate q = (Deftemplate) engine.findTemplate("q");
+            Deffact fact = (Deffact) q.createFact(new Object[] {new Slot("v", "abc")}, -1);
+            assertThrows(IllegalArgumentException.class, () -> engine.assertFact(fact));
+            assertEquals(1, engine.fire());
+        } finally {
+            engine.close();
+        }
     }
 }

@@ -19,6 +19,7 @@ package org.morendo.rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
 import org.morendo.rete.functions.ShellFunction;
+import org.morendo.rete.functions.Truth;
 
 import java.util.Map;
 
@@ -67,8 +68,8 @@ public class TestNode extends BaseJoin {
         Map<Index, BetaMemory> leftmem = mem.getBetaLeftMemory(this);
         if (!leftmem.containsKey(linx)) {
             this.setParameters(linx.getFacts());
-            ReturnVector rv = this.func.executeFunction(engine, this.params);
-            if (org.morendo.rete.functions.Truth.isTrue(rv)) {
+            if (engine.matches(
+                    () -> Truth.isTrue(this.func.executeFunction(engine, this.params)), false)) {
                 BetaMemory bmem = new BetaMemoryImpl(linx, engine);
                 leftmem.put(bmem.getIndex(), bmem);
                 propagateAssert(linx, engine, mem);
