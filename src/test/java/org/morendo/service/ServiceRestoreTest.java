@@ -11,7 +11,7 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** A pooled engine is put back as the application made it (Bugs-02 8.1, 8.2). */
+/** A pooled engine is put back as the application made it (Bugs-02 8.1, 8.2; Bugs-03 8). */
 public class ServiceRestoreTest {
 
     /** A service of one application, its rules given as CLIPS text, with a pool of one engine. */
@@ -298,6 +298,53 @@ public class ServiceRestoreTest {
             Files.deleteIfExists(away);
             Files.deleteIfExists(config);
             Files.deleteIfExists(dir);
+        }
+    }
+
+    /** A request that runs CLIPS text and answers what it printed and the facts it leaves. */
+    static String run(RuleService service, String clips) throws Exception {
+        RuleApplication app = app(service);
+        EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+        assertNotNull(ctx);
+        StringWriter out = new StringWriter();
+        ctx.getRuleEngine().addPrintWriter("request", out);
+        try {
+            load(ctx.getRuleEngine(), clips);
+        } finally {
+            ctx.getRuleEngine().removePrintWriter("request");
+        }
+        ctx.close();
+        return out.toString().strip().replace(System.lineSeparator(), "|");
+    }
+
+    // ---- Bugs-03 8.1: no rule fires while a request's facts go
+
+    @Test
+    public void aRestoreFiresNoRules() throws Exception {
+        RuleService service =
+                service(
+                        """
+                        (deftemplate order (slot id))
+                        (deftemplate paid (slot id))
+                        (deftemplate alert (slot id))
+                        (deftemplate base (slot n))
+                        (assert (base (n 1)))
+                        (defrule unpaid (declare (no-agenda true)) (order (id ?i))
+                          (not (paid (id ?i))) => (assert (alert (id ?i))))
+                        (defrule undo (base (n ?n)) (order (id ?i))
+                          => (printout t "do " ?i crlf) <<= (printout t "undo " ?i crlf))
+                        """);
+        try {
+            String order = "(assert (paid (id 7)))\n(assert (order (id 7)))\n(fire)\n";
+            assertEquals("do 7", run(service, order));
+            assertEquals(
+                    "f-1 (_initialFact)|f-2 (base (n 1) )|for a total of 2",
+                    run(service, "(fire)\n(facts)\n"));
+            // the same after a request that changed the ruleset's fact
+            assertEquals("do 7|undo 7", run(service, order + "(retract 2)\n(fire)\n"));
+            assertEquals("for a total of 0", run(service, "(facts alert)\n(fire)\n"));
+        } finally {
+            service.close();
         }
     }
 }

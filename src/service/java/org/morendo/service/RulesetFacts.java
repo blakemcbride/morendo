@@ -45,18 +45,23 @@ public final class RulesetFacts {
      * the application's initial data. False when something did not load.
      */
     public static boolean reset(Rete engine, RuleApplication application) {
-        engine.clearObjects();
-        engine.clearFacts();
-        engine.renewInitialFact();
-        boolean ok = true;
-        for (Fact fact : FACTS.getOrDefault(engine, List.of())) {
-            try {
-                engine.assertFact(((Deffact) fact).cloneFact());
-            } catch (AssertException e) {
-                LogManager.getLogger(RulesetFacts.class).warn(e.toString(), e);
-                ok = false;
-            }
-        }
-        return application.loadInitialData(engine) && ok;
+        // the recorded facts include those the rules made of them: no rule fires until the
+        // initial data is loaded
+        List<String> failures = new ArrayList<>();
+        engine.withoutFiring(
+                () -> {
+                    engine.clearObjects();
+                    engine.clearFacts();
+                    engine.renewInitialFact();
+                    for (Fact fact : FACTS.getOrDefault(engine, List.of())) {
+                        try {
+                            engine.assertFact(((Deffact) fact).cloneFact());
+                        } catch (AssertException e) {
+                            LogManager.getLogger(RulesetFacts.class).warn(e.toString(), e);
+                            failures.add(e.toString());
+                        }
+                    }
+                });
+        return application.loadInitialData(engine) && failures.isEmpty();
     }
 }

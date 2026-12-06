@@ -111,6 +111,19 @@ public final class CheckedOutEngine {
         }
     }
 
+    private void retract(Fact fact) {
+        try {
+            if (fact.getObjectInstance() != null) {
+                this.engine.retractObject(fact.getObjectInstance());
+            } else {
+                this.engine.retractFact(fact);
+            }
+        } catch (Exception e) {
+            // an expression that failed on what is left; the fact is gone from every rule
+            log.debug("retracting a request's fact: {}", e.toString());
+        }
+    }
+
     /**
      * Puts the engine back to the state its application gave it: the facts the request added go
      * (those above the fact-id mark); if the request retracted or modified a fact of the initial
@@ -120,21 +133,18 @@ public final class CheckedOutEngine {
      */
     private boolean restore(EnginePool pool) {
         Set<Fact> remaining = identitySet();
-        for (Fact fact : new ArrayList<>(this.engine.getAllFacts())) {
-            if (fact.getFactId() > this.mark) {
-                try {
-                    if (fact.getObjectInstance() != null) {
-                        this.engine.retractObject(fact.getObjectInstance());
-                    } else {
-                        this.engine.retractFact(fact);
+        // no rule reacts to the facts going: a no-agenda rule that became true half-way asserted
+        // a fact about this request's data, which the next request found
+        this.engine.withoutFiring(
+                () -> {
+                    for (Fact fact : new ArrayList<>(this.engine.getAllFacts())) {
+                        if (fact.getFactId() > this.mark) {
+                            retract(fact);
+                        } else {
+                            remaining.add(fact);
+                        }
                     }
-                } catch (Exception e) {
-                    // a fact a rule already retracted
-                }
-            } else {
-                remaining.add(fact);
-            }
-        }
+                });
         this.engine.getDefglobalMap().resetValues();
         boolean changed =
                 remaining.size() != this.initial.size() || !this.initial.containsAll(remaining);

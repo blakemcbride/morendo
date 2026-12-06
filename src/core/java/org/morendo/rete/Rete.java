@@ -488,6 +488,40 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     /** While true (reset retracting every fact), no-agenda rules do not fire. */
     private boolean firingSuspended = false;
 
+    /** While true ({@link #withoutFiring}), the rules' matches count as fired. */
+    private boolean restoring = false;
+
+    boolean isRestoring() {
+        return this.restoring;
+    }
+
+    /**
+     * Makes changes that put the engine back to a state it had, without any rule reacting to them:
+     * a match of a no-agenda rule counts as fired, and modification actions are not run. Only the
+     * cubes follow the facts. The agenda's activations come and go as usual. This is how a pooled
+     * engine is restored after a request.
+     */
+    public void withoutFiring(Runnable changes) {
+        boolean outer = this.restoring;
+        this.restoring = true;
+        try {
+            changes.run();
+        } finally {
+            this.restoring = outer;
+        }
+    }
+
+    /** Whether the rule is the one defcube generated to keep its cube. */
+    private boolean keepsCube(Rule rule) {
+        for (String name : this.workingMem.getCubes()) {
+            if (this.workingMem.getCube(name) instanceof Defcube cube
+                    && cube.getUpdateRule() == rule) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void flushPendingRetracts() {
         if (this.firingSuspended) {
             return;
@@ -505,7 +539,14 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             // a match retracted meanwhile cancelled its firing (cancelPendingFiring); checking
             // the facts here instead missed a multislot pattern's facts and dropped the firing
             // of an exists that still held
-            this.fireActivation(this.pendingFirings.remove(0));
+            Activation act = this.pendingFirings.remove(0);
+            if (this.restoring && !keepsCube(act.getRule())) {
+                if (act instanceof LinkedActivation match) {
+                    match.setFired(true);
+                }
+            } else {
+                this.fireActivation(act);
+            }
         }
     }
 

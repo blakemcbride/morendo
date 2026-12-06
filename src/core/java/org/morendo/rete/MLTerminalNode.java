@@ -99,7 +99,7 @@ public class MLTerminalNode extends TerminalNode2 {
             // at once, as the actions were: a cube kept a retracted row until the next fire, and
             // for good when another module was in focus
             engine.fireAfterPropagation(modact);
-        } else {
+        } else if (!engine.isRestoring()) {
             engine.getAgenda().addActivation(modact);
         }
     }
