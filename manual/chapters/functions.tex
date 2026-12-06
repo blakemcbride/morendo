@@ -390,7 +390,7 @@ calculate-\br{}temporal-\br{}distance & (calculate-temporal-distance <file> <out
 defquery & (defquery <name> (declare (variables ?v+)) <CE>+) & Defines a query. Grammar construct. \\
 defgraphquery & (defgraphquery <name> (declare (variables ?v+)) <CE>+) & Defines a graph query. Grammar construct. \\
 run-query & (run-query <name> <value>*) & Runs a query with one value for each of its variables, in declared order; returns the matching facts as a list. \\
-run-\br{}graph-\br{}query & (run-graph-query <graph> <name> <value>*) & Runs a graph query against the list returned by \fn{load-graph}. \\
+run-\br{}graph-\br{}query & (run-graph-query <graph> <name> <value>*) & Runs a graph query against the list returned by \fn{load-graph}; an unknown query is an error. \\
 query-time & (query-time <name>) & Milliseconds taken by the last run of the query. \\
 watch-\br{}query, unwatch-\br{}query & (watch-query <name>+) & Trace a query. \\
 \bottomrule

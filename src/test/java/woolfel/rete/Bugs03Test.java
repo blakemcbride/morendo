@@ -1839,4 +1839,34 @@ public class Bugs03Test {
                         (printout t (undeftemplate c) crlf)
                         """));
     }
+
+    // ---- 6.7: run-graph-query with an unknown query, and with a graph that is no variable
+
+    @Test
+    public void runGraphQueryChecksItsArguments() throws Exception {
+        Path data = Files.createTempFile("morendo-graph", ".clp");
+        try {
+            Files.writeString(data, GRAPH);
+            String load = "(load-graph \"%s\")".formatted(data.toString().replace("\\", "/"));
+            String query = "(defgraphquery g (declare (variables ?p)) (Node (nodeType ?p)))\n";
+            String bound =
+                    run(query + "(bind ?d " + load + ")(printout t (run-graph-query ?d g n))");
+            assertTrue(bound.contains("Node"), bound);
+            assertEquals(bound, run(query + "(printout t (run-graph-query " + load + " g n))"));
+            for (String[] wrong :
+                    new String[][] {
+                        {load + " nosuch n", "no graph query named nosuch"},
+                        {"5 g n", "the first argument is not a graph of load-graph"},
+                        {load, "run-graph-query takes the graph"}
+                    }) {
+                Exception e =
+                        assertThrows(
+                                RuntimeException.class,
+                                () -> run(query + "(run-graph-query " + wrong[0] + ")"));
+                assertTrue(e.getMessage().contains(wrong[1]), e.getMessage());
+            }
+        } finally {
+            Files.deleteIfExists(data);
+        }
+    }
 }

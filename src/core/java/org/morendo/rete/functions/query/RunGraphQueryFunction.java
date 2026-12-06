@@ -1,6 +1,5 @@
 package org.morendo.rete.functions.query;
 
-import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffact;
@@ -10,7 +9,6 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
 import org.morendo.rule.GraphQuery;
-import org.morendo.rule.Query;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,17 +31,25 @@ public class RunGraphQueryFunction implements Function {
         DefaultReturnVector ret = new DefaultReturnVector();
         List<?> results = new ArrayList<>();
         if (params.length > 0) {
-            String bindname = ((BoundParam) params[0]).getVariableName();
-            String name = params[1].getStringValue();
+            if (params.length < 2) {
+                throw new IllegalArgumentException(
+                        "run-graph-query takes the graph, the query's name and its values");
+            }
+            // the graph is any value, a variable's or that of a nested (load-graph ...)
+            Object data = params[0].getValue(engine, ValueType.OBJECT);
+            if (!(data instanceof Deffact[] facts)) {
+                throw new IllegalArgumentException(
+                        "run-graph-query: the first argument is not a graph of load-graph");
+            }
+            String name = String.valueOf(params[1].getValue(engine, ValueType.STRING));
+            GraphQuery query = engine.getGraphQuery(name);
+            if (query == null) {
+                throw new IllegalArgumentException("run-graph-query: no graph query named " + name);
+            }
             Parameter[] queryParams = new Parameter[params.length - 2];
             System.arraycopy(params, 2, queryParams, 0, queryParams.length);
-            Query query = engine.getGraphQuery(name);
-            Object bval = engine.getBinding(bindname);
-            Deffact[] facts = (Deffact[]) bval;
-            if (facts != null && query != null) {
-                ((GraphQuery) query).setGraphData(facts);
-                results = query.executeQuery(engine, engine.getWorkingMemory(), queryParams);
-            }
+            query.setGraphData(facts);
+            results = query.executeQuery(engine, engine.getWorkingMemory(), queryParams);
         }
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.OBJECT, results);
         ret.addReturnValue(rv);
