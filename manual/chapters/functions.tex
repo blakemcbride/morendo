@@ -336,8 +336,8 @@ open & (open <file> <router> ["r"|"w"|"a"]) & Opens a file under a router name f
 close & (close [<router>]) & Closes one file router, or all of them. \\
 readline & (readline [<router>]) & The next line from a file router, or from the terminal for \fn{t}; the symbol \fn{EOF} at the end. A name not open for reading is an error. \\
 read & (read [<router>]) & Reads the next line that is not blank and returns its first field, converted as \fn{string-to-field} does; \fn{EOF} at the end. \\
-batch & (batch <file>) & Reads a CLIPS file and executes its expressions one by one. One that does not parse or fails is reported and skipped, and the answer is then \fn{FALSE}. Accepts a path, a URL or \fn{classpath:} resource. \\
-build & (build <string>) & Defines the constructs held in a string; \fn{FALSE} when the string holds anything else, which is not run. \\
+batch & (batch <file>) & Reads a CLIPS file and executes its expressions one by one. One that does not parse or fails, or a rule or other construct that cannot be defined, is reported and skipped, and the answer is then \fn{FALSE}. Accepts a path, a URL or \fn{classpath:} resource. \\
+build & (build <string>) & Defines the constructs held in a string; \fn{FALSE} when one cannot be defined or the string holds anything else, which is not run. \\
 load-facts & (load-facts <file>) & Reads a file of fact expressions and asserts them. \\
 load-stream & (load-stream <file>) & Like \fn{load-facts}, asserting each fact as it is read. \\
 load-graph & (load-graph <file>) & Reads \fn{Node} and \fn{Edge} facts for graph queries and returns them as a list (Chapter~\ref{ch:queries}). \\

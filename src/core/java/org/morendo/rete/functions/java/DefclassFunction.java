@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions.java;
 
+import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -56,6 +57,9 @@ public class DefclassFunction implements Function {
             try {
                 engine.declareObject(clazz, template, parent);
             } catch (ClassNotFoundException e) {
+                engine.writeMessage(
+                        "defclass: no class " + clazz + Constants.LINEBREAK,
+                        Constants.DEFAULT_OUTPUT);
                 def = Boolean.FALSE;
             }
         } else {

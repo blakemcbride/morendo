@@ -70,11 +70,12 @@ public class ObjectModel implements Model {
         for (int idx = 0; idx < classList.size(); idx++) {
             String clazzname = (String) classList.get(idx);
             Class<?> clzz = ruleApp.findClass(clazzname);
-            if (clzz != null) {
-                engine.declareObject(clzz);
-                Defclass defclass = engine.findDefclass(clzz);
-                defclass.loadMacros(engine.getCurrentFocus().getModuleClassLoader());
+            if (clzz == null) {
+                throw new IllegalArgumentException("no model class " + clazzname);
             }
+            engine.declareObject(clzz);
+            Defclass defclass = engine.findDefclass(clzz);
+            defclass.loadMacros(engine.getCurrentFocus().getModuleClassLoader());
         }
     }
 }

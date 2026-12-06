@@ -170,10 +170,10 @@ templates, without affecting the base or any other engine.
 // once, at start-up
 RuleBase base = new RuleBase()
         .declareObject(Account.class)          // Java classes as templates
-        .load("rules/pricing.clp")             // file, URL or classpath: resource
-        .eval("(deffacts rates (rate (pct 5))) (reset)")
         .configure(engine ->                    // any other Java setup
-                engine.declareFunctionGroup(new PricingFunctions()));
+                engine.declareFunctionGroup(new PricingFunctions()))
+        .load("rules/pricing.clp")             // file, URL or classpath: resource
+        .eval("(deffacts rates (rate (pct 5))) (reset)");
 
 // on any thread, as often as needed
 Rete engine = base.newEngine();
@@ -205,9 +205,11 @@ new engine and runs every step in it, in the order they were added:
 \end{itemize}
 
 A step that fails makes \fn{newEngine()} close the half-built engine
-and throw; CLIPS that does not parse throws an
-\fn{IllegalArgumentException} naming the source, rather than printing
-the error as \fn{batch} does. Call \fn{newEngine()} once at start-up to
+and throw; CLIPS that does not parse, and a rule or other construct that
+cannot be defined, with an unknown function or class for instance, throws
+an \fn{IllegalArgumentException} naming the source and the reason, rather
+than printing the error as \fn{batch} does. So the functions and classes
+the rules use come before them. Call \fn{newEngine()} once at start-up to
 check the base.
 
 A \fn{RuleBase} is safe to share between threads, and any number of
@@ -584,7 +586,9 @@ and put new
 engines in the place of the old ones; they answer false when the new
 engines do not load, and the old ones stay. An engine that a request has
 checked out serves it to the end and is replaced when it comes back.
-\fn{reinitialize} starts the application over.
+\fn{reinitialize} starts the application over. An application loads whole
+or not at all: with a rule that does not compile, or a model class that
+is not found, the reason is logged and \fn{getEngine} returns null.
 
 The configuration (\file{samples/configuration/sample\_config.json})
 names, per application, the model classes to declare, the function

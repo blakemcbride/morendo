@@ -20,6 +20,7 @@ import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.RuleBase;
 import org.morendo.rete.Slot;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
@@ -2295,5 +2296,42 @@ public class Bugs03Test {
         assertEquals(
                 List.of("-a", "-e", "-f"),
                 heard.subList(9, heard.size()).stream().sorted().toList());
+    }
+
+    // ---- 8.9: a rule that does not compile was left out, and the load answered TRUE
+
+    @Test
+    public void whatCannotBeDefinedIsAFailureOfTheLoad(@TempDir Path dir) throws Exception {
+        String template = "(deftemplate p (slot n)) ";
+        String good = template + "(defrule ok (p (n 1)) => (printout t ok))";
+        for (String bad :
+                List.of(
+                        "(defrule r (p (n 1)) => (nosuch 1))",
+                        "(defrule r (p (n 1|2)) (or (p (n 3)) (q (n 1))) => )",
+                        "(defrule r (Accuont (n 1)) => )",
+                        "(assert (p (n 1))) (deftemplate p (slot m))",
+                        "(deffunction printout (?x) ?x)",
+                        "(defclass no.such.Type)",
+                        "(batch \"no-such-file.clp\")",
+                        "(load-facts \"no-such-file.clp\")")) {
+            Path file = dir.resolve("bad.clp");
+            Files.writeString(file, good + bad + " (defglobal ?*after* = FALSE)");
+            String path = file.toString().replace('\\', '/');
+            String out = run("(printout t (batch \"" + path + "\") crlf) (printout t ?*after*)");
+            assertTrue(out.endsWith("FALSE|FALSE"), bad + ": " + out);
+            RuleBase base = new RuleBase().eval(good).load(path);
+            IllegalArgumentException e =
+                    assertThrows(IllegalArgumentException.class, () -> base.newEngine(), bad);
+            assertTrue(e.getMessage().startsWith(path + ": "), bad + ": " + e.getMessage());
+            assertTrue(e.getMessage().length() > path.length() + 10, bad + ": " + e.getMessage());
+        }
+        assertEquals(
+                "TRUE|FALSE",
+                run(good
+                                + "(printout t (build \"(defrule a (p (n 1)) => )\") crlf)"
+                                + " (printout t (build \"(defrule b (p (n 1)) => (nosuch))\")"
+                                + " crlf)")
+                        .replaceFirst("Rule b was not added[^|]*\\|+", ""));
+        new RuleBase().eval(good + "(defglobal ?*off* = FALSE) (retract 99)").newEngine().close();
     }
 }

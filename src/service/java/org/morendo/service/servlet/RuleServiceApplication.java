@@ -206,7 +206,13 @@ public class RuleServiceApplication implements RuleApplication {
         this.models = orEmpty(this.models);
         for (int idx = 0; idx < this.models.size(); idx++) {
             Model m = models.get(idx);
-            m.loadModel(engine);
+            try {
+                m.loadModel(engine);
+            } catch (RuntimeException e) {
+                // a misspelled class was skipped, and the rules on it with it
+                log.error(e.toString(), e);
+                success = false;
+            }
         }
         return success;
     }

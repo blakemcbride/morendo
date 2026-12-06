@@ -20,10 +20,10 @@ import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
 import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.ClipsSource;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
-import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -31,7 +31,6 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.util.IOUtilities;
-import org.morendo.rule.*;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -133,13 +132,8 @@ public class BatchFunction implements Function {
             // a runtime error ends this expression only: it is reported and the file goes
             // on, as CLIPS does (it used to end the batch with a stack trace)
             try {
-                if (expr instanceof Defrule rl) {
-                    engine.getRuleCompiler().addRule(rl);
-                } else if (expr instanceof Deftemplate dft) {
-                    engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
-                } else if (expr instanceof Function fnc) {
-                    fnc.executeFunction(engine, null);
-                }
+                // a rule that does not compile is printed, and the answer was TRUE
+                complete &= ClipsSource.execute(engine, expr);
             } catch (RuntimeException e) {
                 complete = false;
                 report(engine, e, continueOnError);

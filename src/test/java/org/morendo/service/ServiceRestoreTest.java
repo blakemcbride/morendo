@@ -902,4 +902,24 @@ public class ServiceRestoreTest {
     private static String fire(Rete engine) {
         return String.join(" ", new TreeSet<>(List.of(eval(engine, "(fire)").split(" "))));
     }
+
+    // ---- Bugs-03 8.9: the pool handed out engines without the rules that did not compile
+
+    @Test
+    public void anApplicationWithARuleThatDoesNotCompileGivesNoEngine() throws Exception {
+        for (List<String> bad :
+                List.of(
+                        List.of("(defrule r => (nosuch 1))", ""),
+                        List.of("(defrule r (Accuont (first ?x)) => )", ACCOUNTS),
+                        List.of("(defrule r => )", ACCOUNTS.replace("Account", "Accuont")))) {
+            RuleService service = service(bad.get(0), bad.get(1));
+            try {
+                RuleApplication app = app(service);
+                EnginePool pool = service.getEnginePool(app.getName(), app.getVersion());
+                assertNull(pool.checkOut(0), bad.toString());
+            } finally {
+                service.close();
+            }
+        }
+    }
 }

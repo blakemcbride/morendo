@@ -19,6 +19,7 @@ package org.morendo.rete.functions.io;
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.ParseException;
 import org.morendo.parser.clips.TokenMgrError;
+import org.morendo.rete.ClipsSource;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
@@ -30,7 +31,7 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.functions.DeffunctionFunction;
-import org.morendo.rule.*;
+import org.morendo.rule.Defrule;
 
 import java.io.Reader;
 import java.io.StringReader;
@@ -95,12 +96,8 @@ public class BuildFunction implements Function {
                     // build defines constructs only, as in CLIPS: (build "(+ 1 2)") ran the
                     // call and answered TRUE
                     constructs = false;
-                } else if (expr instanceof Defrule rl) {
-                    engine.getRuleCompiler().addRule(rl);
-                } else if (expr instanceof Deftemplate dft) {
-                    engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
-                } else if (expr instanceof Function fnc) {
-                    fnc.executeFunction(engine, null);
+                } else {
+                    constructs &= ClipsSource.execute(engine, expr);
                 }
             }
             if (rv != null) {

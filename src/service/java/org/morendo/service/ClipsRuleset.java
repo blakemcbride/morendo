@@ -3,9 +3,7 @@ package org.morendo.service;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.morendo.parser.clips.CLIPSParser;
-import org.morendo.rete.Deftemplate;
-import org.morendo.rete.Function;
-import org.morendo.rule.Defrule;
+import org.morendo.rete.ClipsSource;
 
 public class ClipsRuleset implements Ruleset {
 
@@ -62,21 +60,14 @@ public class ClipsRuleset implements Ruleset {
     }
 
     private boolean parse(org.morendo.rete.Rete engine, java.io.Reader reader) {
-        CLIPSParser parser = new CLIPSParser(engine, reader);
-        Object expr = null;
+        String origin = "ruleset " + (this.URL != null ? this.URL : "(contents)");
         try {
-            while ((expr = parser.basicExpr()) != null) {
-                if (expr instanceof Defrule rl) {
-                    engine.getRuleCompiler().addRule(rl);
-                } else if (expr instanceof Deftemplate dft) {
-                    engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
-                } else if (expr instanceof Function fnc) {
-                    fnc.executeFunction(engine, null);
-                }
-            }
+            // all of it or nothing: a rule with an unknown function or class was left out, and the
+            // pool handed out engines without it
+            ClipsSource.load(engine, new CLIPSParser(engine, reader), origin);
             return true;
-        } catch (Exception | org.morendo.parser.clips.TokenMgrError e) {
-            log.error("ruleset " + (this.URL != null ? this.URL : "(contents)") + ": " + e, e);
+        } catch (RuntimeException e) {
+            log.error(origin + ": " + e, e);
             return false;
         }
     }

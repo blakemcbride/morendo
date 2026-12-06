@@ -19,10 +19,7 @@ package org.morendo.rete;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.morendo.parser.clips.CLIPSParser;
-import org.morendo.parser.clips.ParseException;
-import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.util.IOUtilities;
-import org.morendo.rule.Defrule;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -102,7 +99,8 @@ public final class RuleBase {
      * Creates an engine and replays every recorded step into it, in the order they were added.
      *
      * @throws RuntimeException the first step's failure (a {@link IllegalArgumentException} for
-     *     CLIPS that does not parse); the half-built engine is closed
+     *     CLIPS that does not parse, or a rule that does not compile); the half-built engine is
+     *     closed
      */
     public Rete newEngine() {
         List<Consumer<Rete>> recorded = steps;
@@ -127,27 +125,12 @@ public final class RuleBase {
     }
 
     /**
-     * A step that parses and runs CLIPS source as {@code batch} does, except that a parse error
-     * throws instead of being printed.
+     * A step that parses and runs CLIPS source as {@code batch} does, except that an error, or a
+     * rule or other construct that cannot be defined, throws instead of being printed.
      */
     private static Consumer<Rete> clips(byte[] source, String origin) {
-        return engine -> {
-            try {
-                CLIPSParser parser = new CLIPSParser(engine, new ByteArrayInputStream(source));
-                Object expr;
-                while ((expr = parser.basicExpr()) != null) {
-                    if (expr instanceof Defrule rl) {
-                        engine.getRuleCompiler().addRule(rl);
-                    } else if (expr instanceof Deftemplate dft) {
-                        engine.getCurrentFocus()
-                                .addTemplate(dft, engine, engine.getWorkingMemory());
-                    } else if (expr instanceof Function fnc) {
-                        fnc.executeFunction(engine, null);
-                    }
-                }
-            } catch (ParseException | TokenMgrError e) {
-                throw new IllegalArgumentException(origin + ": " + e.getMessage(), e);
-            }
-        };
+        return engine ->
+                ClipsSource.load(
+                        engine, new CLIPSParser(engine, new ByteArrayInputStream(source)), origin);
     }
 }
