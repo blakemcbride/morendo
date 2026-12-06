@@ -56,15 +56,30 @@ public interface RuleApplication extends Configuration {
 
     boolean loadRulesets(org.morendo.rete.Rete engine);
 
+    /**
+     * Loads the engine afresh with the rule files as they are now; the facts and definitions of the
+     * old ones go.
+     */
     boolean reloadRulesets(org.morendo.rete.Rete engine);
 
     // boolean loadInitialData(org.morendo.rete.Rete engine);
 
     /**
-     * @param engine
-     * @return
+     * Reads the initial data again and gives it to the engine: every fact goes, then the facts the
+     * rulesets asserted and the initial data come back.
      */
     boolean reloadInitialData(org.morendo.rete.Rete engine);
+
+    /**
+     * Reads the initial data that came from files or URLs again, for the engines loaded from now
+     * on; false when some could not be read, which then stays what it was.
+     */
+    default boolean refreshInitialData() {
+        return true;
+    }
+
+    /** Forgets the initial data that came from files or URLs: the next load reads it. */
+    default void forgetInitialData() {}
 
     /** Asserts the initial data into an engine. */
     boolean loadInitialData(org.morendo.rete.Rete engine);

@@ -36,8 +36,15 @@ public final class EnginePool {
     private final Object growth = new Object();
     private int created = 0;
 
+    /** Counts the reloads. */
+    private int generation = 0;
+
     /** The engines this pool made and has not closed; an engine from elsewhere is not taken. */
     private final java.util.Set<Rete> members =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** The members to close when they come back: a reload made new engines. */
+    private final java.util.Set<Rete> outdated =
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     private static final org.apache.logging.log4j.Logger log =
@@ -79,29 +86,84 @@ public final class EnginePool {
 
     /** An engine for the slot taken; null, and the slot free again, when it does not load. */
     private Rete build() {
-        Rete engine = null;
-        boolean ok = false;
-        try {
-            engine = new Rete();
-            ok = this.application.initializeEngine(engine);
-        } catch (RuntimeException | Error e) {
-            // an Error (a StackOverflowError in a rule that fires while loading, a class that
-            // does not link) kept the reserved slot
-            log.error(e.toString(), e);
-        }
+        int started;
         synchronized (this.growth) {
-            if (!ok) {
+            started = this.generation;
+        }
+        Rete engine = load();
+        synchronized (this.growth) {
+            if (engine != null && started != this.generation) {
+                // a reload came in between: it may hold what the files held before
+                this.outdated.add(engine);
+            }
+            if (engine == null) {
                 // a half-built engine is not handed out (the result used to be ignored)
                 freeSlot();
             } else {
                 this.members.add(engine);
             }
         }
-        if (!ok) {
-            closeQuietly(engine);
-            return null;
-        }
         return engine;
+    }
+
+    /** A new engine of the application, or null when it does not load. */
+    private Rete load() {
+        Rete engine = null;
+        try {
+            engine = new Rete();
+            if (this.application.initializeEngine(engine)) {
+                return engine;
+            }
+        } catch (RuntimeException | Error e) {
+            // an Error (a StackOverflowError in a rule that fires while loading, a class that
+            // does not link) kept the reserved slot
+            log.error(e.toString(), e);
+        }
+        closeQuietly(engine);
+        return null;
+    }
+
+    /**
+     * Replaces the engines by new ones, loaded from the files as they are now. False when they do
+     * not load, and the pool keeps the engines it has. An engine that is checked out serves its
+     * request to the end and is replaced when it comes back.
+     */
+    public boolean renew() {
+        Rete first = load();
+        if (first == null) {
+            return false;
+        }
+        int idleBefore = retire();
+        if (reserve()) {
+            synchronized (this.growth) {
+                this.members.add(first);
+            }
+            addIdle(first);
+        } else {
+            closeQuietly(first); // every slot belongs to an engine that is checked out
+        }
+        for (int count = 1; count < idleBefore && reserve(); count++) {
+            Rete engine = build();
+            if (engine == null) {
+                return false;
+            }
+            addIdle(engine);
+        }
+        return true;
+    }
+
+    /** Closes the idle engines, and the others when they come back; answers how many were idle. */
+    private int retire() {
+        synchronized (this.growth) {
+            this.generation++;
+            this.outdated.addAll(this.members);
+        }
+        List<Rete> engines = new ArrayList<>();
+        this.idle.drainTo(engines);
+        for (Rete engine : engines) {
+            checkIn(engine);
+        }
+        return engines.size();
     }
 
     /** Closes an engine that is being given up; a failing close hook is logged, not thrown. */
@@ -166,23 +228,31 @@ public final class EnginePool {
         this.growth.notifyAll();
     }
 
-    /** Returns an engine to the pool; a closed one is discarded and its slot freed. */
+    /**
+     * Returns an engine to the pool. A closed one is discarded and its slot freed, and so is one
+     * that a reload has replaced.
+     */
     public void checkIn(Rete engine) {
+        boolean member;
+        boolean old;
         synchronized (this.growth) {
-            if (!this.members.contains(engine)) {
-                // made by a pool that has since been replaced (a reinitialize): close it
-                engine.close();
-                return;
-            }
-            if (engine.isClosed()) {
+            member = this.members.contains(engine);
+            old = this.outdated.contains(engine);
+        }
+        if (!member || old) {
+            // not a member: made by a pool that has since been replaced (a reinitialize)
+            closeQuietly(engine);
+        }
+        synchronized (this.growth) {
+            if (!engine.isClosed()) {
+                addIdle(engine);
+            } else if (this.members.remove(engine)) {
                 // closed by its request, (exit), or because it could not be restored: the next
                 // check-out makes a new one (the closed engine was handed out again, empty)
-                this.members.remove(engine);
+                this.outdated.remove(engine);
                 freeSlot();
-                return;
             }
         }
-        addIdle(engine);
     }
 
     /** The engines waiting in the pool. */
@@ -225,22 +295,11 @@ public final class EnginePool {
         return ok;
     }
 
-    /** Closes the idle engines and forgets them; engines checked out are the holder's to close. */
+    /**
+     * Closes the idle engines; one that is checked out keeps its slot and is closed when it comes
+     * back (it went on serving requests with the rules and data of before).
+     */
     public void closeAll() {
-        List<Rete> engines = new ArrayList<>();
-        this.idle.drainTo(engines);
-        for (Rete engine : engines) {
-            engine.close();
-        }
-        // engines still checked out keep counting, so maxPool holds (it was reset to 0), and
-        // so do slots a concurrent reserve() reserved before its engine joined the members
-        // (created = members.size() dropped them, and the pool could pass maxPool)
-        synchronized (this.growth) {
-            for (Rete engine : engines) {
-                if (this.members.remove(engine)) {
-                    freeSlot();
-                }
-            }
-        }
+        retire();
     }
 }

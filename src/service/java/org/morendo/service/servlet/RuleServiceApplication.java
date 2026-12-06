@@ -88,6 +88,7 @@ public class RuleServiceApplication implements RuleApplication {
      * emptied the lists the configuration beans share).
      */
     public void close() {
+        forgetInitialData();
         if (this.functionInstances != null) {
             this.functionInstances.clear();
         }
@@ -325,34 +326,44 @@ public class RuleServiceApplication implements RuleApplication {
     }
 
     public boolean reloadRulesets(Rete engine) {
-        // the rules are cleared once and every ruleset loaded again (each ruleset's own reload
-        // cleared all rules, so only the last ruleset survived)
-        boolean reload = true;
+        // from the start: with only the rules cleared, the facts of the old ruleset stayed beside
+        // those of the new, and a full restore put the old ones back
         try {
-            engine.clearRules();
-            this.rulesets = orEmpty(this.rulesets);
-            for (int idx = 0; idx < this.rulesets.size() && reload; idx++) {
-                reload = ((Ruleset) this.rulesets.get(idx)).loadRuleset(engine);
-            }
-        } catch (Exception e) {
+            return reinitializeEngine(engine);
+        } catch (RuntimeException e) {
             log.error(e.toString(), e);
             return false;
         }
-        return reload;
     }
 
     public boolean reloadInitialData(Rete engine) {
-        // true unless a reload fails
-        boolean reload = true;
-        this.objectData = orEmpty(this.objectData);
-        for (int idx = 0; idx < this.objectData.size(); idx++) {
-            InitialData initialData = this.objectData.get(idx);
-            reload = initialData.reloadData(engine);
-            if (!reload) {
-                break;
-            }
+        return refreshInitialData() && resetFacts(engine);
+    }
+
+    private List<InitialData> initialData() {
+        List<InitialData> all = new ArrayList<>();
+        all.addAll(orEmpty(this.objectData));
+        all.addAll(orEmpty(this.clipsData));
+        return all;
+    }
+
+    @Override
+    public boolean refreshInitialData() {
+        if (this.classloader == null) {
+            return true; // nothing is loaded yet
         }
-        return reload;
+        boolean ok = true;
+        for (InitialData data : initialData()) {
+            ok &= data.refresh();
+        }
+        return ok;
+    }
+
+    @Override
+    public void forgetInitialData() {
+        for (InitialData data : initialData()) {
+            data.forget();
+        }
     }
 
     public List<FunctionPackage> getFunctionGroups() {

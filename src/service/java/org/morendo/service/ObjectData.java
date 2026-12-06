@@ -17,7 +17,7 @@ public class ObjectData implements InitialData {
 
     @JsonIgnore private transient Logger log = LogManager.getLogger(ObjectData.class);
     private String name;
-    private transient List<Object> data = null;
+    private transient volatile List<Object> data = null;
     private String url;
     @JsonIgnore private static ObjectMapper mapper = new ObjectMapper();
 
@@ -71,10 +71,11 @@ public class ObjectData implements InitialData {
 
     @JsonIgnore
     public boolean loadData(Rete engine) {
-        if (data == null) {
+        if (this.data == null) {
             // the data is null, try to load it from the URL
-            this.loadFromURL();
+            refresh();
         }
+        List<Object> data = this.data;
         if (data != null) {
             // each engine its own copies of the objects
             return this.engines.assertCopies(engine, data, log);
@@ -84,6 +85,10 @@ public class ObjectData implements InitialData {
 
     @JsonIgnore
     public boolean reloadData(Rete engine) {
+        if (!refresh()) {
+            return false;
+        }
+        List<Object> data = this.data;
         if (data != null) {
             return this.engines.reassert(engine, data, log);
         }
@@ -102,21 +107,42 @@ public class ObjectData implements InitialData {
         this.url = url;
     }
 
-    @JsonIgnore
-    private void loadFromURL() {
-        if (this.url != null) {
-            // the name is the class of the objects: read untyped, they were maps, which match no
-            // template, so nothing was asserted
-            Class<?> type = null;
-            if (this.name != null) {
-                try {
-                    type = dataClass(this.name);
-                } catch (ClassNotFoundException e) {
-                    log.error("object data " + this.url + ": no class " + this.name);
-                    return;
-                }
+    /** Whether the data came from the URL, and not from setData. */
+    @JsonIgnore private transient boolean read = false;
+
+    @Override
+    public synchronized boolean refresh() {
+        if (this.data != null && !this.read) {
+            return true;
+        }
+        if (this.url == null) {
+            return false;
+        }
+        // the name is the class of the objects: read untyped, they were maps, which match no
+        // template, so nothing was asserted
+        Class<?> type = null;
+        if (this.name != null) {
+            try {
+                type = dataClass(this.name);
+            } catch (ClassNotFoundException e) {
+                log.error("object data " + this.url + ": no class " + this.name);
+                return false;
             }
-            this.data = ObjectData.loadObjectData(this.url, type);
+        }
+        List<Object> read = ObjectData.loadObjectData(this.url, type);
+        if (read == null) {
+            return false;
+        }
+        this.data = read;
+        this.read = true;
+        return true;
+    }
+
+    @Override
+    public synchronized void forget() {
+        if (this.read) {
+            this.data = null;
+            this.read = false;
         }
     }
 

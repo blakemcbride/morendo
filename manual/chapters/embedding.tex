@@ -575,8 +575,13 @@ Each pooled engine has its own copies of the initial-data objects, and
 the application's classes come from one class loader shared by its
 engines.
 \fn{service.getEnginePool(name, version)} exposes the pool, and the
-administration object's \fn{reload} operations act on the engines that
-are idle at the time.
+administration object reloads an application while the service runs.
+\fn{reloadRuleset} and \fn{reloadInitialData} read the files again, the
+rules and fact files as well as the JSON and object data, and put new
+engines in the place of the old ones; they answer false when the new
+engines do not load, and the old ones stay. An engine that a request has
+checked out serves it to the end and is replaced when it comes back.
+\fn{reinitialize} starts the application over.
 
 The configuration (\file{samples/configuration/sample\_config.json})
 names, per application, the model classes to declare, the function

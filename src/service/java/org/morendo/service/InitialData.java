@@ -28,5 +28,18 @@ public interface InitialData {
 
     boolean loadData(org.morendo.rete.Rete engine);
 
+    /** Reads the data again and gives the engine the new data in the place of the old. */
     boolean reloadData(org.morendo.rete.Rete engine);
+
+    /**
+     * Reads the data from its file or URL again, for the engines loaded from now on; false when
+     * that fails, and the data stays what it was. Data that is in the configuration itself, or that
+     * every load reads, has nothing to read again.
+     */
+    default boolean refresh() {
+        return true;
+    }
+
+    /** Forgets what was read from a file or URL, so the next load reads it. */
+    default void forget() {}
 }

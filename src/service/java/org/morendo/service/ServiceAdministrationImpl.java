@@ -45,6 +45,7 @@ public class ServiceAdministrationImpl implements ServiceAdministration {
         log.info("--- Start reinitializing rule application: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
         if (pool != null) {
+            pool.getApplication().forgetInitialData();
             pool.closeAll();
             pool.fill();
         }
@@ -64,7 +65,7 @@ public class ServiceAdministrationImpl implements ServiceAdministration {
     public boolean reloadInitialData(String ruleApplication, String version) {
         log.info("--- Start reloading Initial Data: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
-        boolean reload = pool != null && pool.forEachIdle(pool.getApplication()::reloadInitialData);
+        boolean reload = pool != null && pool.getApplication().refreshInitialData() && pool.renew();
         log.info("--- Finished reloading Initial Data: " + ruleApplication + " " + version);
         return reload;
     }
@@ -72,7 +73,7 @@ public class ServiceAdministrationImpl implements ServiceAdministration {
     public boolean reloadRuleset(String ruleApplication, String version) {
         log.info("--- Start reloading Ruleset: " + ruleApplication + " " + version);
         EnginePool pool = pool(ruleApplication, version);
-        boolean reload = pool != null && pool.forEachIdle(pool.getApplication()::reloadRulesets);
+        boolean reload = pool != null && pool.renew();
         log.info("--- Finished reloading Ruleset: " + ruleApplication + " " + version);
         return reload;
     }

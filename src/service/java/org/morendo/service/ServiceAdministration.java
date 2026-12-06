@@ -54,8 +54,9 @@ public interface ServiceAdministration {
     boolean reloadFunctionPackage(String ruleApplication, String version);
 
     /**
-     * Reload the ruleset for a given application in the service. All engines in the pool will be
-     * reloaded.
+     * Reload the ruleset for a given application in the service: new engines, loaded from the files
+     * as they are now, take the place of the old ones. False when they do not load, and the old
+     * engines stay. An engine that is checked out is replaced when it comes back.
      *
      * @param ruleApplication
      * @param version
@@ -64,7 +65,8 @@ public interface ServiceAdministration {
     boolean reloadRuleset(String ruleApplication, String version);
 
     /**
-     * Reload the initial data for a given application in the service.
+     * Reload the initial data for a given application in the service, from its files and URLs; the
+     * engines are replaced as for {@link #reloadRuleset}.
      *
      * @param ruleApplication
      * @param version

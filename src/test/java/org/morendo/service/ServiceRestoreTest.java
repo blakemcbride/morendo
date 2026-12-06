@@ -20,6 +20,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -748,5 +750,133 @@ public class ServiceRestoreTest {
         assertNull(pool.checkOut(200));
         assertEquals(1, tries.get());
         assertEquals(0, pool.createdCount());
+    }
+
+    // ---- Bugs-03 8.8: the reloads
+
+    /** Three sources in files, and the engines' answer: the facts' values in order. */
+    private static RuleService fileService(Path dir) throws Exception {
+        write(dir, "1");
+        Path config = dir.resolve("config.json");
+        Files.writeString(
+                config,
+                """
+                {"applications": [{"models": [{"classList": ["woolfel.examples.model.Account"]}],
+                  "rulesets": [{"url": "DIR/rules.clp"}],
+                  "clipsData": [{"name": "facts", "url": "DIR/facts.clp"}],
+                  "jsonData": [{"name": "woolfel.examples.model.Account", "url": "DIR/j.json"}],
+                  "objectData": [{"name": "woolfel.examples.model.Account", "url": "DIR/o.json"}],
+                  "minPool": 1, "maxPool": 3, "initialPool": 2, "checkoutTimeout": 50,
+                  "name": "files"}],
+                 "serviceName": "files"}
+                """
+                        .replace("DIR", dir.toString().replace('\\', '/')));
+        RuleService service = RuleServiceImpl.createInstance(config.toString());
+        service.initialize();
+        return service;
+    }
+
+    private static void write(Path dir, String mark) throws Exception {
+        Files.writeString(
+                dir.resolve("rules.clp"),
+                """
+                (deftemplate item (slot n))
+                (assert (item (n "rules%1$s")))
+                (defrule r (item (n ?n)) => (printout t "r%1$s-" ?n " "))
+                (defrule a (woolfel.examples.model.Account (first ?x)) => (printout t ?x " "))
+                """
+                        .formatted(mark));
+        Files.writeString(dir.resolve("facts.clp"), "(item (n \"facts" + mark + "\"))");
+        Files.writeString(dir.resolve("j.json"), "[{\"first\": \"json" + mark + "\"}]");
+        Files.writeString(dir.resolve("o.json"), "[{\"first\": \"object" + mark + "\"}]");
+    }
+
+    private static String answer(EngineContext ctx) {
+        StringWriter out = new StringWriter();
+        ctx.getRuleEngine().addPrintWriter("answer", out);
+        ctx.executeRules();
+        ctx.getRuleEngine().removePrintWriter("answer");
+        return String.join(" ", new TreeSet<>(List.of(out.toString().strip().split(" "))));
+    }
+
+    private static String expected(String rules, String data) {
+        return "json%2$s object%2$s r%1$s-facts%2$s r%1$s-rules%1$s".formatted(rules, data);
+    }
+
+    /** What every engine of the pool answers; they are all checked out at once. */
+    private static Set<String> answers(RuleService service) {
+        RuleApplication app = app(service);
+        List<EngineContext> all = new ArrayList<>();
+        Set<String> answers = new TreeSet<>();
+        for (int i = 0; i < app.getMaxPool(); i++) {
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            assertNotNull(ctx, "engine " + i);
+            answers.add(answer(ctx));
+            all.add(ctx);
+        }
+        all.forEach(EngineContext::close);
+        return answers;
+    }
+
+    @Test
+    public void aReloadReadsEveryFileAgain(@TempDir Path dir) throws Exception {
+        RuleService service = fileService(dir);
+        try {
+            String name = app(service).getName();
+            String version = app(service).getVersion();
+            ServiceAdministration admin = service.getServiceAdmin();
+            assertEquals(Set.of(expected("1", "1")), answers(service));
+            EngineContext out = service.getEngine(name, version);
+
+            write(dir, "2");
+            assertTrue(admin.reloadInitialData(name, version));
+            // the one checked out finishes with what it had
+            assertEquals(expected("1", "1"), answer(out));
+            out.close();
+            assertEquals(Set.of(expected("2", "2")), answers(service));
+            write(dir, "3");
+            assertTrue(admin.reloadRuleset(name, version));
+            assertEquals(
+                    Set.of("json2 object2 r3-facts3 r3-rules3"),
+                    answers(service),
+                    "the rulesets' own reload keeps the data read before");
+
+            // what does not load changes nothing
+            write(dir, "4");
+            Files.writeString(dir.resolve("j.json"), "[{");
+            assertEquals(false, admin.reloadInitialData(name, version));
+            Files.writeString(dir.resolve("rules.clp"), "(defrule");
+            assertEquals(false, admin.reloadRuleset(name, version));
+            out = service.getEngine(name, version);
+            assertNotNull(out);
+            assertTrue(answer(out).contains("r3-rules3"));
+            out.close();
+
+            write(dir, "5");
+            admin.reinitialize(name, version);
+            assertEquals(Set.of(expected("5", "5")), answers(service));
+            write(dir, "6");
+            service.reinitialize();
+            assertEquals(Set.of(expected("6", "6")), answers(service));
+
+            // an engine of one's own
+            Rete engine = new Rete();
+            RuleApplication app = app(service);
+            assertTrue(app.initializeEngine(engine));
+            write(dir, "7");
+            assertTrue(app.reloadInitialData(engine));
+            assertEquals("json7 object7 r6-facts7 r6-rules6", fire(engine));
+            assertTrue(app.reloadRulesets(engine));
+            assertEquals(expected("7", "7"), fire(engine));
+            assertTrue(app.resetFacts(engine));
+            assertEquals(expected("7", "7"), fire(engine));
+            engine.close();
+        } finally {
+            service.close();
+        }
+    }
+
+    private static String fire(Rete engine) {
+        return String.join(" ", new TreeSet<>(List.of(eval(engine, "(fire)").split(" "))));
     }
 }

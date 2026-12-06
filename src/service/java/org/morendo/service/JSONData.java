@@ -32,7 +32,7 @@ public class JSONData<T> implements InitialData {
     @JsonIgnore private transient Logger log = LogManager.getLogger(JSONData.class);
     private String name = null;
     private String url;
-    private List<Object> data = null;
+    private volatile List<Object> data = null;
     @JsonIgnore private static ObjectMapper mapper = new ObjectMapper();
     @JsonIgnore private ServletContext servletCtx = null;
 
@@ -99,18 +99,45 @@ public class JSONData<T> implements InitialData {
         return Class.forName(className);
     }
 
+    /** Whether the data came from the URL, and not with the configuration. */
+    @JsonIgnore private transient boolean read = false;
+
+    @Override
+    public synchronized boolean refresh() {
+        if (this.data != null && !this.read) {
+            return true;
+        }
+        if (this.name == null || this.url == null) {
+            return false;
+        }
+        try {
+            List<Object> read = loadJsonData(this.url, dataClass(this.name));
+            if (read == null) {
+                return false;
+            }
+            this.data = read;
+            this.read = true;
+            return true;
+        } catch (ClassNotFoundException e) {
+            log.warn("json data " + this.url + ": no class " + e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public synchronized void forget() {
+        if (this.read) {
+            this.data = null;
+            this.read = false;
+        }
+    }
+
     @Override
     public boolean loadData(Rete engine) {
-        if (data == null && this.name != null) {
-            try {
-                Class<?> rootclz = dataClass(this.name);
-                if (rootclz != null && this.url != null) {
-                    data = loadJsonData(this.url, rootclz);
-                }
-            } catch (ClassNotFoundException e) {
-                log.warn(e.getMessage());
-            }
+        if (this.data == null) {
+            refresh();
         }
+        List<Object> data = this.data;
         if (data != null) {
             // each engine its own copies of the objects
             return this.engines.assertCopies(engine, data, log);
@@ -120,6 +147,10 @@ public class JSONData<T> implements InitialData {
 
     @Override
     public boolean reloadData(Rete engine) {
+        if (!refresh()) {
+            return false;
+        }
+        List<Object> data = this.data;
         if (data != null) {
             return this.engines.reassert(engine, data, log);
         }
