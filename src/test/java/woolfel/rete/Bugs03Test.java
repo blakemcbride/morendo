@@ -1,6 +1,7 @@
 package woolfel.rete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +19,7 @@ import java.io.ByteArrayInputStream;
 import java.io.PipedReader;
 import java.io.PipedWriter;
 import java.io.Reader;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -1065,5 +1067,50 @@ public class Bugs03Test {
                         """);
         assertTrue(out.contains("(deftemplate a|") && out.contains("fire: "), out);
         assertEquals(-1, out.indexOf('\r'), out);
+    }
+
+    // ---- 1.6: a syntax error loses the broken expression, not the rest of the file
+
+    @Test
+    public void batchGoesOnAfterASyntaxError() throws Exception {
+        String rest =
+                """
+
+                (defrule three (a (x ?x)) => (printout t "three " ?x crlf))
+                (assert (a (x 1)))
+                (fire)
+                """;
+        for (String broken :
+                new String[] {
+                    "(defrule two (a (x ?x&)) => (printout t \"two\" crlf))",
+                    "(defrule two (a (x 1) => (printout t \"two\" crlf))", // ) missing
+                    "(defrule two (a (x 1)) => (printout t \"two\" crlf)",
+                    "(defrule two (a (x \u00a7 1)) => (printout t \"two\" crlf))", // no token
+                    "(defrule (((] )",
+                    "(deftemplate",
+                    "\u00a7",
+                    "(+ 1 1e999999999999)"
+                }) {
+            Path file = Files.createTempFile("morendo", ".clp");
+            Rete engine = new Rete();
+            try {
+                StringWriter out = new StringWriter();
+                engine.addPrintWriter("test", out);
+                String start =
+                        "(deftemplate a (slot x))\n(defrule one (a) => (printout t one crlf))\n";
+                Files.writeString(file, start + broken + rest);
+                assertFalse(engine.loadRuleset(file.toString()), broken);
+                String text = out.toString();
+                assertTrue(text.contains("one") && text.contains("three 1"), broken + ": " + text);
+                assertFalse(text.contains("two" + System.lineSeparator()), broken + ": " + text);
+                Files.writeString(file, "(printout t \"fine\" crlf)");
+                assertTrue(engine.loadRuleset(file.toString()));
+                Files.delete(file);
+                assertFalse(engine.loadRuleset(file.toString()));
+            } finally {
+                engine.close();
+                Files.deleteIfExists(file);
+            }
+        }
     }
 }

@@ -237,7 +237,8 @@ engine.build("(defrule r (order (total ?t)) => (printout t ?t crlf))");
 path relative to the working directory, an \fn{http:}, \fn{file:} or
 \fn{jar:} URL, or \fn{classpath:dir/file}. Parse errors are written to
 the engine output rather than thrown, so register a print writer before
-loading if you want to see them. \fn{build} executes CLIPS text held in
+loading if you want to see them. The broken expression is skipped, the
+rest of the file is loaded, and \fn{loadRuleset} returns \fn{false}. \fn{build} executes CLIPS text held in
 a string.
 
 \subsection{Templates and objects}

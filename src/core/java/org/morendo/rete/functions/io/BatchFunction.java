@@ -84,13 +84,6 @@ public class BatchFunction implements Function {
         return rv;
     }
 
-    /**
-     * method does the actual work of creating a CLIPSParser and parsing the file.
-     *
-     * @param engine
-     * @param ins
-     * @param rv
-     */
     /** The innermost message of an error, else its class name. */
     static String errorMessage(Throwable error) {
         String text = null;
@@ -103,50 +96,67 @@ public class BatchFunction implements Function {
     }
 
     /** Parses and runs a stream; a runtime error is thrown to the caller (the Java API). */
-    public void parse(Rete engine, InputStream ins, DefaultReturnVector rv) {
-        parse(engine, ins, rv, false);
+    public boolean parse(Rete engine, InputStream ins, DefaultReturnVector rv) {
+        return parse(engine, ins, rv, false);
     }
 
     /**
-     * Parses and runs a stream. With {@code continueOnError} (the batch command), a runtime error
-     * is reported and the next expression runs, as in CLIPS; otherwise it is thrown.
+     * Parses and runs a stream. A syntax error is reported and the next expression runs, as in
+     * CLIPS (everything after the first one was dropped). With {@code continueOnError} (the batch
+     * command) so is a runtime error; otherwise it is thrown.
+     *
+     * @return whether everything in the stream parsed and ran
      */
-    public void parse(
+    public boolean parse(
             Rete engine, InputStream ins, DefaultReturnVector rv, boolean continueOnError) {
-        try {
-            CLIPSParser parser = new CLIPSParser(engine, ins);
-            Object expr = null;
-            while ((expr = parser.basicExpr()) != null) {
-                // a runtime error ends this expression only: it is reported and the file goes
-                // on, as CLIPS does (it used to end the batch with a stack trace)
-                try {
-                    if (expr instanceof Defrule rl) {
-                        engine.getRuleCompiler().addRule(rl);
-                    } else if (expr instanceof Deftemplate dft) {
-                        engine.getCurrentFocus()
-                                .addTemplate(dft, engine, engine.getWorkingMemory());
-                    } else if (expr instanceof Function fnc) {
-                        fnc.executeFunction(engine, null);
-                    }
-                } catch (RuntimeException e) {
-                    if (!continueOnError || engine.isClosed()) {
-                        throw e;
-                    }
-                    engine.writeMessage(
-                            "[ERROR] " + errorMessage(e) + Constants.LINEBREAK,
-                            Constants.DEFAULT_OUTPUT);
-                }
-                if (engine.isClosed()) {
-                    // (exit) in the file
-                    break;
-                }
+        boolean complete = true;
+        CLIPSParser parser = new CLIPSParser(engine, ins);
+        // (exit) in the file closes the engine
+        while (!engine.isClosed()) {
+            Object expr;
+            try {
+                expr = parser.basicExpr();
+            } catch (ParseException | TokenMgrError e) {
+                complete = false;
+                engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
+                parser.recover();
+                continue;
+            } catch (RuntimeException e) {
+                complete = false;
+                report(engine, e, continueOnError);
+                parser.recover();
+                continue;
             }
-            if (rv != null) {
-                rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
+            if (expr == null) {
+                break;
             }
-        } catch (ParseException | TokenMgrError e) {
-            engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
+            // a runtime error ends this expression only: it is reported and the file goes
+            // on, as CLIPS does (it used to end the batch with a stack trace)
+            try {
+                if (expr instanceof Defrule rl) {
+                    engine.getRuleCompiler().addRule(rl);
+                } else if (expr instanceof Deftemplate dft) {
+                    engine.getCurrentFocus().addTemplate(dft, engine, engine.getWorkingMemory());
+                } else if (expr instanceof Function fnc) {
+                    fnc.executeFunction(engine, null);
+                }
+            } catch (RuntimeException e) {
+                complete = false;
+                report(engine, e, continueOnError);
+            }
         }
+        if (rv != null) {
+            rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, complete));
+        }
+        return complete;
+    }
+
+    private static void report(Rete engine, RuntimeException e, boolean continueOnError) {
+        if (!continueOnError || engine.isClosed()) {
+            throw e;
+        }
+        engine.writeMessage(
+                "[ERROR] " + errorMessage(e) + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
     }
 
     public String getName() {

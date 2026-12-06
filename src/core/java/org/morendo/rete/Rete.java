@@ -1075,27 +1075,31 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     // ------------- Methods for loading the ruleset ------------------ //
 
     /**
-     * pass a filename to load the rules. The implementation uses BatchFunction to load the file.
+     * pass a filename to load the rules. The implementation uses BatchFunction to load the file. An
+     * error in the file is written to the engine's output and the rest of the file is loaded.
      *
-     * @param filename
+     * @return whether the file was read and everything in it parsed and ran
      */
-    public void loadRuleset(String filename) {
+    public boolean loadRuleset(String filename) {
         BatchFunction bf = (BatchFunction) findFunction(BatchFunction.BATCH);
         Parameter[] params = new Parameter[] {new ValueParam(ValueType.STRING, filename)};
-        bf.executeFunction(this, params);
+        ReturnVector result = bf.executeFunction(this, params);
+        return Boolean.TRUE.equals(result.firstReturnValue().getValue());
     }
 
     /**
      * load the rules from an inputstream. The implementation uses the Batch function to load the
-     * input.
+     * input. A syntax error is written to the engine's output and the rest is loaded; an error
+     * while an expression runs is thrown.
      *
-     * @param ins
+     * @return whether everything in the stream parsed
      */
-    public void loadRuleset(InputStream ins) {
-        if (ins != null) {
-            BatchFunction bf = (BatchFunction) findFunction(BatchFunction.BATCH);
-            bf.parse(this, ins, null);
+    public boolean loadRuleset(InputStream ins) {
+        if (ins == null) {
+            return false;
         }
+        BatchFunction bf = (BatchFunction) findFunction(BatchFunction.BATCH);
+        return bf.parse(this, ins, null);
     }
 
     public RootNode getRootNode() {

@@ -214,6 +214,49 @@ public class CLIPSParser {
         return call;
     }
 
+    /** The last token before the expression basicExpr() reads. */
+    private Token beforeExpression;
+
+    /**
+     * After an error in basicExpr(): skips the rest of the broken expression, so the next call reads
+     * the one after it. The expression ends where its parentheses balance or, when one is missing,
+     * where the next construct opens, {@code (defrule}, {@code (deftemplate} and so on, as CLIPS
+     * finds its place again. Reads no further than that, so a stream is not held up.
+     */
+    public void recover() {
+        token = beforeExpression;
+        jj_ntk = -1;
+        int depth = 0;
+        do {
+            if (depth > 0 && getToken(1).kind == LBRACE && isConstruct(getToken(2).kind)) {
+                return;
+            }
+            int kind = getNextToken().kind;
+            if (kind == EOF) {
+                return;
+            }
+            depth += kind == LBRACE ? 1 : kind == RBRACE ? -1 : 0;
+        } while (depth > 0);
+    }
+
+    private static boolean isConstruct(int kind) {
+        switch (kind) {
+            case DEFCLASS:
+            case DEFCUBE:
+            case DEFFACTS:
+            case DEFGLOBAL:
+            case DEFFUNCTION:
+            case DEFMODULE:
+            case DEFRULE:
+            case DEFQUERY:
+            case DEFGRAPHQUERY:
+            case DEFTEMPLATE:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** Whether the token may name a template or a function: what name() takes. */
     private static boolean isName(int kind) {
         switch (kind) {
@@ -797,6 +840,9 @@ TOKEN :
   < PATH_LITERAL:
       (<LETTER>|<DIGIT>|["_",":","-","\\","/","."])+
   >
+  // anything else, a quote without its partner for one: a parse error like any other, which
+  // recover() can skip (a lexical error left the input at no particular place). Must be last.
+| < UNEXPECTED_CHARACTER: ~[] >
 }
 
 Object basicExpr() :
@@ -806,7 +852,7 @@ Object basicExpr() :
   ShellFunction func = null;
   Parameter[] pms = null;
   ShellBoundParam sbp = null;
-  // ArrayList<Object> list = new ArrayList<Object>();
+  beforeExpression = token;
 }
 {
   obj = getBindType()
@@ -842,6 +888,10 @@ Object basicExpr() :
 |
   {
     // This will return the next token unless it has been otherwise processed
+    if (getToken(1).kind == UNEXPECTED_CHARACTER) {
+      throw new ParseException("unexpected " + getToken(1).image + " at line "
+          + getToken(1).beginLine + ", column " + getToken(1).beginColumn);
+    }
     String retval = token.next.image;
     jj_consume_token(jj_ntk);
     if (retval != null) return retval;
