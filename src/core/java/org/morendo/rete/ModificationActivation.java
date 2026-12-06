@@ -61,6 +61,7 @@ public class ModificationActivation extends LinkedActivation {
 
     public ModificationActivation clone() {
         ModificationActivation la = new ModificationActivation(getRule(), getIndex());
+        la.copyStamp(this);
         return la;
     }
 }

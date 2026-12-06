@@ -45,6 +45,11 @@ public class DepthStrategy implements Strategy {
         return "depth";
     }
 
+    @Override
+    public boolean isFixed() {
+        return true;
+    }
+
     /** Current implementation will check which order the list is and call the appropriate method */
     public void addActivation(ActivationList thelist, Activation newActivation) {
         thelist.addActivation(newActivation);

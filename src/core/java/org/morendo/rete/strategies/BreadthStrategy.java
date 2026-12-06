@@ -45,6 +45,11 @@ public class BreadthStrategy implements Strategy {
         return "breadth";
     }
 
+    @Override
+    public boolean isFixed() {
+        return true;
+    }
+
     public void addActivation(ActivationList thelist, Activation newActivation) {
         thelist.addActivation(newActivation);
     }

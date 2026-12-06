@@ -310,6 +310,10 @@ query), join node classes in `rete/` *and* their `Query*` twins in `rete/query`,
   touches the agenda for unfired activations, and `MLTerminalNode` overrides `removeActivation`
   to drop the entry because its retract path reads "missing" as "already fired".
   `ObjectTypeNode.retractFact` propagates to terminal successors (rules with no LHS).
+- `LinkedActivationList` keeps the activations sorted in a tree when the strategy is
+  `Strategy.isFixed()` (the built-in ones) and searches the whole list for the next one otherwise; what
+  an activation's order depends on must not change while it waits (`Defrule.setSalience` has the
+  module's list sorted again).
 - `(agenda)` lists activations through `ActivationList.activations()`, which repeats the choice
   `nextActivation` makes on a copy so the order matches firing; `Rete.fire(n)` checks the count
   before taking the next activation (it used to drop one).

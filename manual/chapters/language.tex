@@ -914,9 +914,12 @@ involved, so a run is repeatable.
 name (an unknown name is an error);
 \fn{(get-strategy)} reports it. A class implementing
 \fn{org.morendo.rete.Strategy} can be registered with
-\fn{(defstrategy classname)}. \fn{(lazy-agenda true)} sorts activations
-when they are taken off the agenda rather than when they are added, which
-is faster when many activations are withdrawn before they fire.
+\fn{(defstrategy classname)}. Its \fn{isFixed} should return \fn{true}
+when the order of two activations never changes while they wait: the
+agenda then keeps them sorted, otherwise every firing compares them all.
+The agenda is lazy: it sorts new activations when the next one is taken
+rather than when they are added, which is faster when many are withdrawn
+before they fire; \fn{(lazy-agenda false)} sorts them at once.
 
 \fn{(halt)} in a rule's actions ends the current \fn{fire} as soon as
 those actions finish. The remaining activations stay on the agenda, and

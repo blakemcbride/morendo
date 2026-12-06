@@ -54,4 +54,13 @@ public interface Strategy {
      * @return
      */
     int compare(Activation left, Activation right);
+
+    /**
+     * Whether two activations compare the same for as long as both are on the agenda, and any three
+     * of them consistently. The agenda then keeps them sorted; otherwise it compares all of them
+     * for every firing.
+     */
+    default boolean isFixed() {
+        return false;
+    }
 }

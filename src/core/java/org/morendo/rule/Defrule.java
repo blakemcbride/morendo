@@ -186,7 +186,12 @@ public class Defrule implements Rule, Scope {
     }
 
     public void setSalience(int sal) {
+        boolean changed = this.salience != sal;
         this.salience = sal;
+        if (changed && this.themodule != null) {
+            // its activations have a new place on the agenda
+            this.themodule.setStrategy(this.themodule.getStrategy());
+        }
     }
 
     public String getComment() {

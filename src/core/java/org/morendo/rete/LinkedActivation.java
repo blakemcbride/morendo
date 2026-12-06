@@ -45,6 +45,17 @@ public class LinkedActivation implements Activation {
 
     private long sequence = 0;
 
+    /** Its place among the activations that came to its agenda. */
+    private long arrival = 0;
+
+    long getArrival() {
+        return this.arrival;
+    }
+
+    void setArrival(long arrival) {
+        this.arrival = arrival;
+    }
+
     /** The recency of its facts, in pattern order. */
     private long[] recency = new long[0];
 
@@ -158,6 +169,13 @@ public class LinkedActivation implements Activation {
         return this.next;
     }
 
+    /** What decides the order of a copy is what decides the original's. */
+    void copyStamp(LinkedActivation original) {
+        this.change = original.change;
+        this.sequence = original.sequence;
+        this.recency = original.recency;
+    }
+
     public void setTerminalNode(TerminalNode2 node) {
         this.tnode = node;
     }
@@ -256,6 +274,7 @@ public class LinkedActivation implements Activation {
 
     public LinkedActivation clone() {
         LinkedActivation la = new LinkedActivation(this.theRule, this.index);
+        la.copyStamp(this);
         return la;
     }
 }

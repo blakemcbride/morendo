@@ -16,12 +16,21 @@
  */
 package org.morendo.rete;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.TreeSet;
+
 /**
  * @author Peter Lin
  *     <p>LinkedActivationList is a container for LinkedActivation. It provdes the logic for
  *     modifying a LinkedList created from LinkedActivation. Null values are not permitted, and are
  *     silently ignored. Generally speaking, it doesn't make sense to add a null activation to the
  *     agenda.
+ *     <p>The linked list keeps the activations in the order they came. With a strategy whose order
+ *     never changes ({@link Strategy#isFixed}, the built-in ones) they are also kept sorted: at
+ *     once, or when the next one is asked for if the list is lazy. With any other strategy the list
+ *     is searched for the next one each time.
  */
 public class LinkedActivationList extends AbstractActivationList {
 
@@ -32,142 +41,101 @@ public class LinkedActivationList extends AbstractActivationList {
 
     private LinkedActivation last = null;
 
+    /** The number of activations that came so far. */
+    private long arrivals = 0;
+
+    /** Ascending: the one to fire next is last. Of two that rank the same the earlier one fires. */
+    private final Comparator<LinkedActivation> order =
+            (left, right) -> {
+                int rank = this.stratey.compare(left, right);
+                return rank != 0 ? rank : Long.compare(right.getArrival(), left.getArrival());
+            };
+
+    private final TreeSet<LinkedActivation> sorted = new TreeSet<>(this.order);
+
+    /** The activations not sorted yet, and some that have been taken off the agenda since. */
+    private final List<LinkedActivation> unsorted = new ArrayList<>();
+
     public LinkedActivationList() {}
 
-    public Activation nextActivation() {
-        if (lazy) {
-            if (this.count == 0) {
-                return null;
-            } else {
-                LinkedActivation left = this.last;
-                LinkedActivation right = this.last.getPrevious();
-                while (right != null) {
-                    if (this.stratey.compare(left, right) < 1) {
-                        left = right;
-                    }
-                    right = right.getPrevious();
-                }
-                if (left == this.first) {
-                    this.first = left.getNext();
-                } else if (left == this.last) {
-                    this.last = left.getPrevious();
-                }
-                left.remove();
-                this.count--;
-                return left;
-            }
-        } else {
-            if (this.count > 1) {
-                LinkedActivation r = this.last;
-                this.last = r.getPrevious();
-                this.count--;
-                r.remove();
-                return r;
-            } else if (this.count == 1) {
-                LinkedActivation r = this.last;
-                this.last = null;
-                this.first = null;
-                this.count--;
-                return r;
-            } else {
-                return null;
+    /** Everything is to be sorted again: the strategy or a rule's salience changed. */
+    @Override
+    public void setStrategy(Strategy strat) {
+        super.setStrategy(strat);
+        this.sorted.clear();
+        this.unsorted.clear();
+        if (isFixed()) {
+            for (LinkedActivation act = this.first; act != null; act = act.getNext()) {
+                this.unsorted.add(act);
             }
         }
+    }
+
+    private boolean isFixed() {
+        return this.stratey != null && this.stratey.isFixed();
+    }
+
+    private void sort() {
+        for (LinkedActivation act : this.unsorted) {
+            if (isQueued(act)) {
+                this.sorted.add(act);
+            }
+        }
+        this.unsorted.clear();
+    }
+
+    /** Whether the activation is in this list (one recorded but never queued is in none). */
+    private boolean isQueued(LinkedActivation act) {
+        return this.first == act || act.getPrevious() != null;
+    }
+
+    public Activation nextActivation() {
+        if (this.count == 0) {
+            return null;
+        }
+        LinkedActivation next;
+        if (isFixed()) {
+            sort();
+            do {
+                next = this.sorted.pollLast();
+            } while (!isQueued(next));
+        } else {
+            next = this.last;
+            for (LinkedActivation act = next.getPrevious(); act != null; act = act.getPrevious()) {
+                if (this.stratey == null || this.stratey.compare(next, act) < 1) {
+                    next = act;
+                }
+            }
+        }
+        removeActivation(next);
+        return next;
     }
 
     public void addActivation(Activation act) {
         if (act instanceof LinkedActivation newact) {
-            if (lazy) {
-                if (count == 0) {
-                    this.first = newact;
-                    this.last = newact;
-                } else {
-                    this.last.setNext(newact);
-                    this.last = newact;
-                }
-                this.count++;
+            newact.setArrival(this.arrivals++);
+            if (this.count == 0) {
+                this.first = newact;
             } else {
-                if (this.count > 0) {
-                    quickSort(newact);
-                } else if (count == 0) {
-                    this.first = newact;
-                    this.last = newact;
+                this.last.setNext(newact);
+            }
+            this.last = newact;
+            this.count++;
+            if (isFixed()) {
+                this.unsorted.add(newact);
+                if (!this.lazy) {
+                    sort();
                 }
-                this.count++;
             }
         }
-    }
-
-    /**
-     * the sort method uses binary search to find the correct insertion point for the new
-     * activation. It's much faster than the brute force method.
-     *
-     * @param newact
-     */
-    public void quickSort(LinkedActivation newact) {
-        // the list is kept in ascending order, the activation to fire next last: walk back from
-        // the end to the first activation the new one does not rank below, and insert after it
-        // (the old binary search linked new activations in on one side only, so the list lost
-        // entries and fired in the wrong order)
-        LinkedActivation cur = this.last;
-        while (cur != null && this.stratey.compare(newact, cur) < 0) {
-            cur = cur.getPrevious();
-        }
-        if (cur == null) {
-            newact.setNext(this.first);
-            this.first = newact;
-        } else if (cur == this.last) {
-            this.last.setNext(newact);
-            this.last = newact;
-        } else {
-            LinkedActivation after = cur.getNext();
-            newact.setNext(after);
-            cur.setNext(newact);
-        }
-    }
-
-    /**
-     * method will loop for the given count and return the item before it. for example: 1 2 3 4 5 6
-     * If I pass a count of 2 and item #6. it will return #4.
-     *
-     * @param count
-     * @param start
-     * @return
-     */
-    protected LinkedActivation goUp(int count, LinkedActivation start) {
-        LinkedActivation rt = start;
-        for (int idx = 0; idx < count; idx++) {
-            rt = rt.getPrevious();
-        }
-        return rt;
-    }
-
-    /**
-     * method will loop for the given count and return the item after it. for example: 1 2 3 4 5 6
-     * If I pass a count of 2 and item #1. it will return #3.
-     *
-     * @param count
-     * @param start
-     * @return
-     */
-    protected LinkedActivation goDown(int count, LinkedActivation start) {
-        LinkedActivation rt = start;
-        for (int idx = 0; idx < count; idx++) {
-            rt = rt.getNext();
-        }
-        return rt;
     }
 
     /**
      * removeActivation will check to see if the activation is the first or last before removing it.
      */
     public Activation removeActivation(Activation act) {
-        if (act instanceof LinkedActivation lact) {
-            if (this.first != lact && lact.getPrevious() == null && lact.getNext() == null) {
-                // not in this list (an activation recorded but never queued): nothing to do
-                return act;
-            }
-            if (first == lact) {
+        if (act instanceof LinkedActivation lact && isQueued(lact)) {
+            if (this.first == lact) {
                 this.first = lact.getNext();
             }
             if (this.last == lact) {
@@ -175,6 +143,10 @@ public class LinkedActivationList extends AbstractActivationList {
             }
             this.count--;
             lact.remove();
+            this.sorted.remove(lact);
+            if (this.count == 0) {
+                this.unsorted.clear();
+            }
         }
         return act;
     }
@@ -183,33 +155,28 @@ public class LinkedActivationList extends AbstractActivationList {
         return true;
     }
 
-    /**
-     * Repeats the choice nextActivation makes, on a copy: the lazy list scans from the end for the
-     * activation the strategy ranks first, the sorted list is taken from the end.
-     */
-    public java.util.List<Activation> activations() {
-        java.util.List<Activation> order = new java.util.ArrayList<>(this.count);
-        if (this.lazy) {
-            java.util.List<LinkedActivation> pending = new java.util.ArrayList<>(this.count);
-            for (LinkedActivation act = this.first; act != null; act = act.getNext()) {
-                pending.add(act);
-            }
-            while (!pending.isEmpty()) {
-                int pick = pending.size() - 1;
-                for (int i = pick - 1; i >= 0; i--) {
-                    if (this.stratey == null
-                            || this.stratey.compare(pending.get(pick), pending.get(i)) < 1) {
-                        pick = i;
-                    }
-                }
-                order.add(pending.remove(pick));
-            }
-        } else {
-            for (LinkedActivation act = this.last; act != null; act = act.getPrevious()) {
-                order.add(act);
-            }
+    /** Repeats the choices nextActivation makes, on a copy. */
+    public List<Activation> activations() {
+        List<LinkedActivation> pending = new ArrayList<>(this.count);
+        for (LinkedActivation act = this.first; act != null; act = act.getNext()) {
+            pending.add(act);
         }
-        return order;
+        if (isFixed()) {
+            pending.sort(this.order.reversed());
+            return new ArrayList<>(pending);
+        }
+        List<Activation> result = new ArrayList<>(this.count);
+        while (!pending.isEmpty()) {
+            int pick = pending.size() - 1;
+            for (int i = pick - 1; i >= 0; i--) {
+                if (this.stratey == null
+                        || this.stratey.compare(pending.get(pick), pending.get(i)) < 1) {
+                    pick = i;
+                }
+            }
+            result.add(pending.remove(pick));
+        }
+        return result;
     }
 
     public int size() {
@@ -218,24 +185,6 @@ public class LinkedActivationList extends AbstractActivationList {
 
     public boolean isEmpty() {
         return this.count == 0;
-    }
-
-    /**
-     * the current implementation iterates over the LinkedActivations from the start until it finds
-     * a match. If it doesn't find a match, the method returns false.
-     */
-    public boolean contains(Object o) {
-        boolean contain = false;
-        LinkedActivation act = first;
-        while (act != null) {
-            if (o == act) {
-                contain = true;
-                break;
-            } else {
-                act = act.getNext();
-            }
-        }
-        return contain;
     }
 
     /**
@@ -250,64 +199,17 @@ public class LinkedActivationList extends AbstractActivationList {
         }
         this.last = null;
         this.count = 0;
-    }
-
-    public Object set(int index, Object activation) {
-        if (index < this.count && activation != null) {
-            LinkedActivation act = this.first;
-            for (int idx = 0; idx <= count; idx++) {
-                act = act.getNext();
-            }
-            // now we are at the index point
-            LinkedActivation pre = act.getPrevious();
-            LinkedActivation nxt = act.getNext();
-            pre.setNext((LinkedActivation) activation);
-            nxt.setPrevious((LinkedActivation) activation);
-            act.remove();
-        }
-        return activation;
-    }
-
-    /**
-     * Current implemenation will return the index of the activation, if it is in the LinkedList. If
-     * activation isn't in the list, the method returns -1.
-     */
-    public int indexOf(Object activation) {
-        int index = -1;
-        LinkedActivation la = this.first;
-        LinkedActivation match = null;
-        while (la != null) {
-            index++;
-            if (la == activation) {
-                match = la;
-                break;
-            } else {
-                la = la.getNext();
-            }
-        }
-        if (match != null) {
-            return index;
-        } else {
-            return -1;
-        }
+        this.sorted.clear();
+        this.unsorted.clear();
     }
 
     /** method will clone the list and make a copy of the activations */
     public ActivationList clone() {
-        final LinkedActivationList la = new LinkedActivationList();
+        LinkedActivationList la = new LinkedActivationList();
         la.lazy = this.lazy;
         la.stratey = this.stratey;
-        // a copy of every activation, linked in the same order (it used to dereference the
-        // next of the last one, which is null)
-        for (LinkedActivation current = this.first; current != null; current = current.getNext()) {
-            LinkedActivation copy = current.clone();
-            if (la.first == null) {
-                la.first = copy;
-            } else {
-                la.last.setNext(copy);
-            }
-            la.last = copy;
-            la.count++;
+        for (LinkedActivation act = this.first; act != null; act = act.getNext()) {
+            la.addActivation(act.clone());
         }
         return la;
     }
