@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.functions.list;
 
+import org.morendo.rete.Evaluate;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ValueType;
@@ -54,6 +55,22 @@ final class Lists {
             return Integer.MIN_VALUE;
         }
         return number.intValue();
+    }
+
+    /**
+     * Whether the fields stand in the list, one after the other, from the index on; they compare as
+     * {@code eq} compares: the string "a" is not the symbol a.
+     */
+    static boolean startsAt(List<?> list, int index, Object[] fields) {
+        if (fields.length == 0 || index + fields.length > list.size()) {
+            return false;
+        }
+        for (int i = 0; i < fields.length; i++) {
+            if (!Evaluate.evaluateEq(list.get(index + i), fields[i])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The values from the argument onward, list arguments spliced in. */

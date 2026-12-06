@@ -288,12 +288,12 @@ expand\$ & (expand\$ <list>) & Among a call's arguments, the list's fields in it
 first\$, rest\$ & (first\$ <list>) & A list of the first element (empty for an empty list); all but the first. \\
 nth\$ & (nth\$ <index> <list>) & Element at an index, from 1; \fn{nil} outside the list. \\
 top, bottom & (top <n> <list>) & First or last \fn{n} elements. \\
-member\$ & (member\$ <value> <list>) & The position (from 1) of the value in the list, or \fn{FALSE}; values compare as \fn{eq} compares them. \\
+member\$ & (member\$ <value> <list>) & The position (from 1) of the value in the list, or \fn{FALSE}; values compare as \fn{eq} compares them. Several values, given as a list, are looked for as a sequence, and the answer is its first and last position. \\
 insert\$ & (insert\$ <list> <index> <value-or-list>) & Inserts at an index, from 1; an index past the end appends. \\
 delete\$ & (delete\$ <list> <begin> <end>) & Deletes an index range. \\
 subseq\$ & (subseq\$ <list> <begin> <end>) & The elements from \fn{begin} to \fn{end} inclusive. \\
 replace\$ & (replace\$ <list> <begin> <end> <value>+) & Replaces an index range of the list (from 1) with the values; a list value is spliced in. \\
-delete-\br{}member\$ & (delete-member\$ <list> <value>+) & Removes every occurrence of the values. \\
+delete-\br{}member\$ & (delete-member\$ <list> <value>+) & Removes every occurrence of the values; a value that is a list goes where its fields stand one after the other. \\
 explode\$ & (explode\$ <string>+) & Splits strings into a list of fields as the parser reads them: symbols, quoted strings and numbers. \\
 implode\$ & (implode\$ <list>+) & Joins list elements into a string separated by spaces; strings keep their quotes, as in CLIPS. \\
 subsetp & (subsetp <list> <list>) & True if the first list is a subset of the second. \\

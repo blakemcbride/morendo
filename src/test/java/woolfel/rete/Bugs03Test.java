@@ -1453,4 +1453,27 @@ public class Bugs03Test {
                         (fire)
                         """));
     }
+
+    // ---- 4.3: member$ and delete-member$ take a sequence of values
+
+    @Test
+    public void memberAndDeleteMemberTakeAList() {
+        assertEquals(
+                "(1 2) 2 (2 3) FALSE 2 (1 2) FALSE|(b) (c) () (a b) (a) () (a b c)",
+                run(
+                        """
+                        (bind ?l (create$ a b c))
+                        (printout t (member$ (create$ a b) ?l) " " (member$ (create$ b) ?l) " "
+                          (member$ (create$ b c) ?l) " " (member$ (create$ a c) ?l) " "
+                          (member$ b ?l) " " (member$ (create$ a a) (create$ a a a)) " "
+                          (member$ "a" ?l) crlf)
+                        (printout t (delete-member$ (create$ b a b) (create$ a b)) " "
+                          (delete-member$ (create$ a b a b c) a b) " "
+                          (delete-member$ (create$ a b a b c) (create$ a b) c) " "
+                          (delete-member$ (create$ a b) (create$)) " "
+                          (delete-member$ (create$ a a a) (create$ a a)) " "
+                          (delete-member$ (create$ a b a a b b) (create$ a b)) " "
+                          (delete-member$ ?l z "a") crlf)
+                        """));
+    }
 }

@@ -9,6 +9,9 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 
+import java.util.Arrays;
+import java.util.List;
+
 public class MemberTestFunction implements Function {
 
     /** */
@@ -22,25 +25,24 @@ public class MemberTestFunction implements Function {
         if (params == null || params.length != 2) {
             throw new IllegalArgumentException(getName() + ": expected 2 arguments");
         }
-        // the 1-based position of the first match, or FALSE, as in CLIPS (it was TRUE); the item
-        // is read through the engine
-        Object item = params[0].getValue(engine, ValueType.OBJECT);
-        Object[] list = Lists.list(engine, params[1]);
-        Object result = Boolean.FALSE;
-        for (int idx = 0; idx < list.length; idx++) {
-            // as eq compares: the string "a" is not the symbol a (it was found)
-            if (org.morendo.rete.Evaluate.evaluateEq(list[idx], item)) {
-                result = Integer.valueOf(idx + 1);
+        // the 1-based position of the first match, or FALSE, as in CLIPS (it was TRUE). Several
+        // fields, a list, are looked for as a sequence: the answer is its first and last position
+        Object[] fields = Lists.list(engine, params[0]);
+        List<Object> list = Arrays.asList(Lists.list(engine, params[1]));
+        DefaultReturnValue result = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
+        for (int idx = 0; idx < list.size(); idx++) {
+            if (Lists.startsAt(list, idx, fields)) {
+                int last = idx + fields.length;
+                result =
+                        fields.length == 1
+                                ? new DefaultReturnValue(ValueType.INTEGER_OBJECT, last)
+                                : new DefaultReturnValue(
+                                        ValueType.ARRAY, new Object[] {idx + 1, last});
                 break;
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        ret.addReturnValue(
-                new DefaultReturnValue(
-                        result instanceof Boolean
-                                ? ValueType.BOOLEAN_OBJECT
-                                : ValueType.INTEGER_OBJECT,
-                        result));
+        ret.addReturnValue(result);
         return ret;
     }
 
@@ -57,6 +59,6 @@ public class MemberTestFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(member$ <single> <list>)";
+        return "(member$ <value or list> <list>)";
     }
 }

@@ -18,7 +18,6 @@ package org.morendo.rete.functions.list;
 
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
-import org.morendo.rete.Evaluate;
 import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
@@ -26,6 +25,7 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** {@code (delete-member$ <list> <value>+)}: the list without every occurrence of the values. */
@@ -40,20 +40,23 @@ public class DeleteMemberFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Object[] result = new Object[0];
         if (params != null && params.length >= 2) {
-            Object[] list = Lists.list(engine, params[0]);
-            List<Object> drop = Lists.values(engine, params, 1);
-            List<Object> out = new ArrayList<>();
-            for (Object element : list) {
-                boolean keep = true;
-                for (Object d : drop) {
-                    // as eq compares (see member$)
-                    if (Evaluate.evaluateEq(element, d)) {
-                        keep = false;
+            List<Object> out = new ArrayList<>(Arrays.asList(Lists.list(engine, params[0])));
+            // a value that is a list goes where its fields stand one after the other, as in
+            // CLIPS (each of its fields went)
+            List<Object[]> drop = new ArrayList<>();
+            int longest = 1;
+            for (int idx = 1; idx < params.length; idx++) {
+                drop.add(Lists.list(engine, params[idx]));
+                longest = Math.max(longest, drop.get(idx - 1).length);
+            }
+            for (int idx = 0; idx < out.size(); idx++) {
+                for (Object[] fields : drop) {
+                    if (Lists.startsAt(out, idx, fields)) {
+                        out.subList(idx, idx + fields.length).clear();
+                        // what now stands together may be another one
+                        idx = Math.max(-1, idx - longest);
                         break;
                     }
-                }
-                if (keep) {
-                    out.add(element);
                 }
             }
             result = out.toArray();
