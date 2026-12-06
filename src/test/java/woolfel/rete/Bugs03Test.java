@@ -621,4 +621,42 @@ public class Bugs03Test {
         assertEquals("1x3 1y3", run(PRINTED + rule + facts));
         assertEquals("1x3 1y3", run(PRINTED + printed + "\n" + facts));
     }
+
+    // ---- 2.2: a rule that opens with exists, then a (not (and ...)) or forall
+
+    /** A rule on a and b, with f-2 (b 2), f-3 (a 1), f-4 (b 1), f-5 (b 3), without the first b. */
+    private static String withoutTheFirst(String conditions) {
+        return run(
+                "(deftemplate a (slot x))\n(deftemplate b (slot x))\n(defrule r "
+                        + conditions
+                        + """
+                         => (printout t "r" crlf))
+                        (assert (b (x 2)))
+                        (assert (a (x 1)))
+                        (assert (b (x 1)))
+                        (assert (b (x 3)))
+                        (fire)
+                        (printout t "retract" crlf)
+                        (retract 2)
+                        (fire)
+                        (printout t "the last" crlf)
+                        (retract 4)
+                        (retract 5)
+                        (fire)
+                        """);
+    }
+
+    @Test
+    public void existsKeepsItsTupleWhenTheFirstFactGoes() {
+        String fires = "retract|r|the last";
+        assertEquals(fires, withoutTheFirst("(exists (b)) (not (and (b (x 2)) (a)))"));
+        assertEquals(fires, withoutTheFirst("(exists (b)) (forall (b (x 2)) (a (x 9)))"));
+        assertEquals(fires, withoutTheFirst("(multiple (b)) (not (and (b (x 2)) (a)))"));
+        // the fact that goes has no part in the group
+        assertEquals(
+                "r|retract|the last", withoutTheFirst("(exists (b)) (not (and (b (x 9)) (a)))"));
+        // the last fact of the exists is also the last of the group: the rule does not fire
+        assertEquals(
+                "retract|the last", withoutTheFirst("(exists (b)) (not (and (b (x ?x&~2)) (a)))"));
+    }
 }

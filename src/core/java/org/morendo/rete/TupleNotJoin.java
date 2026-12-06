@@ -59,6 +59,9 @@ public class TupleNotJoin extends BaseJoin {
 
     private final Count wanted;
 
+    /** The first fact of a tuple that stands or falls with it; see {@link #firstFactIsSample}. */
+    private int firstOwnFact = 0;
+
     public TupleNotJoin(int id, int prefixWidth) {
         this(id, prefixWidth, "forall");
     }
@@ -72,6 +75,14 @@ public class TupleNotJoin extends BaseJoin {
         this.prefixWidth = prefixWidth;
         this.label = label;
         this.wanted = wanted;
+    }
+
+    /**
+     * The rule opens with exists, only or multiple: the first fact of its tuples is one of those
+     * that match, and the tuple stays when that one is retracted and the others suffice.
+     */
+    public void firstFactIsSample() {
+        this.firstOwnFact = 1;
     }
 
     public String getLabel() {
@@ -119,8 +130,10 @@ public class TupleNotJoin extends BaseJoin {
     }
 
     /** Whether one of the tuple's facts is being retracted (its own retract is on its way). */
-    private static boolean dying(Index tuple, Rete engine) {
-        for (Fact fact : tuple.getFacts()) {
+    private boolean dying(Index tuple, Rete engine) {
+        Fact[] facts = tuple.getFacts();
+        for (int idx = this.firstOwnFact; idx < facts.length; idx++) {
+            Fact fact = facts[idx];
             if (fact != null && engine.getRootNode().isRetracting(fact)) {
                 return true;
             }
