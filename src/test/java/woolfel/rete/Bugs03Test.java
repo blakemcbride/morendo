@@ -659,4 +659,18 @@ public class Bugs03Test {
         assertEquals(
                 "retract|the last", withoutTheFirst("(exists (b)) (not (and (b (x ?x&~2)) (a)))"));
     }
+
+    // ---- 6.6: a test after two patterns of a graph query
+
+    @Test
+    public void aGraphQueryTestsItsJoinedPatterns() throws Exception {
+        String joined = "(Node (nodeType ?ty) (id ?i)) (Edge (source ?i) (target ?t) (weight ?y)) ";
+        assertEquals("2", graphRows(joined + "(test (> ?y 1))"));
+        assertEquals("1", graphRows(joined + "(test (> (+ ?y 1) 6))"));
+        assertEquals("1", graphRows(joined + "(test (> ?y 1)) (test (neq ?i ?t))"));
+        assertEquals("2", graphRows(joined + "(test (eq ?i \"2\")) (Node (id ?t))"));
+        assertEquals("1", graphRows(joined + "(Node (id ?t) (weight ?w)) (test (> ?w 2))"));
+        assertEquals("3", graphRows(joined + "(test (eq ?p \"n\"))"));
+        assertEquals("1", graphRows("(Node (nodeType ?p) (weight ?w)) (test (> ?w 1))"));
+    }
 }

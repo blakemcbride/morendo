@@ -220,7 +220,14 @@ public class TestConditionCompiler implements ConditionCompiler {
             QueryBaseJoin previousJoinNode,
             QueryBaseJoin joinNode,
             GraphQueryCompiler compiler)
-            throws AssertException {}
+            throws AssertException {
+        // this was empty: a test after two patterns got no tuples and the query no rows
+        if (previousJoinNode != null) {
+            compiler.attachJoinNode(previousJoinNode, joinNode);
+        } else {
+            compiler.attachJoinNode(previousCondition.getLastNode(), joinNode);
+        }
+    }
 
     public void compileSingleCE(Rule rule) throws AssertException {}
 
