@@ -481,9 +481,9 @@ these functions are added (Chapter~\ref{ch:embedding}):
 \normalfont Function & \normalfont Usage & Description \\
 \midrule
 \endhead
-create-\br{}message-\br{}client & (create-message-client <jndi> <url> <factory> <topic> <user> <password> <name>) & Connects a named JMS client to a topic. \\
+create-\br{}message-\br{}client & (create-message-client <jndi> <url> <factory> <topic> <user> <password> <name>) & Connects a named JMS client to a topic; an error when it cannot connect. \\
 close-\br{}message-\br{}client & (close-message-client <name>) & Closes it. \\
-send-msg & (send-msg <name> <message>) & Publishes a message. \\
+send-msg & (send-msg <name> <message>) & Publishes a message; \fn{FALSE} when there is no such client or the provider does not take it. \\
 register-\br{}content-\br{}handler & (register-content-handler <classname>) & Registers a handler for incoming messages. \\
 print-\br{}content-\br{}handlers, pprint-\br{}msg-\br{}clients & (pprint-msg-clients) & List handlers and clients. \\
 register-\br{}agent, unregister-\br{}agent & (register-agent <ip> <host> <application> <name> <version> [<time>]) & Maintain the registry of remote engines. The time is in milliseconds and is the present one when left out. \\

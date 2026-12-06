@@ -86,6 +86,12 @@ public final class BasicClient implements MessageClient {
         init();
     }
 
+    /**
+     * Connects to the topic, whole or not at all.
+     *
+     * @throws IllegalStateException with the reason when that fails (it was a NullPointerException,
+     *     or a client without a session)
+     */
     public final void init() {
         Properties prop = new Properties();
         prop.put(Context.INITIAL_CONTEXT_FACTORY, this.JNDI);
@@ -94,11 +100,7 @@ public final class BasicClient implements MessageClient {
         prop.put(Context.SECURITY_CREDENTIALS, this.PASSWORD);
         try {
             this.CTX = new InitialContext(prop);
-        } catch (NamingException e) {
-            log.warn(e.toString(), e);
-        }
-        this.connect();
-        try {
+            this.openConnection();
             this.SESSION = CONN.createTopicSession(false, TopicSession.AUTO_ACKNOWLEDGE);
 
             if (this.TOPIC == null) {
@@ -108,12 +110,19 @@ public final class BasicClient implements MessageClient {
             this.SUBSCRIBER = this.SESSION.createSubscriber(TOPIC, null, true);
             this.SUBSCRIBER.setMessageListener(this);
             this.PUBLISHER = this.SESSION.createPublisher(TOPIC);
-        } catch (JMSException e) {
-            log.warn("error creating session, publisher and subscriber" + e);
+            // no busy wait for the client thread: its run() is empty, so it could end before the
+            // loop saw it alive and the loop never ended
+            this.startConnection();
+        } catch (NamingException | JMSException | RuntimeException e) {
+            this.close();
+            throw cannotConnect(e);
         }
-        // no busy wait for the client thread: its run() is empty, so it could end before the
-        // loop saw it alive and the loop never ended
-        this.start();
+    }
+
+    private IllegalStateException cannotConnect(Exception e) {
+        return new IllegalStateException(
+                "message client " + this.CLIENTNAME + " cannot connect to " + this.URL + ": " + e,
+                e);
     }
 
     /**
@@ -174,23 +183,24 @@ public final class BasicClient implements MessageClient {
 
     public void connect() {
         try {
-            log.info("factoryname: " + this.FACTORYNAME);
-            Object tcf = this.CTX.lookup(this.FACTORYNAME);
-            TopicConnectionFactory factory = null;
-            if (tcf != null) {
-                factory = (TopicConnectionFactory) tcf;
-            }
-            this.CONN = factory.createTopicConnection();
-            log.info("created TopicConnection");
-            log.info("try to create topic " + this.TOPICNAME);
+            openConnection();
+        } catch (NamingException | JMSException e) {
+            throw cannotConnect(e);
+        }
+    }
+
+    private void openConnection() throws NamingException, JMSException {
+        log.info("factoryname: " + this.FACTORYNAME);
+        if (!(this.CTX.lookup(this.FACTORYNAME) instanceof TopicConnectionFactory factory)) {
+            throw new NamingException(this.FACTORYNAME + " is not a TopicConnectionFactory");
+        }
+        this.CONN = factory.createTopicConnection();
+        log.info("created TopicConnection");
+        try {
             this.TOPIC = (Topic) this.CTX.lookup(this.TOPICNAME);
-            log.info("created topic " + this.TOPICNAME);
-        } catch (JMSException e) {
-            log.warn(e.toString(), e);
         } catch (NamingException e) {
-            log.warn(e.toString(), e);
-        } catch (Exception e) {
-            log.warn(e.toString(), e);
+            // the session creates it
+            log.info("no topic " + this.TOPICNAME + " to look up: " + e);
         }
     }
 
@@ -222,7 +232,7 @@ public final class BasicClient implements MessageClient {
         return this.TOPICNAME;
     }
 
-    public void publish(Serializable message) {
+    public boolean publish(Serializable message) {
         try {
             if (message instanceof String string) {
                 // if the message is a string, we create a Text message
@@ -238,8 +248,10 @@ public final class BasicClient implements MessageClient {
                 resp.setJMSType(MessageConstants.TEXT_MSG);
                 this.PUBLISHER.publish(resp);
             }
+            return true;
         } catch (JMSException e) {
             log.warn(e.toString(), e);
+            return false;
         }
     }
 
@@ -291,12 +303,16 @@ public final class BasicClient implements MessageClient {
 
     public void start() {
         try {
-            CONN.start();
-            this.CLIENTTHREAD = new Thread(this);
-            this.CLIENTTHREAD.start();
+            startConnection();
         } catch (JMSException e) {
             log.warn(e.toString(), e);
         }
+    }
+
+    private void startConnection() throws JMSException {
+        CONN.start();
+        this.CLIENTTHREAD = new Thread(this);
+        this.CLIENTTHREAD.start();
     }
 
     public void onMessage(Message msg) {

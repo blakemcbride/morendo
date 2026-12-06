@@ -2,9 +2,11 @@ package org.morendo.messaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.jms.JMSException;
 import jakarta.jms.MessageListener;
 import jakarta.jms.TextMessage;
 import jakarta.jms.TopicConnection;
@@ -40,6 +42,9 @@ public class MessagingTest {
 
     static volatile MessageListener listener;
 
+    /** The method of the provider that fails, if any. */
+    static volatile String failing;
+
     static final Queue<String> PUBLISHED = new ConcurrentLinkedQueue<>();
 
     /** Held while a message is delivered; a connection's close waits for it, as JMS requires. */
@@ -59,6 +64,9 @@ public class MessagingTest {
                 MessagingTest.class.getClassLoader(),
                 new Class<?>[] {type},
                 (self, method, args) -> {
+                    if (method.getName().equals(failing)) {
+                        throw new JMSException("refused");
+                    }
                     switch (method.getName()) {
                         case "lookup":
                             return "Factory".equals(args[0])
@@ -138,6 +146,7 @@ public class MessagingTest {
     @BeforeEach
     public void reset() {
         OPEN.set(0);
+        failing = null;
         PUBLISHED.clear();
         ContentHandlerRegistry.registerHandler(MessageConstants.TEXT_MSG, new TextHandler());
     }
@@ -278,6 +287,52 @@ public class MessagingTest {
             assertTrue(printed.indexOf("Ave Response: 11") > host, printed);
             assertTrue(printed.indexOf("Ave Response: 12") > host, printed);
         } finally {
+            engine.close();
+        }
+    }
+
+    // ---- 7.12: a client that cannot connect
+
+    private static String refused(Rete engine, String clips) {
+        return assertThrows(IllegalStateException.class, () -> run(engine, clips)).getMessage();
+    }
+
+    @Test
+    public void aClientThatCannotConnectIsAnError() {
+        String create =
+                "(create-message-client \"%s\" \"fake:\" \"%s\" \"topic\" \"ann\" \"secret\""
+                        + " \"bus\")";
+        String provider = Provider.class.getName();
+        Rete engine = connected("bus");
+        try {
+            String out = refused(engine, create.formatted("no.such.Provider", "Factory"));
+            assertTrue(out.contains("message client bus cannot connect to fake:"), out);
+            assertTrue(out.contains("no.such.Provider"), out);
+            out = refused(engine, create.formatted(provider, "Topic"));
+            assertTrue(out.contains("Topic is not a TopicConnectionFactory"), out);
+            for (String method :
+                    new String[] {
+                        "createTopicConnection", "createTopicSession", "createSubscriber", "start"
+                    }) {
+                failing = method;
+                out = refused(engine, create.formatted(provider, "Factory"));
+                failing = null;
+                assertTrue(out.contains("cannot connect to fake:"), method + ": " + out);
+                assertTrue(out.contains("refused"), method + ": " + out);
+                assertFalse(out.contains("secret"), out);
+                assertEquals(1, OPEN.get(), "the client that works stays, and only it: " + method);
+            }
+            assertEquals("TRUE", run(engine, "(printout t (send-msg \"bus\" \"(facts)\"))"));
+            failing = "publish";
+            assertEquals("FALSE", run(engine, "(printout t (send-msg \"bus\" \"(facts)\"))"));
+            assertEquals("FALSE", run(engine, "(printout t (send-msg \"nobody\" \"(facts)\"))"));
+            assertEquals(
+                    "FALSE",
+                    run(
+                            engine,
+                            "(defglobal ?*g* = 1) (printout t (send-msg \"*g*\" \"(facts)\"))"));
+        } finally {
+            failing = null;
             engine.close();
         }
     }

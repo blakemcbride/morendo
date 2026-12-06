@@ -39,10 +39,8 @@ public class SendMessageFunction implements Function {
         if (params != null && params.length == 2) {
             String client = params[0].getStringValue();
             String message = params[1].getStringValue();
-            MessageClient msgClient = (MessageClient) engine.getDefglobalValue(client);
-            if (msgClient != null) {
-                msgClient.publish(message);
-                sent = Boolean.TRUE;
+            if (engine.getDefglobalValue(client) instanceof MessageClient msgClient) {
+                sent = msgClient.publish(message);
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

@@ -96,8 +96,9 @@ public interface MessageClient extends MessageListener, Runnable, AutoCloseable 
      * class should format the message correctly and set JMSType correctly.
      *
      * @param message
+     * @return false when the provider did not take the message
      */
-    void publish(Serializable message);
+    boolean publish(Serializable message);
 
     /**
      * Classes implementing the method need to create a new ObjectMessage and publish it.
