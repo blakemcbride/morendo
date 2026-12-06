@@ -514,4 +514,18 @@ public class Bugs03Test {
                         (retract ?f)
                         """));
     }
+
+    // ---- 6.16: a change of a cube with another module in focus
+
+    @Test
+    public void aCubeChangesWithAnotherModuleInFocus() {
+        assertEquals(
+                "10010 10011",
+                runCube(
+                        SHOW_EAST
+                                + """
+                                (defmodule B)
+                                (assert (sale (region "east") (year 4) (amount 1)))
+                                """));
+    }
 }

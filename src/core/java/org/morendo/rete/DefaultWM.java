@@ -458,14 +458,13 @@ public class DefaultWM implements WorkingMemory {
             throws AssertException {
         Fact ft = null;
         Template dft = null;
-        if (template == null) {
-            if (data instanceof Cube) {
-                dft = getCurrentFocus().getTemplate(((Cube) data).getName());
-            } else {
-                dft = getCurrentFocus().getTemplate(dclass.getClassObject().getName());
-            }
+        // any module's template, as rules find it (only the focus module's was found by name)
+        if (template != null) {
+            dft = engine.findTemplate(template);
+        } else if (data instanceof Cube cube) {
+            dft = engine.findTemplate(cube.getName());
         } else {
-            dft = getCurrentFocus().getTemplate(template);
+            dft = engine.findTemplate(dclass.getClassObject().getName());
         }
         // if the deftemplate is null, check the other modules
         if (dft == null) {
@@ -841,14 +840,19 @@ public class DefaultWM implements WorkingMemory {
             if (ft instanceof TemporalFact) {
                 temporal = true;
             }
-            String tname = ft.getDeftemplate().getName();
             long fid = ft.getFactId();
             engine.beginChange();
             try {
                 this.retractFact(ft);
                 // create a new fact with the same ID, in the same time window
                 Fact old = ft;
-                ft = createFact(data, dc, tname, fid, temporal);
+                // and of the same template, whichever module is in focus: a cube's was looked up by
+                // name in the focus module, and the cube lost its fact when another module was
+                Template templ = old.getDeftemplate();
+                ft =
+                        temporal
+                                ? templ.createTemporalFact(data, dc, fid)
+                                : templ.createFact(data, dc, fid);
                 if (old instanceof TemporalFact o && ft instanceof TemporalFact n) {
                     n.setEffectiveTime(o.getEffectiveTime());
                     n.setExpirationTime(o.getExpirationTime());
