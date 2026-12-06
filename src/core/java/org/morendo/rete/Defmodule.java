@@ -20,10 +20,13 @@ import org.morendo.rule.Defrule;
 import org.morendo.rule.Rule;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.Serializable;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
@@ -449,11 +452,14 @@ public class Defmodule implements Module {
                     System.getProperty(
                             Constants.WORKING_DIRECTORY_PROPERTY,
                             System.getProperty("java.io.tmpdir") + File.separator + "morendo");
-            File dir = new File(base, this.name);
-            if (!dir.isDirectory() && !dir.mkdirs()) {
-                throw new IllegalStateException("cannot create " + dir);
+            Path dir = Path.of(base, this.name);
+            try {
+                // engines on other threads may be creating it at this moment, which failed here
+                Files.createDirectories(dir);
+            } catch (IOException e) {
+                throw new IllegalStateException("cannot create " + dir, e);
             }
-            this.workingDirectory = dir.getPath();
+            this.workingDirectory = dir.toString();
         }
         return this.workingDirectory;
     }

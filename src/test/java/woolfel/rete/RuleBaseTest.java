@@ -6,13 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.morendo.rete.Constants;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Rete;
 import org.morendo.rete.RuleBase;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -131,5 +135,45 @@ public class RuleBaseTest {
     public void aMissingFileThrowsWhenRecorded() {
         assertThrows(
                 java.io.UncheckedIOException.class, () -> new RuleBase().load("no/such/file.clp"));
+    }
+
+    /** Engines that need the modules' directory at the same moment all get it. */
+    @Test
+    public void macrosInTheBaseLoadOnManyThreads(@TempDir Path dir) throws Exception {
+        String before = System.getProperty(Constants.WORKING_DIRECTORY_PROPERTY);
+        int threads = 8;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < 30; round++) {
+                System.setProperty(
+                        Constants.WORKING_DIRECTORY_PROPERTY,
+                        dir.resolve(round + "/a/b").toString());
+                RuleBase base =
+                        new RuleBase()
+                                .declareObject(woolfel.examples.model.Account.class)
+                                .eval("(use-macro woolfel.examples.model.Account)");
+                CyclicBarrier together = new CyclicBarrier(threads);
+                List<Future<?>> engines = new ArrayList<>();
+                for (int t = 0; t < threads; t++) {
+                    engines.add(
+                            executor.submit(
+                                    () -> {
+                                        together.await(30, TimeUnit.SECONDS);
+                                        base.newEngine().close();
+                                        return null;
+                                    }));
+                }
+                for (Future<?> engine : engines) {
+                    engine.get(30, TimeUnit.SECONDS);
+                }
+            }
+        } finally {
+            executor.shutdownNow();
+            if (before == null) {
+                System.clearProperty(Constants.WORKING_DIRECTORY_PROPERTY);
+            } else {
+                System.setProperty(Constants.WORKING_DIRECTORY_PROPERTY, before);
+            }
+        }
     }
 }
