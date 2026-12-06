@@ -157,9 +157,15 @@ functions:
 Setting a property from a rule with \fn{set-member} on a bean that fires
 change events causes the shadow fact to be modified while the rule is
 firing, which is the intended way to update an object from the RHS.
-The value may be a literal, a variable or a call; a number is converted
-to the property's numeric type, and any value to a string for a
-\fn{String} property. \fn{call} and \fn{new} convert their arguments
+The value may be a literal, a variable or a call, and is converted to the
+property's type: a number to the numeric type, a word to the enum
+constant of that name, a time or its ISO-8601 text to a \fn{Date},
+\fn{Instant}, \fn{LocalDate} and the like, a list to an array, a
+\fn{List} or a \fn{Set}, and any value to a string for a \fn{String}
+property. A value the type cannot hold, 5.7 or 99999999999 for an
+\fn{int}, is an error, as is an object whose class is not declared. A
+\fn{modify} of several properties writes all of them or, when one
+fails, none. \fn{call} and \fn{new} convert their arguments
 the same way and choose, among the methods or constructors of that name
 and number of parameters, the one that takes them with the fewest
 conversions: \fn{(call ?list add 3)}, \fn{(new java.lang.Integer 5)}. A

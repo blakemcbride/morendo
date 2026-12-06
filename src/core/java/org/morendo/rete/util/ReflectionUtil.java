@@ -1,6 +1,7 @@
 package org.morendo.rete.util;
 
 import org.morendo.rete.Defclass;
+import org.morendo.rete.functions.time.AbstractTimeFunction;
 
 import java.lang.reflect.Method;
 
@@ -56,9 +57,11 @@ public class ReflectionUtil {
 
     /**
      * The value in the type a Java parameter or property takes: a number is narrowed or widened to
-     * the numeric type, a symbol or any value becomes a String for a String, text TRUE/FALSE a
-     * boolean, a one-character text a char; nil is null for an object type. Other values are passed
-     * as they are. A value that cannot become the type is an IllegalArgumentException.
+     * the numeric type if that can hold it, a symbol or any value becomes a String for a String,
+     * text TRUE/FALSE a boolean, a one-character text a char, text an enum constant of that name, a
+     * time or its ISO-8601 text a date or time, a list an array, a List or a Set; nil is null for
+     * an object type. Other values are passed as they are. A value that cannot become the type is
+     * an IllegalArgumentException.
      */
     public static Object toType(Object value, Class<?> type) {
         if (org.morendo.rete.Symbol.isNil(value)) {
@@ -74,25 +77,31 @@ public class ReflectionUtil {
             return value;
         }
         if (value instanceof Number n) {
-            if (type == int.class || type == Integer.class) {
-                return n.intValue();
-            } else if (type == long.class || type == Long.class) {
-                return n.longValue();
-            } else if (type == double.class || type == Double.class) {
-                return n.doubleValue();
-            } else if (type == float.class || type == Float.class) {
-                return n.floatValue();
-            } else if (type == short.class || type == Short.class) {
-                return n.shortValue();
-            } else if (type == byte.class || type == Byte.class) {
-                return n.byteValue();
-            } else if (type == java.math.BigDecimal.class) {
-                return new java.math.BigDecimal(n.toString());
-            } else if (type == java.math.BigInteger.class) {
-                return new java.math.BigDecimal(n.toString()).toBigInteger();
-            } else if (type == Object.class || type == Number.class) {
-                return n;
+            Object number = toNumber(n, wrapper(type));
+            if (number != null) {
+                return number;
             }
+        }
+        if (type.isArray()) {
+            return toArray(value, type.getComponentType());
+        }
+        if (value instanceof Object[] list) {
+            if (type.isAssignableFrom(java.util.ArrayList.class)) {
+                return new java.util.ArrayList<>(javaValues(list));
+            } else if (type.isAssignableFrom(java.util.LinkedHashSet.class)) {
+                return new java.util.LinkedHashSet<>(javaValues(list));
+            }
+        }
+        if (type.isEnum() && value instanceof CharSequence text) {
+            for (Object constant : type.getEnumConstants()) {
+                if (((Enum<?>) constant).name().contentEquals(text)) {
+                    return constant;
+                }
+            }
+        }
+        Object time = toTime(value, type);
+        if (time != null) {
+            return time;
         }
         if (type == String.class) {
             return String.valueOf(value);
@@ -126,6 +135,110 @@ public class ReflectionUtil {
                         + value.getClass().getSimpleName()
                         + ") as a "
                         + type.getName());
+    }
+
+    /**
+     * A number in a numeric type; null when the type is not one. A number the type cannot hold is
+     * an error: it used to be cut off (5.7 gave the int 5, 300 the byte 44).
+     */
+    private static Object toNumber(Number n, Class<?> type) {
+        if (type == Double.class || type == Float.class) {
+            boolean isDouble = type == Double.class;
+            double d = isDouble ? n.doubleValue() : n.floatValue();
+            boolean finite =
+                    !(n instanceof Double || n instanceof Float)
+                            || Double.isFinite(n.doubleValue());
+            if (finite && Double.isInfinite(d)) {
+                throw new IllegalArgumentException(n + " is too large for a " + name(type));
+            }
+            return isDouble ? (Object) d : (Object) n.floatValue();
+        } else if (type == Object.class || type == Number.class) {
+            return n;
+        } else if (!isNumeric(type)) {
+            return null;
+        }
+        try {
+            java.math.BigDecimal exact = new java.math.BigDecimal(n.toString());
+            if (type == java.math.BigDecimal.class) {
+                return exact;
+            } else if (type == java.math.BigInteger.class) {
+                return exact.toBigIntegerExact();
+            } else if (type == Integer.class) {
+                return exact.intValueExact();
+            } else if (type == Long.class) {
+                return exact.longValueExact();
+            } else if (type == Short.class) {
+                return exact.shortValueExact();
+            }
+            return exact.byteValueExact();
+        } catch (ArithmeticException | NumberFormatException e) {
+            throw new IllegalArgumentException(n + " is not a value of type " + name(type), e);
+        }
+    }
+
+    /** A wrapper type by the name of its primitive type. */
+    private static String name(Class<?> type) {
+        return java.lang.invoke.MethodType.methodType(type).unwrap().returnType().getSimpleName();
+    }
+
+    /** A list as an array of the type, each field converted; another value as its only element. */
+    private static Object toArray(Object value, Class<?> component) {
+        Object[] fields =
+                value instanceof Object[] list
+                        ? list
+                        : value instanceof java.util.Collection<?> c
+                                ? c.toArray()
+                                : new Object[] {value};
+        Object array = java.lang.reflect.Array.newInstance(component, fields.length);
+        for (int idx = 0; idx < fields.length; idx++) {
+            java.lang.reflect.Array.set(array, idx, toType(fields[idx], component));
+        }
+        return array;
+    }
+
+    private static java.util.List<Object> javaValues(Object[] list) {
+        return java.util.Arrays.asList((Object[]) org.morendo.rete.Symbol.toJava(list));
+    }
+
+    /**
+     * A time, or the ISO-8601 text of one, as one of the types that hold a time; null when the type
+     * is not one of them or the value not a time.
+     */
+    private static Object toTime(Object value, Class<?> type) {
+        if (type == java.time.LocalDate.class && value instanceof CharSequence text) {
+            try {
+                return java.time.LocalDate.parse(text);
+            } catch (java.time.format.DateTimeParseException e) {
+                // perhaps a date and time, below
+            }
+        }
+        java.time.Instant instant =
+                value instanceof CharSequence text
+                        ? AbstractTimeFunction.parse(text.toString())
+                        : org.morendo.rete.Evaluate.isTemporal(value)
+                                ? java.time.Instant.ofEpochMilli(
+                                        org.morendo.rete.Evaluate.temporalMillis(value))
+                                : null;
+        if (instant == null) {
+            return null;
+        }
+        java.time.ZonedDateTime zoned = instant.atZone(java.time.ZoneId.systemDefault());
+        if (type == java.time.Instant.class) {
+            return value instanceof java.time.Instant ? value : instant;
+        } else if (type == java.util.Date.class) {
+            return java.util.Date.from(instant);
+        } else if (type == java.util.Calendar.class) {
+            return java.util.GregorianCalendar.from(zoned);
+        } else if (type == java.time.ZonedDateTime.class) {
+            return zoned;
+        } else if (type == java.time.OffsetDateTime.class) {
+            return zoned.toOffsetDateTime();
+        } else if (type == java.time.LocalDateTime.class) {
+            return zoned.toLocalDateTime();
+        } else if (type == java.time.LocalDate.class) {
+            return zoned.toLocalDate();
+        }
+        return null;
     }
 
     /** Whether toType can turn the value into the type. */
@@ -185,7 +298,8 @@ public class ReflectionUtil {
                             || boxed == Byte.class
                             || boxed == java.math.BigInteger.class;
             if (integralType) {
-                return integral ? 1 : -1;
+                // and one too large for the type
+                return integral && convertible(value, type) ? 1 : -1;
             }
             return integral ? 2 : 1;
         }
@@ -195,6 +309,14 @@ public class ReflectionUtil {
         }
         if (type == String.class || type == CharSequence.class) {
             return 4;
+        }
+        // text as an enum constant or a time, a time as another type of time, a list as an array or
+        // collection; a single value is not passed as a list
+        if (type != Object.class
+                && (value instanceof Object[] || !type.isArray())
+                && !(value instanceof Number)
+                && convertible(value, type)) {
+            return 5;
         }
         return -1;
     }

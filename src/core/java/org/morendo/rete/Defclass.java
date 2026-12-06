@@ -232,6 +232,41 @@ public final class Defclass {
         }
     }
 
+    /** Writes several properties, by column; when one cannot be written, none is. */
+    public void setFieldValues(java.util.Map<Integer, Object> values, Object data) {
+        java.util.Map<Integer, Object> written = new java.util.LinkedHashMap<>();
+        try {
+            values.forEach(
+                    (col, value) -> {
+                        Object old = getSlotValue(col, data);
+                        setFieldValue(col, data, value);
+                        written.put(col, old);
+                    });
+        } catch (RuntimeException e) {
+            // a setter refused: the properties before it get their old values back
+            written.forEach(
+                    (col, old) -> {
+                        try {
+                            setFieldValue(col, data, old);
+                        } catch (RuntimeException again) {
+                            e.addSuppressed(again);
+                        }
+                    });
+            throw e;
+        }
+    }
+
+    /** The value in the type of the column's property; an error names the property. */
+    public Object toPropertyType(int col, Object value) {
+        try {
+            return org.morendo.rete.util.ReflectionUtil.toType(
+                    value, this.PROPS[col].getPropertyType());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(
+                    "property " + this.PROPS[col].getName() + ": " + e.getMessage(), e);
+        }
+    }
+
     /**
      * Use the method to update an object property
      *
@@ -243,9 +278,7 @@ public final class Defclass {
         // the value in the property's type: a literal 40 (a BigDecimal) for an int property, a
         // symbol for a String one (it used to be passed as it was, and the setter call failed
         // without a word)
-        Object converted =
-                org.morendo.rete.util.ReflectionUtil.toType(
-                        value, this.PROPS[col].getPropertyType());
+        Object converted = toPropertyType(col, value);
         if (useMacros) {
             macros[col].getWriteMacro().setProperty(data, converted);
         } else {

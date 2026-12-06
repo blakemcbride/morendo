@@ -26,6 +26,7 @@ import org.morendo.rete.ReturnVector;
 import org.morendo.rete.StringParam;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.util.ReflectionUtil;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -58,36 +59,37 @@ public class SetMemberFunction implements Function {
      * @see woolfel.engine.rete.Function#executeFunction(woolfel.engine.rete.Rete, woolfel.engine.rete.Parameter[])
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        if (engine != null && params != null && params.length == 3) {
-            // every argument may be a literal, a variable or a call
-            Object instance = params[0].getValue(engine, ValueType.OBJECT);
-            String property = String.valueOf(params[1].getValue(engine, ValueType.OBJECT));
-            Object value =
-                    org.morendo.rete.Symbol.toJava(params[2].getValue(engine, ValueType.OBJECT));
-            Defclass dc = engine.defclassOf(instance);
-            // we check to make sure the Defclass exists
-            if (dc != null) {
-                Method setm = dc.getWriteMethod(property);
-                if (setm == null) {
-                    throw new IllegalArgumentException(
-                            "set-member: "
-                                    + dc.getClassObject().getName()
-                                    + " has no writable property "
-                                    + property);
-                }
-                try {
-                    setm.invoke(
-                            instance,
-                            new Object[] {
-                                org.morendo.rete.util.ReflectionUtil.toType(
-                                        value, setm.getParameterTypes()[0])
-                            });
-                } catch (IllegalAccessException e) {
-                    engine.writeMessage(e.getMessage());
-                } catch (InvocationTargetException e) {
-                    engine.writeMessage(e.getMessage());
-                }
-            }
+        if (engine == null || params == null || params.length != 3) {
+            throw new IllegalArgumentException(
+                    "set-member: expects an object, a property name and a value");
+        }
+        // every argument may be a literal, a variable or a call
+        Object instance = params[0].getValue(engine, ValueType.OBJECT);
+        String property = String.valueOf(params[1].getValue(engine, ValueType.OBJECT));
+        Object value = params[2].getValue(engine, ValueType.OBJECT);
+        Defclass dc = instance == null ? null : engine.defclassOf(instance);
+        if (dc == null) {
+            // it did nothing and said nothing
+            throw new IllegalArgumentException(
+                    "set-member: "
+                            + (instance == null ? "nil" : instance.getClass().getName())
+                            + " is not a declared class (defclass)");
+        }
+        Method setm = dc.getWriteMethod(property);
+        if (setm == null) {
+            throw new IllegalArgumentException(
+                    "set-member: "
+                            + dc.getClassObject().getName()
+                            + " has no writable property "
+                            + property);
+        }
+        try {
+            setm.invoke(instance, ReflectionUtil.toType(value, setm.getParameterTypes()[0]));
+        } catch (IllegalAccessException e) {
+            throw new IllegalArgumentException("set-member: " + property + " is not accessible", e);
+        } catch (InvocationTargetException e) {
+            throw new IllegalArgumentException(
+                    "set-member: setting " + property + " failed: " + e.getCause(), e.getCause());
         }
         return new DefaultReturnVector();
     }

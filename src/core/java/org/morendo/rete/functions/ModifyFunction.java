@@ -128,7 +128,7 @@ public class ModifyFunction implements RuleFunction {
                     // compared with the object's fact now (an earlier modify replaced it)
                     Fact live = engine.getShadowFact(instance);
                     Map<Integer, Object> values =
-                            objectValues(engine, live instanceof Deffact d ? d : fact, params);
+                            objectValues(engine, dc, live instanceof Deffact d ? d : fact, params);
                     if (!values.isEmpty()) {
                         // a bean that is not listened to has no listener methods
                         boolean bean = dc.isJavaBean() && dc.getRemoveListenerMethod() != null;
@@ -138,9 +138,9 @@ public class ModifyFunction implements RuleFunction {
                                         .invoke(instance, new Object[] {engine});
                             }
                             try {
-                                for (Map.Entry<Integer, Object> e : values.entrySet()) {
-                                    dc.setFieldValue(e.getKey(), instance, e.getValue());
-                                }
+                                // all of them or none: one that failed left the object with
+                                // the values before it, and the fact without
+                                dc.setFieldValues(values, instance);
                             } finally {
                                 if (bean) {
                                     dc.getAddListenerMethod()
@@ -212,11 +212,12 @@ public class ModifyFunction implements RuleFunction {
     }
 
     /**
-     * The new values of a shadow fact's properties, by column, evaluated (a variable or a call) and
-     * only those that differ from the fact's; an unknown slot is an error.
+     * The new values of a shadow fact's properties, by column, evaluated (a variable or a call), in
+     * the properties' types and only those that differ from the fact's; an unknown slot is an
+     * error.
      */
     private static Map<Integer, Object> objectValues(
-            Rete engine, Deffact fact, Parameter[] params) {
+            Rete engine, Defclass dc, Deffact fact, Parameter[] params) {
         Map<Integer, Object> values = new java.util.LinkedHashMap<>();
         for (int idx = 1; idx < params.length; idx++) {
             if (params[idx] instanceof SlotParam sp) {
@@ -234,6 +235,9 @@ public class ModifyFunction implements RuleFunction {
                                     + field);
                 }
                 int col = slot.getId();
+                // in the property's type before anything is written: a value it cannot take
+                // leaves the object as it is, and RED is the color it has already
+                value = dc.toPropertyType(col, value);
                 if (!org.morendo.rete.Evaluate.factKey(value)
                         .equals(org.morendo.rete.Evaluate.factKey(fact.getSlotValue(col)))) {
                     values.put(col, value);

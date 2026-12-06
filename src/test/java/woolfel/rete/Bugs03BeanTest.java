@@ -16,7 +16,10 @@
  */
 package woolfel.rete;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.morendo.rete.Rete;
@@ -26,6 +29,12 @@ import java.beans.PropertyChangeSupport;
 import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Java objects as facts (Bugs-03 5). */
 public class Bugs03BeanTest {
@@ -101,6 +110,234 @@ public class Bugs03BeanTest {
             assertEquals(0, bean.listeners());
             bean.setCount(9);
             assertEquals("", run(engine, "(fire)"));
+        } finally {
+            engine.close();
+        }
+    }
+
+    // ---- 5.3: writing properties
+
+    public enum Color {
+        RED,
+        GREEN
+    }
+
+    /** A bean with properties of many types. */
+    public static class Typed {
+
+        private final Map<String, Object> values = new HashMap<>();
+        private int number = 9;
+
+        public int getNumber() {
+            return this.number;
+        }
+
+        public void setNumber(int number) {
+            this.number = number;
+        }
+
+        public byte getSmall() {
+            return (Byte) this.values.getOrDefault("small", (byte) 3);
+        }
+
+        public void setSmall(byte small) {
+            this.values.put("small", small);
+        }
+
+        public float getRatio() {
+            return (Float) this.values.getOrDefault("ratio", 0.1f);
+        }
+
+        public void setRatio(float ratio) {
+            this.values.put("ratio", ratio);
+        }
+
+        public char getLetter() {
+            return (Character) this.values.getOrDefault("letter", 'x');
+        }
+
+        public void setLetter(char letter) {
+            this.values.put("letter", letter);
+        }
+
+        public Color getColor() {
+            return (Color) this.values.getOrDefault("color", Color.RED);
+        }
+
+        public void setColor(Color color) {
+            this.values.put("color", color);
+        }
+
+        public Date getDate() {
+            return (Date) this.values.get("date");
+        }
+
+        public void setDate(Date date) {
+            this.values.put("date", date);
+        }
+
+        public LocalDate getDay() {
+            return (LocalDate) this.values.get("day");
+        }
+
+        public void setDay(LocalDate day) {
+            this.values.put("day", day);
+        }
+
+        public int[] getNumbers() {
+            return (int[]) this.values.getOrDefault("numbers", new int[] {1});
+        }
+
+        public void setNumbers(int[] numbers) {
+            this.values.put("numbers", numbers);
+        }
+
+        @SuppressWarnings("unchecked")
+        public List<String> getTags() {
+            return (List<String>) this.values.get("tags");
+        }
+
+        public void setTags(List<String> tags) {
+            this.values.put("tags", tags);
+        }
+
+        public String getName() {
+            return (String) this.values.get("name");
+        }
+
+        public void setName(String name) {
+            if ("bad".equals(name)) {
+                throw new IllegalStateException("no such name");
+            }
+            this.values.put("name", name);
+        }
+    }
+
+    /** An engine with a Typed object, f-2, also in the variable ?o. */
+    private static Rete typed(Typed bean) throws Exception {
+        Rete engine = new Rete();
+        engine.declareObject(Typed.class, "typed");
+        engine.declareDefglobal("o", bean);
+        engine.assertObject(bean, "typed", false, true);
+        return engine;
+    }
+
+    @Test
+    public void aPropertyTakesTheValuesOfItsType() throws Exception {
+        for (String write :
+                new String[] {
+                    "(set-member ?o %s %s)\n", "(modify 2 (%s %s))\n",
+                }) {
+            Typed bean = new Typed();
+            Rete engine = typed(bean);
+            try {
+                run(engine, write.formatted("number", "12.0"));
+                run(engine, write.formatted("color", "GREEN"));
+                run(engine, write.formatted("date", "\"2026-01-02T03:04:05Z\""));
+                run(engine, write.formatted("day", "\"2026-01-02\""));
+                run(engine, write.formatted("numbers", "(create$ 4 5)"));
+                run(engine, write.formatted("tags", "(create$ a \"b c\")"));
+                assertEquals(12, bean.getNumber());
+                assertEquals(Color.GREEN, bean.getColor());
+                assertEquals(Instant.parse("2026-01-02T03:04:05Z"), bean.getDate().toInstant());
+                assertEquals(LocalDate.of(2026, 1, 2), bean.getDay());
+                assertArrayEquals(new int[] {4, 5}, bean.getNumbers());
+                assertEquals(List.of("a", "b c"), bean.getTags());
+                // what the type cannot hold is an error, and changes nothing
+                for (String wrong :
+                        new String[] {
+                            "number 5.7",
+                            "number 99999999999",
+                            "small 300",
+                            "ratio 1e300",
+                            "color BLUE",
+                            "letter ab",
+                            "date tomorrow",
+                            "numbers (create$ 1 2.5)",
+                            "name bad",
+                        }) {
+                    String[] part = wrong.split(" ", 2);
+                    String text = write.formatted(part[0], part[1]);
+                    assertThrows(RuntimeException.class, () -> run(engine, text), text);
+                }
+                assertEquals(12, bean.getNumber());
+                assertEquals(3, bean.getSmall());
+                assertEquals(0.1f, bean.getRatio());
+                assertArrayEquals(new int[] {4, 5}, bean.getNumbers());
+            } finally {
+                engine.close();
+            }
+        }
+    }
+
+    @Test
+    public void aModifyWritesAllPropertiesOrNone() throws Exception {
+        Typed bean = new Typed();
+        bean.setName("first");
+        Rete engine = typed(bean);
+        try {
+            for (String second : new String[] {"(color BLUE)", "(name bad)"}) {
+                assertThrows(
+                        RuntimeException.class,
+                        () -> run(engine, "(modify 2 (number 10) " + second + ")"));
+                assertEquals(9, bean.getNumber());
+                assertEquals("9", run(engine, "(printout t (fact-slot-value 2 number))"));
+            }
+            assertEquals("first", bean.getName());
+            // the color it has: no change, so the rule does not fire again
+            run(
+                    engine,
+                    "(defrule r ?f <- (typed (color ?c)) => (printout t \"r\" crlf)"
+                            + " (modify ?f (color RED)))");
+            assertEquals("r", run(engine, "(fire 5)"));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void setMemberRefusesAnUndeclaredClass() throws Exception {
+        Rete engine = typed(new Typed());
+        try {
+            engine.declareDefglobal("b", new Bean());
+            String text =
+                    assertThrows(
+                                    RuntimeException.class,
+                                    () -> run(engine, "(set-member ?b count 2)"))
+                            .getMessage();
+            assertTrue(text.contains("Bean is not a declared class"), text);
+        } finally {
+            engine.close();
+        }
+    }
+
+    public static class Overloaded {
+
+        public String size(int n) {
+            return "int";
+        }
+
+        public String size(long n) {
+            return "long";
+        }
+
+        public String paint(Color color) {
+            return "color " + color;
+        }
+    }
+
+    @Test
+    public void aCallTakesTheMethodThatHoldsItsArguments() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareDefglobal("o", new Overloaded());
+            assertEquals(
+                    "long color GREEN",
+                    run(
+                            engine,
+                            "(printout t (call ?o size 99999999999) \" \""
+                                    + " (call ?o paint GREEN))"));
+            assertThrows(RuntimeException.class, () -> run(engine, "(call ?o paint BLUE)"));
         } finally {
             engine.close();
         }
