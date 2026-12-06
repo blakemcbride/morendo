@@ -2390,4 +2390,30 @@ public class Bugs03Test {
                                 + " ?p)) (test (> ?p ?*g*))) (printout t (length$ (run-query q"
                                 + " 1)))"));
     }
+
+    // ---- 6.23: a cube was defined without the rule that fills it
+
+    @Test
+    public void aCubeWhoseRuleIsRefusedIsNotDefined() {
+        String bad =
+                "(defcube S <- (sale (region ?r) (year ?y) (amount ?a&:(nosuch ?a)))"
+                        + " (dimension Region ?r) (Total (sum ?a)))";
+        String out =
+                run(
+                        "(deftemplate sale (slot region) (slot year) (slot amount)) "
+                                + bad
+                                + "(printout t \"[\") (cubes) (printout t \"]\")");
+        assertTrue(out.startsWith("Cube S: "), out);
+        assertTrue(out.contains("nosuch"), out);
+        assertTrue(out.endsWith("[]"), out);
+        // the definition that worked stays
+        out =
+                runCube(
+                        bad
+                                + "(defrule r (ask (r ?r)) (cubequery (S (Region ?r) (Total ?t)))"
+                                + " => (printout t crlf \"total \" ?t))"
+                                + "(assert (ask (r \"west\"))) (fire)");
+        assertTrue(out.startsWith("Cube S: "), out);
+        assertTrue(out.endsWith("total 100"), out);
+    }
 }

@@ -54,7 +54,7 @@ public class DefcubeFunction implements Function {
                 // the definition it has, as for a template
                 return answer(true);
             }
-            add = cube.compileCube(engine);
+            add = cube.compileCube(engine) && cube.validateUpdateRule(engine);
             if (add && old != null && !undefine(old, engine)) {
                 return answer(false);
             }
@@ -62,7 +62,9 @@ public class DefcubeFunction implements Function {
                 Defrule rule = cube.getUpdateRule();
                 // we have to add the update rule, so the engine will
                 // populate the cube
-                add = engine.getRuleCompiler().addRule(rule);
+                if (!engine.getRuleCompiler().addRule(rule)) {
+                    return answer(false);
+                }
                 engine.declareCube(cube);
                 engine.addCube(cube);
                 try {

@@ -19,6 +19,7 @@ package org.morendo.rete;
 import org.morendo.rete.functions.cube.CubeAddDataFunction;
 import org.morendo.rete.functions.cube.CubeDeleteDataFunction;
 import org.morendo.rete.measures.Measure;
+import org.morendo.rule.Analysis;
 import org.morendo.rule.BoundConstraint;
 import org.morendo.rule.Condition;
 import org.morendo.rule.Constraint;
@@ -26,6 +27,7 @@ import org.morendo.rule.Defrule;
 import org.morendo.rule.FunctionAction;
 import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.PredicateConstraint;
+import org.morendo.rule.TemplateValidation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -247,6 +249,18 @@ public class Defcube implements Cube {
             createUpdateRule(engine);
         }
         return compileSuccessful;
+    }
+
+    /**
+     * Checks the rule that fills the cube before anything is defined. (A cube whose sources call an
+     * unknown function was declared without the rule, in the place of the one that worked, and
+     * stayed empty.)
+     */
+    public boolean validateUpdateRule(Rete engine) {
+        this.updateRule.resolveTemplates(engine);
+        TemplateValidation validation = new TemplateValidation(engine);
+        return validation.analyze(this.updateRule) == Analysis.VALIDATION_PASSED
+                || reject(engine, validation.getErrors().getMessage().strip());
     }
 
     /** Reports why the definition is refused; always false. */
