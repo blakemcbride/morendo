@@ -42,6 +42,7 @@ import org.morendo.rete.query.QueryLIANode;
 import org.morendo.rete.query.QueryNotJoin;
 import org.morendo.rete.query.QueryNotJoinFrst;
 import org.morendo.rete.query.QueryObjTypeNode;
+import org.morendo.rete.query.QueryWindowNode;
 import org.morendo.rete.query.QueryZeroJoin;
 import org.morendo.rule.AndLiteralConstraint;
 import org.morendo.rule.BoundConstraint;
@@ -56,6 +57,7 @@ import org.morendo.rule.OrLiteralConstraint;
 import org.morendo.rule.PredicateConstraint;
 import org.morendo.rule.Query;
 import org.morendo.rule.Rule;
+import org.morendo.rule.TemporalCondition;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -541,6 +543,12 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             if (node != null) {
                 nodes.add(node);
             }
+        }
+        if (cond instanceof TemporalCondition temporal && temporal.getRelativeTime() > 0) {
+            // the window counts back from the time the query runs (facts of any age matched)
+            nodes.add(
+                    new QueryWindowNode(
+                            compiler.getEngine().nextNodeId(), temporal.getRelativeTime() * 1000L));
         }
         if (!nodes.isEmpty()) {
             try {

@@ -173,7 +173,12 @@ next fact reaches the join after the interval is over. The call inside
 the declaration names a Java function that receives the number and the
 list of collected matches, and returns the matches to pass on; without
 it every collected match is passed on. A match whose facts are retracted
-while it waits is dropped.
+while it waits is dropped; one whose facts leave the window is not, since
+it was made inside it.
+
+In a \fn{defquery} a \fn{temporal} element finds the facts asserted less
+than \fn{relative-time} seconds before the query runs. A query answers at
+once, so \fn{interval-time} and its function have no effect there.
 
 \section{Temporal distance of templates}
 

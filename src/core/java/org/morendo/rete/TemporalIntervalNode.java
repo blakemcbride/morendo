@@ -68,8 +68,9 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
                     }
                 }
             }
+            // they join nothing more, but the matches they made while they were fresh still wait
+            // for the interval (those were dropped, so this tuple emptied the batch it released)
             for (Fact vl : stale) {
-                removeFromPartialMatches(vl);
                 rightmem.removePartialMatch(inx, vl);
             }
         }
@@ -96,9 +97,8 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
                 this.partialMatches.put(newindx, newindx);
             } else if (!fresh(bmem.getLeftFacts(), time)) {
                 // a tuple out of its window joins nothing more; it stays while combinations it
-                // passed on stand, for its retract to take them back
-                removeFromPartialMatches(bmem.getIndex());
-                if (bmem.matchCount() == 0) {
+                // passed on stand, for its retract to take them back, or wait to be passed on
+                if (bmem.matchCount() == 0 && !isWaiting(bmem.getIndex())) {
                     itr.remove();
                 }
             }
@@ -192,6 +192,12 @@ public class TemporalIntervalNode extends AbstractTemporalNode {
             this.lastTime = now;
             this.nextTime = now + interval;
         }
+    }
+
+    /** Whether a match the tuple made waits for the interval. */
+    private boolean isWaiting(Index tuple) {
+        return this.partialMatches.values().stream()
+                .anyMatch(match -> ((Index) match).partialMatch(tuple));
     }
 
     /**
