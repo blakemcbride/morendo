@@ -132,8 +132,15 @@ nor the events.
 
 \fn{engine.retractObject(obj)} removes the shadow fact. Objects asserted
 as \emph{static} (a flag on the Java \fn{assertObject} call) get no
-listener and ignore \fn{modifyObject}; they are meant for reference data
-that never changes while the engine runs.
+listener, though \fn{modifyObject} still refreshes them; they are meant
+for reference data that does not change while the engine runs.
+
+The shadow fact copies an array, but holds a \fn{List}, a \fn{Set} or
+another object a property returns by reference, so that a rule can work
+on it with \fn{call}. A rule that joins on such a value as a whole,
+\fn{(a (list ?x)) (b (list ?x))}, finds it by its contents. Do not change
+it in place while the fact is asserted: give the property a new list, or
+retract the object before the change and assert it again after.
 
 \section{Working with objects in rules}
 
