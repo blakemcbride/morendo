@@ -13,6 +13,7 @@
  */
 package org.morendo.gui.tab;
 
+import org.morendo.gui.EngineCommands;
 import org.morendo.gui.JamochaGui;
 
 import javax.swing.JPanel;
@@ -42,14 +43,11 @@ public abstract class AbstractJamochaPanel extends JPanel {
     }
 
     /**
-     * Runs a command on the engine's router thread and waits for it, so the panels never change the
-     * engine from the EDT while the router uses it.
+     * Runs a command on the engine's router thread and then the given step on the event thread, so
+     * the panels never change the engine from the EDT while the router uses it, nor wait for it.
      */
-    protected void runCommand(String command) {
-        org.morendo.messagerouter.StringChannel channel = gui.getStringChannel();
-        channel.executeCommand(command, true);
-        // the channel keeps the events of a blocked command; nothing reads them here
-        channel.fillEventList(new java.util.ArrayList<>());
+    protected void runCommand(String command, Runnable then) {
+        EngineCommands.run(gui.getEngine(), command, then);
     }
 
     /**

@@ -139,9 +139,8 @@ public final class FactsPanel extends AbstractJamochaPanel
                             ids.append(' ').append(value.longValue());
                         }
                         if (ids.length() > 0) {
-                            runCommand("(retract" + ids + ")");
+                            runCommand("(retract" + ids + ")", () -> initFactsList());
                         }
-                        initFactsList();
                     }
                 });
         menu.add(retractItem);

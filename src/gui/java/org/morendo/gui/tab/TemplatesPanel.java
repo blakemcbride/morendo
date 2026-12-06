@@ -145,12 +145,15 @@ public final class TemplatesPanel extends AbstractJamochaPanel
                         int[] selCols = templatesTable.getSelectedRows();
                         // through the router thread, which owns the engine (not on the EDT);
                         // undeftemplate also refuses a template in use
+                        StringBuilder commands = new StringBuilder();
                         for (int i = 0; i < selCols.length; ++i) {
                             String modName = (String) sorter.getValueAt(selCols[i], 0);
                             String name = (String) sorter.getValueAt(selCols[i], 1);
-                            runCommand("(undeftemplate " + modName + "::" + name + ")");
+                            commands.append("(undeftemplate " + modName + "::" + name + ")\n");
                         }
-                        initTemplatesList();
+                        if (commands.length() > 0) {
+                            runCommand(commands.toString(), () -> initTemplatesList());
+                        }
                     }
                 });
         menu.add(removeItem);

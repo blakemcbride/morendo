@@ -17,12 +17,21 @@
 package org.morendo.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.morendo.messagerouter.InterestType;
+import org.morendo.messagerouter.MessageEvent;
+import org.morendo.messagerouter.StringChannel;
+import org.morendo.rete.Rete;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 /** The parts of the GUI that need no window (Bugs-03 7). */
@@ -48,5 +57,55 @@ public class GuiTest {
         }
         assertEquals(List.of("d", "c", "b", "a"), shown);
         assertEquals(shown, selected);
+    }
+
+    // ---- 7.2: the buttons that change the engine do not block the window
+
+    @Test
+    @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void aCommandDoesNotBlockTheEventThread() throws Exception {
+        Rete engine = new Rete();
+        try {
+            StringChannel busy = engine.getMessageRouter().openChannel("busy");
+            busy.executeCommand("(deftemplate p (slot n)) (assert (p (n 1)))", true);
+            assertEquals(2, engine.getAllFacts().size());
+            CompletableFuture<Integer> shown = new CompletableFuture<>();
+            // the engine is busy when the button is pressed
+            busy.executeCommand("(bind ?i 0) (while (< ?i 300000) (bind ?i (+ ?i 1)))");
+            SwingUtilities.invokeAndWait(
+                    () ->
+                            EngineCommands.run(
+                                    engine,
+                                    "(retract 2)",
+                                    () -> {
+                                        assertTrue(SwingUtilities.isEventDispatchThread());
+                                        shown.complete(engine.getAllFacts().size());
+                                    }));
+            assertEquals(1, shown.get(15, TimeUnit.SECONDS));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void aBlockedCommandReturnsOnAChannelWithoutInterest() {
+        Rete engine = new Rete();
+        try {
+            StringChannel channel =
+                    engine.getMessageRouter().openChannel("none", InterestType.NONE);
+            channel.executeCommand("(+ 1 1)", true);
+            List<MessageEvent> events = new ArrayList<>();
+            channel.fillEventList(events);
+            assertEquals(MessageEvent.Type.RESULT, events.get(events.size() - 1).getType());
+            // and still gets none of the events of a command nobody waits for
+            channel.executeCommand("(+ 1 1)");
+            engine.getMessageRouter().openChannel("other").executeCommand("(+ 1 1)", true);
+            events.clear();
+            channel.fillEventList(events);
+            assertEquals(List.of(), events);
+        } finally {
+            engine.close();
+        }
     }
 }

@@ -151,7 +151,10 @@ public final class MessageRouter {
         synchronized (idToChannel) {
             for (CommunicationChannel channel : idToChannel.values()) {
                 if (InterestType.ALL.equals(channel.getInterest())
-                        || (InterestType.MINE.equals(channel.getInterest())
+                        // a channel waiting for its command needs the events of it, also one
+                        // that takes no interest in any (it waited for ever)
+                        || ((InterestType.MINE.equals(channel.getInterest())
+                                        || this.streaming.contains(channel.getChannelId()))
                                 && channel.getChannelId().equals(event.getChannelId()))) {
                     List<MessageEvent> messageList = idToMessages.get(channel.getChannelId());
                     if (messageList != null) {
