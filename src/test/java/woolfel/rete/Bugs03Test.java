@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StreamChannel;
@@ -2172,5 +2174,23 @@ public class Bugs03Test {
         } finally {
             engine.close();
         }
+    }
+
+    // ---- 7.9: a file name with a colon was taken for a URL
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    public void aFileNameMayHaveAColon() throws Exception {
+        // a relative name: an absolute one does not look like a URL
+        Path file = Path.of("rules:v1 test.clp");
+        Files.writeString(file, "(printout t read)");
+        try {
+            assertEquals("readTRUE", run("(printout t (batch \"rules:v1 test.clp\"))"));
+        } finally {
+            Files.delete(file);
+        }
+        String missing = run("(batch \"rules:v2.clp\")");
+        assertTrue(missing.contains("rules:v2.clp: no such file"), missing);
+        assertTrue(missing.contains("unknown protocol: rules"), missing);
     }
 }

@@ -18,6 +18,7 @@ package org.morendo.rete.util;
 
 import org.morendo.rete.Fact;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileWriter;
@@ -58,8 +59,8 @@ public class IOUtilities {
 
     /**
      * Opens a location for reading. The location may be a URL with a scheme (http:, https:, file:,
-     * jar:, ...), a classpath resource ("classpath:dir/file"), or a plain file-system path. Callers
-     * close the returned stream.
+     * jar:, ...), a classpath resource ("classpath:dir/file"), or a plain file-system path, which
+     * may have a colon in it. Callers close the returned stream.
      */
     public static InputStream open(String location) throws IOException {
         if (location.startsWith(CLASSPATH_PREFIX)) {
@@ -71,7 +72,21 @@ public class IOUtilities {
             return in;
         }
         if (hasScheme(location)) {
-            return toURL(location).openStream();
+            URL url;
+            try {
+                url = toURL(location);
+            } catch (MalformedURLException e) {
+                // not a URL Java knows: a file whose name has a colon, rules:v1.clp
+                if (new File(location).isFile()) {
+                    return new FileInputStream(location);
+                }
+                FileNotFoundException missing =
+                        new FileNotFoundException(
+                                location + ": no such file, nor a URL (" + e.getMessage() + ")");
+                missing.initCause(e);
+                throw missing;
+            }
+            return url.openStream();
         }
         return new FileInputStream(location);
     }
