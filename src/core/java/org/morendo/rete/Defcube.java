@@ -212,6 +212,10 @@ public class Defcube implements Cube {
 
     /** Method is responsible for */
     public boolean compileCube(Rete engine) {
+        if (engine.getCube(this.name) == null && engine.findTemplate(this.name) != null) {
+            // the cube's own template would have the name (the definition never finished)
+            return reject(engine, "a template has that name");
+        }
         ArrayList<Deftemplate> templatelist = new ArrayList<>();
         for (int idx = 0; idx < objectConditionList.size(); idx++) {
             if (!(this.objectConditionList.get(idx) instanceof ObjectCondition oc)

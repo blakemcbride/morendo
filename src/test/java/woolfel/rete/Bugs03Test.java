@@ -2000,4 +2000,20 @@ public class Bugs03Test {
                         (fire)
                         """));
     }
+
+    // ---- 6.18: a cube with the name of a template
+
+    @Test
+    public void aCubeCannotHaveATemplatesName() {
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(20),
+                () ->
+                        assertEquals(
+                                "Cube sale: a template has that name|FALSE",
+                                runCube(
+                                        """
+                                        (printout t (defcube sale <- (sale (region ?r) (amount ?a))
+                                          (dimension Region ?r) (Total (sum ?a))) crlf)
+                                        """)));
+    }
 }
