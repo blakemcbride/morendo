@@ -563,7 +563,10 @@ they can fire again (whether they fired through \fn{executeRules} or the
 engine's own \fn{fire}); and the defglobals get their defined values
 back. Call \fn{keepFacts()} on the context first to leave everything in
 place. An engine the request closed, with \fn{(exit)}, or that cannot be
-restored is closed and dropped, and a new one takes its place.
+restored is closed and dropped, and a new one takes its place. That
+includes one whose rules, modules, templates or functions the request
+changed, with \fn{(clear)} or a \fn{defrule} for instance; templates and
+functions a request only adds are left there.
 Each pooled engine has its own copies of the initial-data objects, and
 the application's classes come from one class loader shared by its
 engines.

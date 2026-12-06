@@ -23,6 +23,7 @@ import org.morendo.rete.Fact;
 import org.morendo.rete.Rete;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.RetractException;
+import org.morendo.service.CheckedOutEngine;
 import org.morendo.service.EngineContext;
 
 import java.util.ArrayList;
@@ -39,15 +40,8 @@ public class ServletEngineContext implements EngineContext {
     private long endTime = 0;
     private boolean keepFacts = false;
 
-    /**
-     * The facts present at check-out (the initial data), by identity: a request that retracts or
-     * modifies one of them changes the initial data.
-     */
-    private final java.util.Set<Fact> initial =
-            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-    /** The highest fact id at check-out; facts above it belong to the request. */
-    private long mark = 0;
+    /** What the engine held at check-out, to restore it for the next request. */
+    private CheckedOutEngine checkedOut = null;
 
     private List<Object> objectList = new ArrayList<>();
     private ServletContext servletContext = null;
@@ -68,10 +62,7 @@ public class ServletEngineContext implements EngineContext {
         if (startTime == 0) {
             startTime = System.currentTimeMillis();
         }
-        for (Fact fact : engine.getAllFacts()) {
-            this.initial.add(fact);
-            this.mark = Math.max(this.mark, fact.getFactId());
-        }
+        this.checkedOut = new CheckedOutEngine(engine);
     }
 
     public Rete getRuleEngine() {
@@ -129,12 +120,10 @@ public class ServletEngineContext implements EngineContext {
         // the next request gets the engine as the application made it: its initial data
         // afresh (rules may have changed or retracted it, and fired activations would not
         // fire again), the defglobals' own values, and none of this request's facts
-        org.morendo.service.EngineContextImpl.restoreForPool(
-                this.engine,
-                this.ruleService.getEnginePool(this.applicationName, this.version),
-                this.initial,
-                this.mark,
-                this.keepFacts);
+        if (!this.keepFacts) {
+            this.checkedOut.restoreForPool(
+                    this.ruleService.getEnginePool(this.applicationName, this.version));
+        }
         this.ruleService.queueEngine(this.applicationName, this.version, this.engine);
         this.engine = null;
     }

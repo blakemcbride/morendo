@@ -1,0 +1,153 @@
+package org.morendo.service;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.morendo.rete.Fact;
+import org.morendo.rete.Module;
+import org.morendo.rete.Rete;
+import org.morendo.rule.Rule;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
+/**
+ * What a pooled engine held when a request checked it out, to put it back to that state for the
+ * next request. Used by both kinds of engine context.
+ */
+public final class CheckedOutEngine {
+
+    private static final Logger log = LogManager.getLogger(CheckedOutEngine.class);
+
+    private final Rete engine;
+
+    /**
+     * The facts present at check-out (the initial data), by identity: a request that retracts or
+     * modifies one of them changes the initial data.
+     */
+    private final Set<Fact> initial = identitySet();
+
+    /** The highest fact id at check-out; facts above it belong to the request. */
+    private long mark = 0;
+
+    /** The rules at check-out, and the modules, templates and functions, all by identity. */
+    private final Set<Object> rules;
+
+    private final Set<Object> definitions;
+
+    public CheckedOutEngine(Rete engine) {
+        this.engine = engine;
+        for (Fact fact : engine.getAllFacts()) {
+            this.initial.add(fact);
+            this.mark = Math.max(this.mark, fact.getFactId());
+        }
+        this.rules = rules(engine);
+        this.definitions = definitions(engine);
+    }
+
+    private static <T> Set<T> identitySet() {
+        return Collections.newSetFromMap(new IdentityHashMap<>());
+    }
+
+    private static Collection<Module> modules(Rete engine) {
+        return new ArrayList<>(engine.getWorkingMemory().getModules());
+    }
+
+    private static Set<Object> rules(Rete engine) {
+        Set<Object> rules = identitySet();
+        for (Module module : modules(engine)) {
+            rules.addAll(module.getAllRules());
+        }
+        return rules;
+    }
+
+    private static Set<Object> definitions(Rete engine) {
+        Set<Object> definitions = identitySet();
+        for (Module module : modules(engine)) {
+            definitions.add(module);
+            definitions.addAll(module.getTemplates());
+        }
+        definitions.addAll(engine.getAllFunctions());
+        return definitions;
+    }
+
+    /**
+     * Whether the engine still has the application's definitions: exactly the rules it had, and
+     * every module, template and function. A template or function the request added does no harm.
+     */
+    private boolean definitionsKept() {
+        Set<Object> now = rules(this.engine);
+        return now.size() == this.rules.size()
+                && now.containsAll(this.rules)
+                && definitions(this.engine).containsAll(this.definitions);
+    }
+
+    /**
+     * Restores the engine before it goes back to its pool. An engine the request closed, (exit), is
+     * left alone. One that cannot be put back is closed: its restore failed, its initial data did
+     * not load again, or the request changed the application's definitions, (clear) for one. The
+     * pool discards a closed engine and frees its slot, and the next request gets a new one. (Such
+     * an engine went back to the pool, and every later request got it.)
+     */
+    public void restoreForPool(EnginePool pool) {
+        if (this.engine.isClosed()) {
+            return;
+        }
+        try {
+            if (!definitionsKept()) {
+                log.info("a request changed the rules or definitions of its engine; it is closed");
+                EnginePool.closeQuietly(this.engine);
+            } else if (!restore(pool)) {
+                log.warn("the initial data did not load again into a pooled engine; it is closed");
+                EnginePool.closeQuietly(this.engine);
+            }
+        } catch (RuntimeException | Error e) {
+            // an Error too, a rule set's endless recursion for one: it left close() before the
+            // check-in, and the slot was lost
+            log.error("a pooled engine could not be restored; it is closed", e);
+            EnginePool.closeQuietly(this.engine);
+        }
+    }
+
+    /**
+     * Puts the engine back to the state its application gave it: the facts the request added go
+     * (those above the fact-id mark); if the request retracted or modified a fact of the initial
+     * data, every fact goes and the initial data is asserted again, otherwise the rules' fired
+     * matches are put back on the agenda, as a fresh engine has them; and the defglobals take their
+     * defglobal values. False when the initial data did not load.
+     */
+    private boolean restore(EnginePool pool) {
+        Set<Fact> remaining = identitySet();
+        for (Fact fact : new ArrayList<>(this.engine.getAllFacts())) {
+            if (fact.getFactId() > this.mark) {
+                try {
+                    if (fact.getObjectInstance() != null) {
+                        this.engine.retractObject(fact.getObjectInstance());
+                    } else {
+                        this.engine.retractFact(fact);
+                    }
+                } catch (Exception e) {
+                    // a fact a rule already retracted
+                }
+            } else {
+                remaining.add(fact);
+            }
+        }
+        this.engine.getDefglobalMap().resetValues();
+        boolean changed =
+                remaining.size() != this.initial.size() || !this.initial.containsAll(remaining);
+        if (changed && pool != null) {
+            return pool.getApplication().resetFacts(this.engine);
+        }
+        // whether the rules fired through executeRules or the engine's own fire (only the
+        // former was counted, and the latter left the rules unrefreshed)
+        for (Module module : modules(this.engine)) {
+            for (Object rule : module.getAllRules()) {
+                this.engine.refreshRule((Rule) rule);
+            }
+        }
+        return true;
+    }
+}

@@ -233,4 +233,71 @@ public class ServiceRestoreTest {
             service.close();
         }
     }
+
+    // ---- Bugs-03 8.2: an engine that can't be put back is replaced
+
+    @Test
+    public void aRequestThatClearsItsEngineCostsOnlyThatEngine() throws Exception {
+        RuleService service = service(RULES);
+        try {
+            RuleApplication app = app(service);
+            for (String change :
+                    new String[] {
+                        "(clear)",
+                        "(undefrule start)",
+                        "(defrule extra => (printout t \"extra\" crlf))",
+                        "(deffunction f () 2)"
+                    }) {
+                EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+                load(ctx.getRuleEngine(), change + "\n");
+                ctx.close();
+                assertEquals("2 take 1|start", request(service, null), "after " + change);
+            }
+            // a template or function of its own leaves the engine in the pool
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete engine = ctx.getRuleEngine();
+            load(engine, "(deftemplate own (slot x))\n(deffunction own-f () 2)\n");
+            ctx.close();
+            assertEquals("2 take 1|start", request(service, engine));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    public void anEngineWhoseDataDidNotLoadIsReplaced() throws Exception {
+        Path dir = Files.createTempDirectory("morendo-data");
+        Path data = dir.resolve("items.dat");
+        Path away = dir.resolve("items.away");
+        Files.writeString(data, "(item (n 1))\n");
+        Path config = dir.resolve("config.json");
+        Files.writeString(
+                config,
+                """
+                {"applications": [{
+                  "rulesets": [{"contents": "(deftemplate item (slot n)) (defrule take ?f <- (item (n ?n)) => (printout t \\"take \\" ?n crlf) (retract ?f))"}],
+                  "clipsData": [{"url": "%s"}],
+                  "minPool": 1, "maxPool": 1, "initialPool": 1, "name": "data"}],
+                 "serviceName": "data"}
+                """
+                        .formatted(data.toString().replace("\\", "/")));
+        RuleService service = RuleServiceImpl.createInstance(config.toString());
+        try {
+            service.initialize();
+            assertEquals("2 take 1", request(service, null));
+            RuleApplication app = app(service);
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            ctx.executeRules();
+            Files.move(data, away);
+            ctx.close();
+            Files.move(away, data);
+            assertEquals("2 take 1", request(service, null), "the file is back");
+        } finally {
+            service.close();
+            Files.deleteIfExists(data);
+            Files.deleteIfExists(away);
+            Files.deleteIfExists(config);
+            Files.deleteIfExists(dir);
+        }
+    }
 }
