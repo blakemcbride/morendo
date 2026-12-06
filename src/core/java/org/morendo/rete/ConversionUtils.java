@@ -18,9 +18,11 @@ package org.morendo.rete;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @author Peter Lin
@@ -534,6 +536,13 @@ public class ConversionUtils {
             } else if (s instanceof Symbol symbol) {
                 // a symbol prints as written; a string in quotes
                 return symbol.name();
+            } else if (s instanceof Fact fact) {
+                return "<Fact-" + fact.getFactId() + ">";
+            } else if (s instanceof Index row) {
+                // a row of a cube's data
+                return Arrays.stream(row.getFacts())
+                        .map(ConversionUtils::formatSlot)
+                        .collect(Collectors.joining(","));
             } else if (s instanceof String text) {
                 return quote(text);
             } else if (s.getClass() != null && s.getClass().isArray()) {

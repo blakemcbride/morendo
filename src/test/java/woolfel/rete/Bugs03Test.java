@@ -12,11 +12,15 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StreamChannel;
+import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.Deffact;
 import org.morendo.rete.Deftemplate;
+import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.Slot;
+import org.morendo.rete.ValueParam;
+import org.morendo.rete.ValueType;
 
 import java.io.ByteArrayInputStream;
 import java.io.PipedReader;
@@ -2192,5 +2196,48 @@ public class Bugs03Test {
         String missing = run("(batch \"rules:v2.clp\")");
         assertTrue(missing.contains("rules:v2.clp: no such file"), missing);
         assertTrue(missing.contains("unknown protocol: rules"), missing);
+    }
+
+    // ---- 6.20: facts inside slots printed as Java objects
+
+    @Test
+    public void aSlotThatHoldsAFactPrintsItsAddress() {
+        String out =
+                run(
+                        """
+                        (deftemplate p (slot n) (multislot m))
+                        (deftemplate a (slot x))
+                        (defrule r ?f <- (a (x ?x)) => (assert (p (n ?f) (m ?f 1))))
+                        (assert (a (x 1)))
+                        (fire)
+                        (facts)
+                        """);
+        assertTrue(out.contains("(p (n <Fact-2>) (m <Fact-2> 1) )"), out);
+    }
+
+    @Test
+    public void aCubeQuerysRowPrintsItsFacts() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.loadRuleset(
+                    new ByteArrayInputStream(
+                            (CUBE
+                                            + "(defquery q (declare (variables ?x)) (ask (r ?x))"
+                                            + " (cubequery (S (Region ?x) (Total ?t)))) (assert"
+                                            + " (ask (r \"east\")))")
+                                    .getBytes(StandardCharsets.UTF_8)));
+            List<?> rows =
+                    engine.getDefquery("q")
+                            .executeQuery(
+                                    engine,
+                                    engine.getWorkingMemory(),
+                                    new Parameter[] {new ValueParam(ValueType.STRING, "east")});
+            String row = ConversionUtils.formatTuples(rows);
+            assertTrue(
+                    row.matches(".*\\(Total 10010\\) \\(dataset <Fact-\\d+> <Fact-\\d+>\\) \\)"),
+                    row);
+        } finally {
+            engine.close();
+        }
     }
 }
