@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Stack;
 
 /**
@@ -197,8 +198,35 @@ public class DefaultWM implements WorkingMemory {
                 engine.endChange();
             }
         } else {
-            f.resetID((Fact) this.deffactMap.get(fact.equalityIndex()));
+            Fact existing = (Fact) this.deffactMap.get(fact.equalityIndex());
+            f.resetID(existing);
+            if (existing != fact && hasNewWindow(existing, fact)) {
+                // the same fact for another time: it takes the place of the old one, as after a
+                // modify (it was ignored, and the fact expired at its first time)
+                try {
+                    engine.modifyFact(existing, fact);
+                } catch (RetractException e) {
+                    throw new AssertException(e.getMessage());
+                }
+            }
         }
+    }
+
+    /**
+     * Whether a fact equal to one already there changes when it holds: another window (or source,
+     * service type or validity), or no limit where there was one. A fact without a window holds
+     * already whenever a temporal one would.
+     */
+    private static boolean hasNewWindow(Fact existing, Fact fact) {
+        if (!(existing instanceof TemporalFact old)) {
+            return false;
+        }
+        return !(fact instanceof TemporalFact now)
+                || now.getEffectiveTime() != old.getEffectiveTime()
+                || now.getExpirationTime() != old.getExpirationTime()
+                || now.getValidity() != old.getValidity()
+                || !Objects.equals(now.getSource(), old.getSource())
+                || !Objects.equals(now.getServiceType(), old.getServiceType());
     }
 
     public void assertFact(TemporalFact fact, Instant effectiveTime, Instant expirationTime)

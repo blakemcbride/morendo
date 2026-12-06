@@ -778,4 +778,48 @@ public class Bugs03Test {
             }
         }
     }
+
+    // ---- 6.12: a temporal fact asserted again with another window
+
+    @Test
+    public void aTemporalFactTakesItsNewWindow() {
+        String setUp =
+                """
+                (deftemplate evt (slot a))
+                (deftemplate go (slot n))
+                (defrule ta (declare (temporal-activation TRUE)) (evt (a ?x)) (go)
+                  => (printout t "fired " ?x crlf))
+                (defrule seen (evt (a ?x)) => (printout t "seen " ?x crlf))
+                """;
+        String first = "(assert-temporal (evt (effective-time 0) (expiration-time 1) (a 1)))\n";
+        String later =
+                "(assert-temporal (evt (effective-time 0) (expiration-time 4102444800000) (a"
+                        + " 1)))\n";
+        String end = "(assert (go (n 1)))\n(fire)\n(printout t (fact-existp 2) crlf)\n";
+        // the first window is over: the rule drops the fact
+        assertEquals("seen 1|FALSE", run(setUp + first + "(fire)\n" + end));
+        assertEquals(
+                "seen 1|seen 1|fired 1|TRUE",
+                run(setUp + first + "(fire)\n" + later + "(fire)\n" + end));
+        // the same window again changes nothing
+        assertEquals(
+                "seen 1|fired 1|TRUE", run(setUp + later + "(fire)\n" + later + "(fire)\n" + end));
+        // no limit after all
+        assertEquals(
+                "seen 1|seen 1|fired 1|TRUE",
+                run(setUp + first + "(fire)\n(assert (evt (a 1)))\n(fire)\n" + end));
+        // a fact without a limit keeps none
+        assertEquals(
+                "seen 1|fired 1|TRUE",
+                run(setUp + "(assert (evt (a 1)))\n(fire)\n" + first + "(fire)\n" + end));
+        // it keeps its id
+        assertEquals(
+                "2 2",
+                run(
+                        "(deftemplate evt (slot a))\n(bind ?a "
+                                + first.strip()
+                                + ")\n(bind ?b "
+                                + later.strip()
+                                + ")\n(printout t ?a \" \" ?b crlf)\n"));
+    }
 }

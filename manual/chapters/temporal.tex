@@ -103,6 +103,11 @@ ta fired valid
 Rules without the property see expired facts like any other, so a rule
 set that mixes both kinds decides per rule whether expiry matters.
 
+The interval is not part of what makes two facts the same. Asserting a
+temporal fact that is already there with another interval gives it the
+new one: the fact keeps its id and is matched again, as after a
+\fn{modify}. A plain \fn{assert} of the same slots takes the limit away.
+
 \section{The temporal conditional element}
 
 Some conditions hold only for a while. ``If the customer is in Boston,
