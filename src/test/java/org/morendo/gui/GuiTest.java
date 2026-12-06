@@ -198,4 +198,35 @@ public class GuiTest {
         // a field left empty leaves the slot to its default
         assertEquals("f-2 (p (n nil) (s \"\") (m) )", edited("", " "));
     }
+
+    // ---- Bugs-03 7.9: the console ended a line wherever its polling had stopped
+
+    @Test
+    public void theConsoleShowsTheOutputAsItWasPrinted() {
+        Rete engine = new Rete();
+        try {
+            StringChannel channel = engine.getMessageRouter().openChannel("console");
+            channel.executeCommand(
+                    "(progn (printout t \"  a \") (printout t b) (printout t crlf crlf \" c\"))",
+                    true);
+            List<MessageEvent> events = new ArrayList<>();
+            channel.fillEventList(events);
+            assertTrue(events.size() > 3, events.toString());
+            // however the events are cut into polls
+            for (int size = 1; size <= events.size(); size++) {
+                ConsoleText console = new ConsoleText();
+                StringBuilder shown = new StringBuilder();
+                boolean finished = false;
+                for (int i = 0; i < events.size(); i += size) {
+                    assertEquals(false, finished);
+                    shown.append(console.of(events.subList(i, Math.min(i + size, events.size()))));
+                    finished = console.takeFinished();
+                }
+                assertTrue(finished);
+                assertEquals("  a b\n\n c\n", shown.toString().replace("\r\n", "\n"));
+            }
+        } finally {
+            engine.close();
+        }
+    }
 }

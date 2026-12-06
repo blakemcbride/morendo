@@ -16,13 +16,12 @@
 package org.morendo.gui.tab;
 
 import org.morendo.gui.ClipboardUtil;
+import org.morendo.gui.ConsoleText;
 import org.morendo.gui.JamochaGui;
 import org.morendo.gui.icons.IconLoader;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StreamChannel;
 import org.morendo.rete.Constants;
-import org.morendo.rete.DefaultReturnVector;
-import org.morendo.rete.ReturnValue;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -225,6 +224,12 @@ public final class ShellPanel extends AbstractJamochaPanel
         }
     }
 
+    /** Prints what the engine wrote, as it is; what is typed next starts after it. */
+    private synchronized void printOutput(String text) {
+        printMessage(text, false);
+        lastPromptIndex = getOffset();
+    }
+
     /** Moves the Cursor to the End of the outputArea. */
     private synchronized void moveCursorToEnd() {
         moveCursorTo(getOffset());
@@ -346,72 +351,25 @@ public final class ShellPanel extends AbstractJamochaPanel
                     /** Simply runs the ChannelListener and lets it process Events. */
                     public void run() {
                         List<MessageEvent> msgEvents = new ArrayList<>();
-                        boolean printPrompt = false;
-                        boolean parseError = false;
+                        ConsoleText console = new ConsoleText();
 
                         while (running) {
                             channel.fillEventList(msgEvents);
                             if (!msgEvents.isEmpty()) {
                                 // the text is built here; the Swing work below runs on the EDT
-                                StringBuilder buffer = new StringBuilder();
-                                for (MessageEvent event : msgEvents) {
-                                    if (event.getType() == MessageEvent.Type.PARSE_ERROR
-                                            || event.getType() == MessageEvent.Type.ERROR
-                                            || event.getType() == MessageEvent.Type.RESULT) {
-
-                                        printPrompt = true;
-                                        parseError |=
-                                                event.getType() == MessageEvent.Type.PARSE_ERROR;
-                                        lastIncompleteCommand = new StringBuilder();
-                                    }
-                                    if (event.getType() == MessageEvent.Type.ERROR
-                                            && event.getMessage() instanceof Throwable error) {
-                                        // the error's message, as the console shell prints it
-                                        buffer.append(
-                                                "[ERROR] "
-                                                        + errorMessage(error)
-                                                        + System.getProperty("line.separator"));
-                                        continue;
-                                    }
-                                    if (event.getType() != MessageEvent.Type.COMMAND
-                                            // a RESULT may carry no value (it threw NPE)
-                                            && event.getMessage() != null
-                                            && !event.getMessage().toString().equals("")
-                                            && !event.getMessage().equals(Constants.NIL_SYMBOL)) {
-                                        if (event.getMessage() instanceof DefaultReturnVector) {
-                                            DefaultReturnVector rv =
-                                                    (DefaultReturnVector) event.getMessage();
-                                            if (rv.getItems().size() > 0) {
-                                                ReturnValue rval = rv.getItems().get(0);
-                                                // an array or a java.util.List (query
-                                                // results): the cast to Object[] threw for a List
-                                                if (rval == null) {
-                                                    // a function that answered no value
-                                                    continue;
-                                                } else if (rval.getValue()
-                                                        instanceof Object[] array) {
-                                                    buffer.append(
-                                                            org.morendo.rete.ConversionUtils
-                                                                            .formatList(array)
-                                                                    + System.getProperty(
-                                                                            "line.separator"));
-                                                } else if (rval.getValue()
-                                                        instanceof java.util.List<?> list) {
-                                                    buffer.append(
-                                                            list
-                                                                    + System.getProperty(
-                                                                            "line.separator"));
-                                                } else buffer.append(event.getMessage().toString());
-                                            }
-                                        } else buffer.append(event.getMessage().toString());
-                                    }
-                                }
+                                final String text = console.of(msgEvents);
+                                final boolean prompt = console.takeFinished();
+                                final boolean again =
+                                        msgEvents.stream()
+                                                .anyMatch(
+                                                        event ->
+                                                                event.getType()
+                                                                        == MessageEvent.Type
+                                                                                .PARSE_ERROR);
                                 msgEvents.clear();
-                                final String text = buffer.toString().trim();
-                                final boolean prompt = printPrompt;
-                                final boolean again = parseError;
-                                printPrompt = false;
-                                parseError = false;
+                                if (prompt) {
+                                    lastIncompleteCommand = new StringBuilder();
+                                }
                                 // Swing components only change on the EDT
                                 try {
                                     javax.swing.SwingUtilities.invokeAndWait(
@@ -420,7 +378,7 @@ public final class ShellPanel extends AbstractJamochaPanel
                                                 hideCursor();
                                                 // Only output a line if there is something
                                                 if (!text.isEmpty()) {
-                                                    printMessage(text, true);
+                                                    printOutput(text);
                                                 }
                                                 if (again) {
                                                     startOver();
@@ -453,35 +411,6 @@ public final class ShellPanel extends AbstractJamochaPanel
                             e.printStackTrace();
                         }
                         gui.getEngine().getMessageRouter().closeChannel(channel);
-                    }
-
-                    /** The innermost message of an error, else its class name. */
-                    private String errorMessage(Throwable error) {
-                        String text = null;
-                        for (Throwable t = error; t != null; t = t.getCause()) {
-                            if (t.getMessage() != null && !t.getMessage().isBlank()) {
-                                text = t.getMessage();
-                            }
-                            if (t.getCause() == t) {
-                                break;
-                            }
-                        }
-                        return text != null ? text.strip() : error.getClass().getSimpleName();
-                    }
-
-                    /**
-                     * Converts an Exception to a String namely turns the StackTrace to a String.
-                     *
-                     * @param exception The Exception
-                     * @return A nice String representation of the Exception
-                     */
-                    private String exceptionToString(Exception exception) {
-                        StringBuilder res = new StringBuilder();
-                        StackTraceElement[] str = exception.getStackTrace();
-                        for (int i = 0; i < str.length; ++i) {
-                            res.append(str[i] + System.getProperty("line.separator"));
-                        }
-                        return res.toString();
                     }
                 };
         channelListener.setDaemon(true);
