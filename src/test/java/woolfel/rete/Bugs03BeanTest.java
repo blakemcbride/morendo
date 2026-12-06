@@ -391,4 +391,28 @@ public class Bugs03BeanTest {
             engine.close();
         }
     }
+
+    // ---- 4.2: the object and the template of definstance may be calls or variables
+
+    @Test
+    public void definstanceTakesACall() throws Exception {
+        Rete engine = new Rete();
+        try {
+            assertEquals(
+                    "2",
+                    run(
+                                    engine,
+                                    """
+                                    (defclass woolfel.examples.model.Account account)
+                                    (bind ?t account)
+                                    (definstance (new woolfel.examples.model.Account) ?t)
+                                    (definstance (new woolfel.examples.model.Account)
+                                      (sym-cat acc ount))
+                                    (printout t (length$ (find-all-facts ((?b account)) TRUE)))
+                                    """)
+                            .replace("account|", ""));
+        } finally {
+            engine.close();
+        }
+    }
 }

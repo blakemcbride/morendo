@@ -20,7 +20,6 @@ import org.morendo.rete.Parameter;
 import org.morendo.rete.QuantifierJoin;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
-import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.functions.BaseMatchFunction;
 import org.morendo.rule.Condition;
@@ -42,12 +41,10 @@ public class RuleMatchesFunction extends BaseMatchFunction implements Function {
         if (params != null && params.length > 0) {
             ArrayList<Defrule> rules = new ArrayList<>();
             for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    String name = params[idx].getStringValue();
-                    Defrule r = (Defrule) engine.findRule(name);
-                    if (r != null && !rules.contains(r)) {
-                        rules.add(r);
-                    }
+                String name = params[idx].getStringValue();
+                Defrule r = (Defrule) engine.findRule(name);
+                if (r != null && !rules.contains(r)) {
+                    rules.add(r);
                 }
             }
             DefaultWM wm = (DefaultWM) engine.getWorkingMemory();

@@ -23,18 +23,16 @@ public class UseMacroFunction implements Function {
         Boolean use = Boolean.FALSE;
         if (params != null && params.length > 0) {
             for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    String classname = ((ValueParam) params[idx]).getStringValue();
-                    Defclass defclass = engine.findDefclassByName(classname);
-                    if (defclass == null) {
-                        // it threw NullPointerException
-                        throw new IllegalArgumentException(
-                                "use-macro: no class "
-                                        + classname
-                                        + " is declared (defclass it first)");
-                    }
-                    defclass.loadMacros(engine.getCurrentFocus().getModuleClassLoader());
+                String classname = params[idx].getStringValue();
+                Defclass defclass = engine.findDefclassByName(classname);
+                if (defclass == null) {
+                    // it threw NullPointerException
+                    throw new IllegalArgumentException(
+                            "use-macro: no class "
+                                    + classname
+                                    + " is declared (defclass it first)");
                 }
+                defclass.loadMacros(engine.getCurrentFocus().getModuleClassLoader());
             }
             use = Boolean.TRUE;
         }

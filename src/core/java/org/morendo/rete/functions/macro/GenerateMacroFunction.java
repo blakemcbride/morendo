@@ -22,11 +22,9 @@ public class GenerateMacroFunction implements Function {
         if (params != null && params.length > 0) {
             MacroGenerator generator = new MacroGenerator();
             for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    String classname = ((ValueParam) params[idx]).getStringValue();
-                    Defclass defclass = engine.findDefclassByName(classname);
-                    generator.generateMacros(defclass, engine.getCurrentFocus());
-                }
+                String classname = params[idx].getStringValue();
+                Defclass defclass = engine.findDefclassByName(classname);
+                generator.generateMacros(defclass, engine.getCurrentFocus());
             }
             generate = Boolean.TRUE;
         }

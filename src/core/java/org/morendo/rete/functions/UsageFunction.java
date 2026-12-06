@@ -20,7 +20,6 @@ import org.morendo.rete.BoundParam;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
-import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
@@ -50,28 +49,8 @@ public class UsageFunction implements Function {
         String sval = new String();
         if (params != null) {
             if (params.length == 1) {
-                if (params[0] instanceof ValueParam) {
-                    ValueParam n = (ValueParam) params[0];
-                    sval = n.getStringValue();
-                    Function aFunction = engine.findFunction(sval);
-                    if (aFunction != null) sval = aFunction.toPPString(null, 0);
-                    else sval = this.toPPString(null, 0);
-                } else if (params[0] instanceof BoundParam) {
-                    BoundParam bp = (BoundParam) params[0];
-                    sval = bp.getStringValue();
-                    Function aFunction = engine.findFunction(sval);
-                    if (aFunction != null) sval = aFunction.toPPString(null, 0);
-                    else sval = this.toPPString(null, 0);
-                } else if (params[0] instanceof FunctionParam2) {
-                    FunctionParam2 n = (FunctionParam2) params[0];
-                    n.setEngine(engine);
-                    n.lookUpFunction();
-                    ReturnVector rval = (ReturnVector) n.getValue();
-                    sval = rval.firstReturnValue().getStringValue();
-                    Function aFunction = engine.findFunction(sval);
-                    if (aFunction != null) sval = aFunction.toPPString(null, 0);
-                    else sval = this.toPPString(null, 0);
-                }
+                Function aFunction = engine.findFunction(params[0].getStringValue());
+                sval = (aFunction != null ? aFunction : this).toPPString(null, 0);
             } else sval = this.toPPString(null, 0);
         }
         DefaultReturnVector ret = new DefaultReturnVector();

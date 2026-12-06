@@ -673,4 +673,69 @@ public class Bugs03Test {
         assertEquals("3", graphRows(joined + "(test (eq ?p \"n\"))"));
         assertEquals("1", graphRows("(Node (nodeType ?p) (weight ?w)) (test (> ?w 1))"));
     }
+
+    // ---- 4.2: an argument may be a variable or a call for every function
+
+    @Test
+    public void everyFunctionReadsVariablesAndCalls() throws Exception {
+        Path dir = Files.createTempDirectory("morendo-args");
+        Path log = dir.resolve("log.txt");
+        Path facts = dir.resolve("facts.clp");
+        try {
+            Files.writeString(facts, "(viabuild (n 1))\n(viabuild (n 2))\n");
+            String folder = dir.toString().replace("\\", "/");
+            assertEquals(
+                    "t2 done|TRUE 3|yes r4",
+                    run(
+                            """
+                            (defglobal ?*log* = f1)
+                            (open "%s/log.txt" f1 "w")
+                            (bind ?r f1)
+                            (printout ?*log* "one" crlf)
+                            (printout ?r "two" crlf)
+                            (printout (sym-cat f 1) "three" crlf)
+                            (bind ?s "(deftemplate viabuild (slot n))")
+                            (build ?s)
+                            (assert (viabuild (n 7)))
+                            (defrule r (viabuild (n 7)) =>
+                              (bind ?out f1) (printout ?out "four" crlf)
+                              (bind ?text "(deftemplate t2 (slot n))") (build ?text)
+                              (printout t (if (assert (t2 (n 1))) then "t2 ") "done" crlf))
+                            (fire)
+                            (close f1)
+                            (bind ?ok (load-facts (str-cat "%s/" "facts.clp")))
+                            (printout t ?ok " " (length$ (find-all-facts ((?v viabuild)) TRUE))
+                              crlf)
+                            (bind ?name r)
+                            (undefrule ?name)
+                            (defrule r4 (viabuild (n 7)) => (printout t "yes "))
+                            (bind ?module MAIN)
+                            (set-focus ?module)
+                            (fire)
+                            (printout t (sym-cat r 4) crlf)
+                            """
+                                    .formatted(folder, folder)));
+            assertEquals(
+                    "one|two|three|four", Files.readString(log).strip().replaceAll("\\R", "|"));
+        } finally {
+            Files.deleteIfExists(log);
+            Files.deleteIfExists(facts);
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    @Test
+    public void aVariableBoundAnewIsReadWithItsNewValue() {
+        assertEquals(
+                "new",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule r (a (x ?x)) =>
+                          (bind ?x "(deftemplate made (slot n))") (build ?x)
+                          (if (assert (made (n 1))) then (printout t "new" crlf)))
+                        (assert (a (x "(deftemplate other (slot n))")))
+                        (fire)
+                        """));
+    }
 }

@@ -54,6 +54,9 @@ public final class BoundParam extends AbstractParam {
     /** True for a variable of a rule's actions, which (bind) may give a new value. */
     protected boolean action = false;
 
+    /** Whether the actions bound the variable anew; set by resolveBinding. */
+    private boolean rebound = false;
+
     public BoundParam() {
         super();
     }
@@ -104,15 +107,22 @@ public final class BoundParam extends AbstractParam {
         return this.valueType;
     }
 
+    /** Gives the variable the value that {@link #getValue()}, which has no engine, answers. */
     public void resolveBinding(Rete engine) {
-        if (fact == null && this.variableName != null) {
+        // a variable of a pattern reads its fact, unless the actions bound it anew
+        this.rebound =
+                this.fact != null
+                        && this.action
+                        && this.column >= 0
+                        && engine.getWorkingMemory().isRebound(this.variableName);
+        if ((this.fact == null || this.rebound) && this.variableName != null) {
             this.resolvedVal = engine.getBinding(this.variableName);
         }
     }
 
     /** Get the value of the given slot */
     public Object getValue() {
-        if (fact != null) {
+        if (fact != null && !this.rebound) {
             return this.fact.getSlotValue(this.column);
         } else {
             return this.resolvedVal;

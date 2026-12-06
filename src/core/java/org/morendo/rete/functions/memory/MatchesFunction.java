@@ -50,11 +50,7 @@ public class MatchesFunction extends BaseMatchFunction implements Function {
         if (params != null && params.length > 0) {
             // now we populate the filter
             for (int idx = 0; idx < params.length; idx++) {
-                if (params[idx] instanceof ValueParam) {
-                    filter.put(((ValueParam) params[idx]).getStringValue(), null);
-                } else if (params[idx] instanceof BoundParam) {
-                    // for now, BoundParam is not supported
-                }
+                filter.put(params[idx].getStringValue(), null);
             }
         }
         this.printMemoriesByNodes(engine, filter);

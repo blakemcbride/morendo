@@ -58,7 +58,11 @@ public class DefinstanceFunction implements Function {
         String asrt = "";
         Object instance = null;
         if (params.length >= 1 && params[0] != null) {
-            if (params[0] instanceof FunctionParam2) {
+            if (params[0] instanceof FunctionParam2 call
+                    && engine.findDefclassByName(call.getFunctionName()) == null) {
+                // not (class (property value)...) but a call that gives the object, (new class)
+                instance = call.getValue(engine, ValueType.OBJECT);
+            } else if (params[0] instanceof FunctionParam2) {
                 FunctionParam2 func = (FunctionParam2) params[0];
                 String classname = func.getFunctionName();
                 try {

@@ -43,6 +43,10 @@ public class ParameterUtils {
      * The arguments of a call with each {@code (expand$ <list>)} among them replaced by the list's
      * fields, as CLIPS does: {@code (str-cat (expand$ ?l))} passes the fields of ?l. The array
      * itself when there is none.
+     *
+     * <p>Every call of a function passes its arguments through here, so here the variables among
+     * them take their values and the calls their engine: a function that reads an argument without
+     * the engine ({@code getStringValue()}) read an unresolved variable as "".
      */
     public static Parameter[] expandArguments(Rete engine, Parameter[] params) {
         if (params == null) {
@@ -50,6 +54,11 @@ public class ParameterUtils {
         }
         boolean any = false;
         for (Parameter param : params) {
+            if (param instanceof BoundParam variable && engine != null) {
+                variable.resolveBinding(engine);
+            } else if (param instanceof FunctionParam2 call && engine != null) {
+                call.setEngine(engine);
+            }
             if (param instanceof FunctionParam2 call && EXPAND.equals(call.getFunctionName())) {
                 any = true;
                 break;
