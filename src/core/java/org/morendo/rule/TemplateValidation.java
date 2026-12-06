@@ -17,10 +17,16 @@
 package org.morendo.rule;
 
 import org.morendo.rete.BaseSlot;
+import org.morendo.rete.Deffact;
 import org.morendo.rete.Function;
+import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Messages;
 import org.morendo.rete.Rete;
+import org.morendo.rete.Slot;
+import org.morendo.rete.SlotParam;
 import org.morendo.rete.Template;
+import org.morendo.rete.ValueParam;
+import org.morendo.rete.functions.ShellFunction;
 import org.morendo.rule.util.GenerateFacts;
 
 /**
@@ -151,6 +157,20 @@ public class TemplateValidation implements Analysis {
                                 addInvalidFunctionError(owner + "::" + pc.getFunctionName());
                                 result = Analysis.VALIDATION_FAILED;
                             }
+                            if (!knownCalls(pc.getParameters())) {
+                                result = Analysis.VALIDATION_FAILED;
+                            }
+                        } else if (cons instanceof MultifieldConstraint sequence) {
+                            for (MultifieldConstraint.Element element : sequence.getElements()) {
+                                for (Constraint field : element.constraints()) {
+                                    if (field instanceof PredicateConstraint pc) {
+                                        boolean known = knownCall(pc.getFunctionName());
+                                        if (!knownCalls(pc.getParameters()) || !known) {
+                                            result = Analysis.VALIDATION_FAILED;
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 } else {
@@ -169,6 +189,9 @@ public class TemplateValidation implements Analysis {
                     Function f = tc.getFunction();
                     if (engine.findFunction(f.getName()) == null) {
                         addInvalidFunctionError(f.getName());
+                        result = Analysis.VALIDATION_FAILED;
+                    }
+                    if (f instanceof ShellFunction call && !knownCalls(call.getParameters())) {
                         result = Analysis.VALIDATION_FAILED;
                     }
                 }
@@ -193,9 +216,52 @@ public class TemplateValidation implements Analysis {
                     addInvalidFunctionError(fa.getFunctionName());
                     result = Analysis.VALIDATION_FAILED;
                 }
+                if (!knownCalls(fa.getParameters())) {
+                    result = Analysis.VALIDATION_FAILED;
+                }
             }
         }
         return result;
+    }
+
+    private boolean knownCall(String name) {
+        if (engine.findFunction(name) == null) {
+            addInvalidFunctionError(name);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Whether the calls among the parameters, at any depth and in the slots of a fact to assert,
+     * are of functions there are. (Only the outermost call was looked at; a misspelled one inside
+     * it was an error when the rule fired.)
+     */
+    private boolean knownCalls(Object parameter) {
+        boolean known = true;
+        if (parameter instanceof FunctionParam2 call) {
+            known = knownCall(call.getFunctionName());
+            known &= knownCalls(call.getParameters());
+        } else if (parameter instanceof Object[] several) {
+            for (Object one : several) {
+                known &= knownCalls(one);
+            }
+        } else if (parameter instanceof java.util.List<?> several) {
+            for (Object one : several) {
+                known &= knownCalls(one);
+            }
+        } else if (parameter instanceof ValueParam value) {
+            known = knownCalls(value.getValue());
+        } else if (parameter instanceof SlotParam slot) {
+            known = knownCalls(slot.getSlotValue());
+        } else if (parameter instanceof Slot slot) {
+            known = knownCalls(slot.getValue());
+        } else if (parameter instanceof Deffact fact) {
+            for (BaseSlot slot : fact.getDeftemplate().getAllSlots()) {
+                known &= knownCalls(fact.getSlotValue(slot.getId()));
+            }
+        }
+        return known;
     }
 
     protected void checkForModule(Rule rule) {

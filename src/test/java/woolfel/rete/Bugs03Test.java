@@ -2571,4 +2571,40 @@ public class Bugs03Test {
         assertFalse(run(after.formatted("")).contains("(e (n 2) )"));
         assertTrue(run(after.formatted("(watch facts)")).endsWith("==> f-3 (e (n 2) )"));
     }
+
+    // ---- 1.7: only the outermost call of a rule was looked at
+
+    @Test
+    public void anUnknownFunctionAnywhereInARuleIsRefused() {
+        String start = "(deftemplate p (slot n) (multislot m)) (deffunction ok (?x) ?x) ";
+        for (String rule :
+                List.of(
+                        "(p (n ?x)) (test (> (nosuch ?x) 1)) =>",
+                        "(p (n ?x&:(> (nosuch ?x) 1))) =>",
+                        "(p (n =(nosuch 1))) =>",
+                        "(p (m ?x&:(nosuch ?x) $?)) =>",
+                        "(not (and (p (n 1)) (test (ok (nosuch 1))))) =>",
+                        "(p (n ?x)) => (printout t (nosuch ?x))",
+                        "(p (n ?x)) => (if (> ?x 1) then (ok 1) else (ok (nosuch ?x)))",
+                        "(p (n ?x)) => (loop-for-count (?i 1 3) do (nosuch ?i))",
+                        "(p (n ?x)) => (assert (p (n 1) (m a (nosuch ?x))))",
+                        "?f <- (p (n ?x)) => (modify ?f (n (nosuch ?x)))")) {
+            String out = run(start + "(defrule r " + rule + " )");
+            assertTrue(out.startsWith("Rule r was not added. "), rule + ": " + out);
+            assertTrue(out.contains("nosuch"), rule + ": " + out);
+        }
+        assertEquals(
+                "6",
+                run(
+                        start
+                                + "(assert (p (n 1))) (defrule r ?f <- (p (n 1)) => (bind ?s 0)"
+                                + " (loop-for-count (?i 1 3) do (bind ?s (+ ?s (ok ?i))))"
+                                + " (modify ?f (n (ok ?s)) (m 1 (ok 2))) (printout t ?s)) (fire)"));
+        String out =
+                run(
+                        start
+                                + "(defquery q (declare (variables ?x)) (p (n ?x))"
+                                + " (test (ok (nosuch ?x))))");
+        assertTrue(out.startsWith("Query q was not added. "), out);
+    }
 }
