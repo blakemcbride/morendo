@@ -190,4 +190,22 @@ public class Bugs03Test {
                         "(Node (nodeType ?p) (id ?i)) (not (Edge (source ?i) (weight 5))) (Edge"
                                 + " (source ?i) (target ?t)) (Node (id ?t))"));
     }
+
+    // ---- 6.2: a variable repeated in one pattern of a query
+
+    @Test
+    public void aQueryComparesAVariableRepeatedInAPattern() throws Exception {
+        assertEquals("1", rows("(b (x ?v) (y ?v))", 0));
+        assertEquals("1", rows("(b (x ?v) (y ~?v))", 0));
+        assertEquals("1", rows("(a (x ?w)) (b (x ?w) (y ?v) (z ~?v) (y ~2))", 0));
+        assertEquals("1", rows("(a (x ?p)) (not (b (x ?v) (y ?v) (z 5)))", 1));
+        assertEquals("0", rows("(a (x ?p)) (not (b (x ?v) (y ?v)))", 1));
+        assertEquals("1", graphRows("(Node (nodeType ?p) (id ?i)) (Edge (source ?i) (target ?i))"));
+    }
+
+    @Test
+    public void aParameterIsNotOneOfThePatternsVariables() {
+        // (y ?v&:(> ?v ?p)) read ?p from the slot x that also names it
+        assertEquals("1 0", rows("(b (x ?p) (y ?v&:(> ?v ?p)))", 1, 3));
+    }
 }

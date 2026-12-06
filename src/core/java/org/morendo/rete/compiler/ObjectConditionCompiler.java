@@ -37,6 +37,7 @@ import org.morendo.rete.query.QueryHashedEqJoin;
 import org.morendo.rete.query.QueryHashedEqNot;
 import org.morendo.rete.query.QueryHashedNeqJoin;
 import org.morendo.rete.query.QueryHashedNeqNot;
+import org.morendo.rete.query.QueryIntraFactNode;
 import org.morendo.rete.query.QueryLIANode;
 import org.morendo.rete.query.QueryNotJoin;
 import org.morendo.rete.query.QueryNotJoinFrst;
@@ -328,6 +329,20 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         return ifnode;
     }
 
+    /** The same node in a query's network. */
+    private static QueryBaseAlpha repeatedVariableNode(
+            BoundConstraint bc,
+            Map<String, Integer> local,
+            Template templ,
+            AbstractQueryCompiler compiler) {
+        QueryIntraFactNode ifnode = new QueryIntraFactNode(compiler.getEngine().nextNodeId());
+        ifnode.setSlot(DefaultRuleCompiler.slotOf(bc, templ));
+        ifnode.setRightSlot(DefaultRuleCompiler.slotAt(templ, local.get(bc.getVariableName())));
+        ifnode.incrementUseCount();
+        ifnode.setOperator(bc.getNegated() ? Operator.NOTEQUAL : Operator.EQUAL);
+        return ifnode;
+    }
+
     /** The node splitting the multislot into the segmentations the sequence allows. */
     private BaseAlpha multifieldNode(MultifieldConstraint mc, Template templ) {
         List<MultifieldConstraint.Element> elements = mc.getElements();
@@ -479,9 +494,10 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         Constraint[] constrs = cond.getConstraints();
         // a predicate joins only through a variable an earlier pattern bound: the pattern's own
         // variables test the fact and the parameters come from the query
-        Map<String, Integer> local = localVariables(constrs, templ, query::getBinding);
         java.util.function.Predicate<String> parameter =
                 query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
+        Map<String, Integer> local = localVariables(constrs, templ, query::getBinding);
+        local.keySet().removeIf(parameter);
         for (Constraint c : constrs) {
             if (c instanceof PredicateConstraint pc) {
                 pc.setLocalVariables(local, parameter);
@@ -496,6 +512,10 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
                 node = compiler.compileConstraint(and, templ, query);
             } else if (cnstr instanceof OrLiteralConstraint or) {
                 node = compiler.compileConstraint(or, templ, query);
+            } else if (cnstr instanceof BoundConstraint bound
+                    && isRepeatedLocal(bound, local, templ)) {
+                // (pair (a ?x) (b ?x)) compares two slots of the fact (nothing compared them)
+                node = repeatedVariableNode(bound, local, templ, compiler);
             } else if (cnstr instanceof BoundConstraint bound) {
                 node = compiler.compileConstraint(bound, templ, query, position);
             } else if (cnstr instanceof PredicateConstraint predicate) {
