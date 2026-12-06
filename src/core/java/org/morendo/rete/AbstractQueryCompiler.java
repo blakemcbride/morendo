@@ -55,6 +55,7 @@ public abstract class AbstractQueryCompiler implements QueryCompiler {
     protected boolean validate(Query query) {
         TemplateValidation validation = new TemplateValidation(engine);
         if (validation.analyze(query) == Analysis.VALIDATION_PASSED) {
+            QueryVariables.requireBound(query, ((Defquery) query)::isQueryParameter);
             return true;
         }
         String reason = validation.getErrors().getMessage();

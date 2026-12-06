@@ -2361,4 +2361,33 @@ public class Bugs03Test {
             assertTrue(out.endsWith("|next"), patterns + ": " + out);
         }
     }
+
+    // ---- 6.22: a variable that nothing binds was left out or nil in a query
+
+    @Test
+    public void aQuerysVariablesAreBoundBeforeTheyAreRead() {
+        for (String patterns :
+                List.of(
+                        "(a (x ?p)) (b (x ?y&~?z))",
+                        "(a (x ?p)) (b (x ~?z))",
+                        "(a (x ?p)) (test (> ?z 1))",
+                        "(a (x ?p)) (test (> (+ 1 ?z) 1))",
+                        "(a (x ?p)) (b (x ?w&:(> ?w ?z)))",
+                        "(a (x ?p)) (b (x =(+ ?z 1)))",
+                        "(a (x ?p)) (not (b (x ?z))) (test (> ?z 1))",
+                        "(a (x ?p)) (not (and (b (x ?z)) (c (x ?z)))) (b (y ~?z))")) {
+            IllegalArgumentException e =
+                    assertThrows(IllegalArgumentException.class, () -> rows(patterns, 1), patterns);
+            assertTrue(e.getMessage().contains("?z is used before it is bound"), e.getMessage());
+        }
+        // a slot may read a variable of a later slot, a global and a loop's own variable
+        rows("(a (x ?v&:(> ?v ?w)) (y ?w)) (b (x ?p))", 1);
+        assertEquals(
+                "1",
+                run(
+                        QUERY_FACTS
+                                + "(defglobal ?*g* = 0) (defquery q (declare (variables ?p)) (a (x"
+                                + " ?p)) (test (> ?p ?*g*))) (printout t (length$ (run-query q"
+                                + " 1)))"));
+    }
 }
