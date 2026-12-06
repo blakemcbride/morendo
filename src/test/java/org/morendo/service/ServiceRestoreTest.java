@@ -2,10 +2,13 @@ package org.morendo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.morendo.rete.Rete;
 
@@ -18,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** A pooled engine is put back as the application made it (Bugs-02 8.1, 8.2; Bugs-03 8). */
 public class ServiceRestoreTest {
@@ -684,5 +688,65 @@ public class ServiceRestoreTest {
         } finally {
             service.close();
         }
+    }
+
+    // ---- Bugs-03 8.7: a slot that came free did not end a waiting check-out
+
+    @Test
+    @Timeout(60)
+    public void aWaitingRequestGetsTheSlotOfAClosedEngine() throws Exception {
+        RuleService service = service(RULES);
+        try {
+            RuleApplication app = app(service);
+            EnginePool pool = service.getEnginePool(app.getName(), app.getVersion());
+            EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+            Rete closed = ctx.getRuleEngine();
+            AtomicReference<Rete> got = new AtomicReference<>();
+            Thread waiter =
+                    new Thread(
+                            () -> {
+                                try {
+                                    got.set(pool.checkOut(30_000));
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                }
+                            });
+            waiter.start();
+            while (waiter.getState() != Thread.State.TIMED_WAITING) {
+                Thread.sleep(5);
+            }
+            long start = System.nanoTime();
+            closed.close();
+            ctx.close();
+            waiter.join();
+            assertNotNull(got.get());
+            assertNotSame(closed, got.get());
+            assertTrue(System.nanoTime() - start < 20_000_000_000L, "before the timeout");
+            assertNull(pool.checkOut(0), "the pool's one slot is taken");
+            assertNull(pool.checkOut(50));
+            pool.checkIn(got.get());
+            assertSame(got.get(), pool.checkOut(0));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    @Timeout(60)
+    public void anApplicationThatDoesNotLoadIsTriedOnceByARequest() throws Exception {
+        AtomicInteger tries = new AtomicInteger();
+        RuleApplicationImpl app =
+                new RuleApplicationImpl() {
+                    @Override
+                    public synchronized boolean initializeEngine(Rete engine) {
+                        tries.incrementAndGet();
+                        return false;
+                    }
+                };
+        app.setMaxPool(2);
+        EnginePool pool = new EnginePool(app);
+        assertNull(pool.checkOut(200));
+        assertEquals(1, tries.get());
+        assertEquals(0, pool.createdCount());
     }
 }

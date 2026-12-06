@@ -54,23 +54,31 @@ public final class EnginePool {
     /** Creates the application's initial engines. */
     public void fill() {
         for (int c = 0; c < this.application.getInitialPool(); c++) {
-            Rete engine = create();
+            Rete engine = reserve() ? build() : null;
             if (engine != null) {
-                this.idle.addLast(engine);
+                addIdle(engine);
             }
         }
     }
 
-    private Rete create() {
-        // reserve the slot under the lock, build the engine outside it, so other threads'
-        // check-outs and timeouts are not held up by a slow initialization
+    /**
+     * Takes a slot for a new engine, false when there is none. The slot is taken under the lock and
+     * the engine built outside it, so other threads' check-outs and timeouts are not held up by a
+     * slow initialization.
+     */
+    private boolean reserve() {
         synchronized (this.growth) {
-            if (this.created >= this.application.getMaxPool()) {
-                return null;
+            if (!hasRoom()) {
+                return false;
             }
             this.created++;
             this.application.setCurrentPoolCount(this.created);
+            return true;
         }
+    }
+
+    /** An engine for the slot taken; null, and the slot free again, when it does not load. */
+    private Rete build() {
         Rete engine = null;
         boolean ok = false;
         try {
@@ -84,8 +92,7 @@ public final class EnginePool {
         synchronized (this.growth) {
             if (!ok) {
                 // a half-built engine is not handed out (the result used to be ignored)
-                this.created--;
-                this.application.setCurrentPoolCount(this.created);
+                freeSlot();
             } else {
                 this.members.add(engine);
             }
@@ -113,17 +120,50 @@ public final class EnginePool {
      * the timeout; null when none did. A timeout of zero does not wait.
      */
     public Rete checkOut(long timeoutMillis) throws InterruptedException {
-        Rete engine = this.idle.pollFirst();
-        if (engine != null) {
-            return engine;
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        boolean failed = false;
+        while (true) {
+            Rete engine = this.idle.pollFirst();
+            if (engine == null && !failed && reserve()) {
+                engine = build();
+                // an application that does not load is tried once, not until the timeout
+                failed = engine == null;
+            }
+            if (engine != null) {
+                return engine;
+            }
+            // until an engine comes back or a slot comes free: one whose engine was closed did not
+            // end the wait, and the request timed out with room in the pool
+            synchronized (this.growth) {
+                while (this.idle.isEmpty() && (failed || !hasRoom())) {
+                    long left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                    if (timeoutMillis <= 0 || left <= 0) {
+                        return null;
+                    }
+                    this.growth.wait(left);
+                }
+            }
         }
-        engine = create();
-        if (engine != null) {
-            return engine;
+    }
+
+    private boolean hasRoom() {
+        synchronized (this.growth) {
+            return this.created < this.application.getMaxPool();
         }
-        return timeoutMillis <= 0
-                ? null
-                : this.idle.pollFirst(timeoutMillis, TimeUnit.MILLISECONDS);
+    }
+
+    private void addIdle(Rete engine) {
+        synchronized (this.growth) {
+            this.idle.addLast(engine);
+            this.growth.notifyAll();
+        }
+    }
+
+    /** Gives up one slot; the caller holds the lock. */
+    private void freeSlot() {
+        this.created--;
+        this.application.setCurrentPoolCount(this.created);
+        this.growth.notifyAll();
     }
 
     /** Returns an engine to the pool; a closed one is discarded and its slot freed. */
@@ -138,12 +178,11 @@ public final class EnginePool {
                 // closed by its request, (exit), or because it could not be restored: the next
                 // check-out makes a new one (the closed engine was handed out again, empty)
                 this.members.remove(engine);
-                this.created--;
-                this.application.setCurrentPoolCount(this.created);
+                freeSlot();
                 return;
             }
         }
-        this.idle.addLast(engine);
+        addIdle(engine);
     }
 
     /** The engines waiting in the pool. */
@@ -180,7 +219,7 @@ public final class EnginePool {
             }
         } finally {
             for (Rete engine : engines) {
-                this.idle.addLast(engine);
+                addIdle(engine);
             }
         }
         return ok;
@@ -194,15 +233,14 @@ public final class EnginePool {
             engine.close();
         }
         // engines still checked out keep counting, so maxPool holds (it was reset to 0), and
-        // so do slots a concurrent create() reserved before its engine joined the members
+        // so do slots a concurrent reserve() reserved before its engine joined the members
         // (created = members.size() dropped them, and the pool could pass maxPool)
         synchronized (this.growth) {
             for (Rete engine : engines) {
                 if (this.members.remove(engine)) {
-                    this.created--;
+                    freeSlot();
                 }
             }
-            this.application.setCurrentPoolCount(this.created);
         }
     }
 }
