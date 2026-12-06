@@ -63,7 +63,7 @@ public class Deftemplate implements Template, Serializable {
     private String defclass = null;
 
     /** the temporal distance is in milliseconds */
-    private int temporalDistance = 0;
+    private long temporalDistance = 0;
 
     private boolean nonTemporalRule = false;
 
@@ -239,11 +239,11 @@ public class Deftemplate implements Template, Serializable {
         }
     }
 
-    public int getTemporalDistance() {
+    public long getTemporalDistance() {
         return temporalDistance;
     }
 
-    public void setTemporalDistance(int temporalDistance) {
+    public void setTemporalDistance(long temporalDistance) {
         this.temporalDistance = temporalDistance;
     }
 

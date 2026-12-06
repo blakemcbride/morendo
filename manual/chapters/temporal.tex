@@ -184,9 +184,12 @@ once, so \fn{interval-time} and its function have no effect there.
 \section{Temporal distance of templates}
 
 \fn{(set-temporal-distance template seconds)} records for a template how
-long its facts remain relevant, and \fn{(calculate-temporal-distance file
-out)} derives the distance of every template used by the rules of the
-current module from their \fn{temporal} elements and writes a report.
+long its facts remain relevant, and \fn{(calculate-temporal-distance)}
+derives the distance of every template used by the rules of the
+current module from their \fn{temporal} elements, adding up the times of
+a rule's elements in order, and prints it. Given a file name it writes the
+report there, and \fn{(calculate-temporal-distance rules out)} loads a
+file of rules first. \fn{ppdeftemplate} shows a template's distance.
 These are bookkeeping for temporal rule sets and have no effect on
 matching.
 

@@ -2,13 +2,17 @@ package org.morendo.rete.functions.temporal;
 
 import org.morendo.rete.Rete;
 import org.morendo.rete.Template;
-import org.morendo.rule.AbstractCondition;
 import org.morendo.rule.Condition;
 import org.morendo.rule.Defrule;
+import org.morendo.rule.ObjectCondition;
+import org.morendo.rule.TemplateValidation;
 import org.morendo.rule.TemporalCondition;
 
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Temporal Calculation is an utility for calculating the temporal distance for any given
@@ -46,49 +50,57 @@ public class TemporalCalculation {
      * end foreach
      * </code>
      *
-     * @param engine
-     * @param rules
-     * @return
+     * @return the templates the rules use, in order, each with its distance set
      */
-    public boolean calcuateDistance(Rete engine, Collection<?> rules) {
-        // iterate over the rules and look at each conditional element
-        Iterator<?> itr = rules.iterator();
-        while (itr.hasNext()) {
-            Defrule rule = (Defrule) itr.next();
-            Condition[] conditions = rule.getConditions();
-            int distance = -1;
-            for (int idx = 0; idx < conditions.length; idx++) {
-                AbstractCondition condition = (AbstractCondition) conditions[idx];
-                Template template = condition.getTemplate();
-                if (condition instanceof TemporalCondition temporal) {
-                    // if the distance is -1, it's the first temporal node
-                    // so we set the distance to zero so the calculation is accurate
-                    if (distance == -1) {
-                        distance = 0;
-                    }
+    public Collection<Template> calculateDistance(Rete engine, Collection<?> rules) {
+        Set<Template> templates = new LinkedHashSet<>();
+        for (Object item : rules) {
+            List<ObjectCondition> patterns = patterns((Defrule) item);
+            for (ObjectCondition pattern : patterns) {
+                if (templates.add(pattern.getTemplate())) {
+                    pattern.getTemplate().setNonTemporalRules(false);
+                }
+            }
+        }
+        for (Object item : rules) {
+            List<ObjectCondition> patterns = patterns((Defrule) item);
+            long distance = 0;
+            boolean temporal = false;
+            for (ObjectCondition pattern : patterns) {
+                if (pattern instanceof TemporalCondition element) {
+                    temporal = true;
                     // we add the time as we iterate over the conditions
                     // this means the facts will stay in the network longer
-                    if (temporal.getRelativeTime() > 0) {
-                        distance += (temporal.getRelativeTime() * 1000);
-                    } else {
-                        distance += (temporal.getIntervalTime() * 1000);
-                    }
-                    if (distance > 0 && distance > template.getTemporalDistance()) {
-                        // we set the absolute distance for the template to a greater value
+                    distance +=
+                            1000L
+                                    * (element.getRelativeTime() > 0
+                                            ? element.getRelativeTime()
+                                            : element.getIntervalTime());
+                    Template template = element.getTemplate();
+                    if (distance > template.getTemporalDistance()) {
                         template.setTemporalDistance(distance);
                     }
                 }
             }
             // this means the templates used in the rule are used by non-temporal rules
             // in that case, it means we can't calculate the absolute temporal distance
-            if (distance == -1) {
-                for (int idx = 0; idx < conditions.length; idx++) {
-                    AbstractCondition condition = (AbstractCondition) conditions[idx];
-                    Template template = condition.getTemplate();
-                    template.setNonTemporalRules(true);
+            if (!temporal) {
+                for (ObjectCondition pattern : patterns) {
+                    pattern.getTemplate().setNonTemporalRules(true);
                 }
             }
         }
-        return true;
+        return templates;
+    }
+
+    /** The rule's patterns, those of its groups included (a test was a ClassCastException). */
+    private static List<ObjectCondition> patterns(Defrule rule) {
+        List<ObjectCondition> patterns = new ArrayList<>();
+        for (Condition condition : TemplateValidation.withGroupMembers(rule.getConditions())) {
+            if (condition instanceof ObjectCondition pattern && pattern.getTemplate() != null) {
+                patterns.add(pattern);
+            }
+        }
+        return patterns;
     }
 }

@@ -147,14 +147,14 @@ public interface Template extends Serializable, Print {
      *
      * @return
      */
-    int getTemporalDistance();
+    long getTemporalDistance();
 
     /**
      * set the temporal distance in milliseoncds
      *
      * @param distnace
      */
-    void setTemporalDistance(int distnace);
+    void setTemporalDistance(long distance);
 
     /**
      * @return

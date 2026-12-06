@@ -67,7 +67,7 @@ public class TemplateValidation implements Analysis {
     }
 
     /** The conditions, followed by the members of every (not (and ...)) group among them. */
-    private static Condition[] withGroupMembers(Condition[] cnds) {
+    public static Condition[] withGroupMembers(Condition[] cnds) {
         java.util.List<Condition> all = new java.util.ArrayList<>();
         for (Condition cnd : cnds) {
             all.add(cnd);

@@ -28,7 +28,7 @@ public class SetTemporalDistanceFunction implements Function {
             BigDecimal sec = params[1].getBigDecimalValue();
             Template templ = engine.findTemplate(template);
             if (templ != null) {
-                templ.setTemporalDistance(sec.intValue() * 1000);
+                templ.setTemporalDistance(sec.longValue() * 1000);
                 DefaultReturnValue ret = new DefaultReturnValue(ValueType.BIG_DECIMAL, sec);
                 rv.addReturnValue(ret);
             }

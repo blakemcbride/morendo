@@ -26,7 +26,7 @@ public class CubeTemplate implements Template {
     private String defclass = null;
     protected BaseSlot[] slots;
     private boolean watch = false;
-    private int temporalDistance = 0;
+    private long temporalDistance = 0;
 
     public CubeTemplate(String name, String defclass, BaseSlot[] slots) {
         this.templateName = name;
@@ -91,7 +91,7 @@ public class CubeTemplate implements Template {
         return this.slots[column];
     }
 
-    public int getTemporalDistance() {
+    public long getTemporalDistance() {
         return temporalDistance;
     }
 
@@ -111,7 +111,7 @@ public class CubeTemplate implements Template {
     /** Method does not apply to CubeTemplates */
     public void setParent(Template parent) {}
 
-    public void setTemporalDistance(int distance) {
+    public void setTemporalDistance(long distance) {
         this.temporalDistance = distance;
     }
 

@@ -2476,4 +2476,39 @@ public class Bugs03Test {
         }
         assertEquals("", run("(defglobal ?*log* = nil) (printout ?*log* x)"));
     }
+
+    // ---- 9.3: analysis functions that gave no result
+
+    private static final String DISTANCES =
+            "e temporal distance: 30000 ms; rules without temporal elements use it too|"
+                    + "g temporal distance: 2592030000 ms|"
+                    + "p temporal distance: 0 ms; rules without temporal elements use it too";
+
+    private static final String TEMPORAL_RULES =
+            """
+            (deftemplate e (slot n)) (deftemplate g (slot n)) (deftemplate p (slot n))
+            (defrule t1 (temporal (declare ?a (relative-time 30)) (e (n ?x)))
+              (temporal (declare ?b (relative-time 2592000)) (g (n ?x))) => )
+            (defrule t2 (p (n ?x)) (test (> ?x 1)) (not (and (p (n 6)) (e (n ?x)))) => )
+            """;
+
+    @Test
+    public void theTemporalDistancesAreReported(@TempDir Path dir) throws Exception {
+        assertEquals(DISTANCES, run(TEMPORAL_RULES + "(calculate-temporal-distance)"));
+        String rules = dir.resolve("rules.clp").toString().replace('\\', '/');
+        String out = dir.resolve("out.txt").toString().replace('\\', '/');
+        Files.writeString(Path.of(rules), TEMPORAL_RULES);
+        assertEquals(
+                "TRUE",
+                run(
+                        "(printout t (calculate-temporal-distance \"%s\" \"%s\"))"
+                                .formatted(rules, out)));
+        assertEquals(
+                DISTANCES,
+                Files.readString(Path.of(out)).strip().replace(System.lineSeparator(), "|"));
+        // more than 24 days, in milliseconds
+        assertTrue(
+                run("(deftemplate e (slot n)) (set-temporal-distance e 2592000) (ppdeftemplate e)")
+                        .endsWith(";; temporal distance: 2592000000 ms"));
+    }
 }

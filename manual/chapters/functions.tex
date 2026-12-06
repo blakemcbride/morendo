@@ -376,7 +376,7 @@ within-\br{}seconds \dots\ within-\br{}days & (within-minutes <n> <t1> <t2>) & T
 \midrule
 \endhead
 set-\br{}temporal-\br{}distance & (set-temporal-distance <template> <seconds>) & Sets how long facts of a template stay relevant. \\
-calculate-\br{}temporal-\br{}distance & (calculate-temporal-distance <file> <out>) & Computes the temporal distance of every template the rules use. \\
+calculate-\br{}temporal-\br{}distance & (calculate-temporal-distance [[<rules>] <out>]) & Computes the temporal distance of every template the rules of the current module use and prints it, or writes it to the file \fn{out}; a file of rules named first is loaded before that. \\
 \bottomrule
 \end{longtable}
 
