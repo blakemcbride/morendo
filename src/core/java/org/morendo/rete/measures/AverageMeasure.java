@@ -18,11 +18,9 @@ package org.morendo.rete.measures;
 
 import org.morendo.rete.Cube;
 import org.morendo.rete.CubeBinding;
-import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 public class AverageMeasure implements AggregateMeasure {
 
@@ -34,22 +32,7 @@ public class AverageMeasure implements AggregateMeasure {
 
     /** Method will use the CubeBining to extract the value and calculate the average */
     public BigDecimal calculate(Rete engine, Cube cube, Object[] data, CubeBinding binding) {
-        if (data != null) {
-            BigDecimal sum = new BigDecimal(0);
-            for (int idx = 0; idx < data.length; idx++) {
-                Index facts = (Index) data[idx];
-                Object value =
-                        facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                BigDecimal number = MeasureValues.number(value);
-                if (number != null) {
-                    sum = sum.add(number);
-                }
-            }
-            BigDecimal average = sum.divide(new BigDecimal(data.length), 30, RoundingMode.DOWN);
-            return average;
-        } else {
-            return new BigDecimal(0);
-        }
+        return MeasureValues.average(MeasureValues.of(data, binding));
     }
 
     public String getDescription() {

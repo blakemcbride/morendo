@@ -80,7 +80,9 @@ registered measures and the variable must be bound to a numeric slot. The
 built-in measures are \fn{sum}, \fn{average}, \fn{median}, \fn{min},
 \fn{max}, \fn{stdev} and the \fn{70-}, \fn{80-} and \fn{90-percentile}
 (the nearest rank: the 90th percentile of 1 to 10 is 9); they compute in
-decimal, so the sum of 0.1 and 0.2 is 0.3. \fn{(measures)} lists them, and \fn{load-measure} or
+decimal, so the sum of 0.1 and 0.2 is 0.3. A row whose slot is
+unset (\fn{nil}) does not count: the average of 10, 20 and \fn{nil} is
+15, and a measure over no value at all is 0. \fn{(measures)} lists them, and \fn{load-measure} or
 \fn{load-measure-group} add Java classes implementing
 \fn{org.morendo.rete.measures.Measure}. Load such a measure before
 defining any cube that uses it: \fn{defcube} rejects an unknown measure

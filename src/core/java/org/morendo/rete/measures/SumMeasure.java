@@ -18,7 +18,6 @@ package org.morendo.rete.measures;
 
 import org.morendo.rete.Cube;
 import org.morendo.rete.CubeBinding;
-import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
@@ -31,21 +30,7 @@ public class SumMeasure implements AggregateMeasure {
 
     /** */
     public BigDecimal calculate(Rete engine, Cube cube, Object[] data, CubeBinding binding) {
-        if (data != null) {
-            BigDecimal sum = new BigDecimal(0);
-            for (int idx = 0; idx < data.length; idx++) {
-                Index facts = (Index) data[idx];
-                Object value =
-                        facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                BigDecimal number = MeasureValues.number(value);
-                if (number != null) {
-                    sum = sum.add(number);
-                }
-            }
-            return sum;
-        } else {
-            return new BigDecimal(0);
-        }
+        return MeasureValues.of(data, binding).stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public String getMeasureName() {

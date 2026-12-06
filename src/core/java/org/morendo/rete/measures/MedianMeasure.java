@@ -18,12 +18,10 @@ package org.morendo.rete.measures;
 
 import org.morendo.rete.Cube;
 import org.morendo.rete.CubeBinding;
-import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -40,64 +38,22 @@ public class MedianMeasure implements AggregateMeasure {
     public MedianMeasure() {}
 
     protected BigDecimal calculate(Rete engine, Cube cube, List<BigDecimal> data) {
-        if (data != null) {
+        if (data != null && !data.isEmpty()) {
             java.util.Collections.sort(data);
-            int size = data.size();
-            if (size % 2 == 1) {
-                // it's odd
-                int div = size / 2;
-                Object value = data.get(div);
-                if (value instanceof BigDecimal bigDecimal) {
-                    return bigDecimal;
-                } else if (value instanceof Number numberValue) {
-                    return new BigDecimal((numberValue).doubleValue());
-                } else {
-                    return new BigDecimal(value.toString());
-                }
-            } else {
-                int div = size / 2;
-                Object val1 = data.get(div);
-                Object val2 = data.get(div - 1);
-                BigDecimal total = addValues(val1, val2);
-                return total.divide(new BigDecimal(2), 30, RoundingMode.DOWN);
+            int middle = data.size() / 2;
+            if (data.size() % 2 == 1) {
+                return data.get(middle);
             }
+            return data.get(middle)
+                    .add(data.get(middle - 1))
+                    .divide(new BigDecimal(2), 30, RoundingMode.DOWN);
         }
         return new BigDecimal(0);
     }
 
     /** Method extracts the values and call an internal protected method to calculate the median */
     public BigDecimal calculate(Rete engine, Cube cube, Object[] data, CubeBinding binding) {
-        if (data != null) {
-            ArrayList<BigDecimal> values = new ArrayList<>();
-            for (int idx = 0; idx < data.length; idx++) {
-                Index facts = (Index) data[idx];
-                BigDecimal value =
-                        MeasureValues.decimal(
-                                facts.getFacts()[binding.getLeftRow()].getSlotValue(
-                                        binding.getLeftIndex()));
-                values.add(value);
-            }
-            return this.calculate(engine, cube, values);
-        } else {
-            return new BigDecimal(0);
-        }
-    }
-
-    protected BigDecimal addValues(Object val1, Object val2) {
-        BigDecimal bd1 = null;
-        BigDecimal bd2 = null;
-        if (val1 instanceof BigDecimal bigDecimalValue) {
-            bd1 = bigDecimalValue;
-        } else {
-            bd1 = new BigDecimal(val1.toString());
-        }
-        if (val2 instanceof BigDecimal) {
-            bd2 = (BigDecimal) val2;
-        } else {
-            bd2 = new BigDecimal(val2.toString());
-        }
-
-        return bd1.add(bd2);
+        return this.calculate(engine, cube, MeasureValues.of(data, binding));
     }
 
     public String getDescription() {

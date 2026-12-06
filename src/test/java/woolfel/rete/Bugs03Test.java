@@ -2016,4 +2016,34 @@ public class Bugs03Test {
                                           (dimension Region ?r) (Total (sum ?a))) crlf)
                                         """)));
     }
+
+    // ---- 6.11: an unset value does not count in a measure
+
+    @Test
+    public void measuresLeaveOutUnsetValues() {
+        for (String[] measure :
+                new String[][] {
+                    {"sum", "30"},
+                    {"average", "15"},
+                    {"stdev", "5"},
+                    {"min", "10"},
+                    {"max", "20"},
+                    {"median", "15"},
+                    {"70-percentile", "20"},
+                    {"80-percentile", "20"},
+                    {"90-percentile", "20"}
+                }) {
+            String cube =
+                    """
+                    (deftemplate sale (slot region) (slot amount))
+                    (defcube C <- (sale (region ?r) (amount ?a)) (dimension Region ?r) (M (%s ?a)))
+                    (assert (sale (region a)) (sale (region b) (amount 10))
+                      (sale (region c) (amount 20)) (sale (region d)))
+                    (defquery all (declare (variables ?p)) (cubequery (C (M ?p))))
+                    (defquery unset (declare (variables ?p)) (cubequery (C (Region a) (M ?p))))
+                    (printout t (length$ (run-query all %s)) " " (length$ (run-query unset 0)) crlf)
+                    """;
+            assertEquals("C|1 1", run(cube.formatted(measure[0], measure[1])), measure[0]);
+        }
+    }
 }

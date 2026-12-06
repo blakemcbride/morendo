@@ -18,7 +18,6 @@ package org.morendo.rete.measures;
 
 import org.morendo.rete.Cube;
 import org.morendo.rete.CubeBinding;
-import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
@@ -30,24 +29,9 @@ public class MinMeasure implements AggregateMeasure {
     public MinMeasure() {}
 
     public BigDecimal calculate(Rete engine, Cube cube, Object[] data, CubeBinding binding) {
-        if (data != null && data.length > 0) {
-            Index first = (Index) data[0];
-            Object fvalue =
-                    first.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-            BigDecimal min = new BigDecimal(fvalue.toString());
-            for (int idx = 1; idx < data.length; idx++) {
-                Index facts = (Index) data[idx];
-                Object value =
-                        facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                BigDecimal number = MeasureValues.number(value);
-                if (number != null) {
-                    min = min.min(number);
-                }
-            }
-            return min;
-        } else {
-            return new BigDecimal(0);
-        }
+        return MeasureValues.of(data, binding).stream()
+                .min(BigDecimal::compareTo)
+                .orElse(BigDecimal.ZERO);
     }
 
     public String getDescription() {

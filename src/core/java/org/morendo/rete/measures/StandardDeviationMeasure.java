@@ -18,12 +18,10 @@ package org.morendo.rete.measures;
 
 import org.morendo.rete.Cube;
 import org.morendo.rete.CubeBinding;
-import org.morendo.rete.Index;
 import org.morendo.rete.Rete;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
 import java.util.List;
 
 public class StandardDeviationMeasure implements AggregateMeasure {
@@ -35,18 +33,7 @@ public class StandardDeviationMeasure implements AggregateMeasure {
     }
 
     public BigDecimal calculate(Rete engine, Cube cube, Object[] data, CubeBinding binding) {
-        if (data != null) {
-            ArrayList<Object> values = new ArrayList<>();
-            for (int idx = 0; idx < data.length; idx++) {
-                Index facts = (Index) data[idx];
-                Object value =
-                        facts.getFacts()[binding.getLeftRow()].getSlotValue(binding.getLeftIndex());
-                values.add(value);
-            }
-            return this.calculate(engine, cube, values);
-        } else {
-            return new BigDecimal(0);
-        }
+        return this.calculate(engine, cube, MeasureValues.of(data, binding));
     }
 
     /**
@@ -59,25 +46,14 @@ public class StandardDeviationMeasure implements AggregateMeasure {
      * @param data
      * @return
      */
-    protected BigDecimal calculate(Rete engine, Cube cube, List<Object> data) {
-        // first calculate the average
-        BigDecimal sum = new BigDecimal(0);
-        for (int idx = 0; idx < data.size(); idx++) {
-            Object value = data.get(idx);
-            BigDecimal number = MeasureValues.number(value);
-            if (number != null) {
-                sum = sum.add(number);
-            }
+    protected BigDecimal calculate(Rete engine, Cube cube, List<BigDecimal> data) {
+        if (data.isEmpty()) {
+            return BigDecimal.ZERO;
         }
-        BigDecimal average = sum.divide(new BigDecimal(data.size()), 30, RoundingMode.DOWN);
-        sum = new BigDecimal(0);
-        // now calculate the deviation from the average
-        for (int idx = 0; idx < data.size(); idx++) {
-            Object value = data.get(idx);
-            BigDecimal number = MeasureValues.number(value);
-            if (number != null) {
-                sum = sum.add(number.subtract(average).pow(2));
-            }
+        BigDecimal average = MeasureValues.average(data);
+        BigDecimal sum = BigDecimal.ZERO;
+        for (BigDecimal number : data) {
+            sum = sum.add(number.subtract(average).pow(2));
         }
         BigDecimal dev = sum.divide(new BigDecimal(data.size()), 20, RoundingMode.DOWN);
         // a decimal square root (new BigDecimal(Math.sqrt(...)) printed every bit of the double)
