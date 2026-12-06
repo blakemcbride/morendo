@@ -314,43 +314,40 @@ public class DefaultWM implements WorkingMemory {
     public void assertTemporalObject(
             Object data, String template, Instant effective, Instant expiration, boolean statc)
             throws AssertException {
+        if (data == null) {
+            throw new IllegalArgumentException("no object to assert");
+        }
         if (this.getStaticFacts().containsKey(data) || this.getDynamicFacts().containsKey(data)) {
             return;
         }
-        Defclass dc = null;
-        if (template == null) {
-            dc = this.engine.findDefclass(data);
+        Defclass dc =
+                template == null
+                        ? this.engine.findDefclass(data)
+                        : this.engine.findDefclassByTemplate(template);
+        if (dc == null) {
+            // as in assertObject (nothing was asserted and nothing said)
+            throw new AssertException(
+                    "no defclass for " + (template != null ? template : data.getClass().getName()));
+        }
+        // the window first: a static object's fact had none
+        TemporalFact shadowfact =
+                (TemporalFact) createFact(data, dc, template, engine.nextFactId(), true);
+        shadowfact.setEffectiveTime(effective.toEpochMilli());
+        shadowfact.setExpirationTime(expiration.toEpochMilli());
+        if (statc) {
+            this.getStaticFacts().put(data, shadowfact);
         } else {
-            dc = this.engine.findDefclassByTemplate(template);
-        }
-        if (dc != null) {
-            if (statc && !this.getStaticFacts().containsKey(data)) {
-                Fact shadowfact = createFact(data, dc, template, engine.nextFactId(), true);
-                // add it to the static fact map
-                this.getStaticFacts().put(data, shadowfact);
-                this.assertFact(shadowfact);
-            } else if (!this.getDynamicFacts().containsKey(data)) {
-                // first add the rule engine as a listener
-                if (dc.isJavaBean()) {
-                    try {
-                        dc.getAddListenerMethod().invoke(data, new Object[] {this.engine});
-                    } catch (InvocationTargetException e) {
-                        e.printStackTrace();
-                    } catch (IllegalAccessException e) {
-                        e.printStackTrace();
-                    }
+            // the engine listens to an object that is not static
+            if (dc.isJavaBean()) {
+                try {
+                    dc.getAddListenerMethod().invoke(data, new Object[] {this.engine});
+                } catch (InvocationTargetException | IllegalAccessException e) {
+                    log.warn("no listener on " + data.getClass().getName(), e);
                 }
-                // second, lookup the deftemplate and create the
-                // shadow fact
-                TemporalFact shadowfact =
-                        (TemporalFact) createFact(data, dc, template, engine.nextFactId(), true);
-                // add it to the dynamic fact map
-                shadowfact.setEffectiveTime(effective.toEpochMilli());
-                shadowfact.setExpirationTime(expiration.toEpochMilli());
-                this.getDynamicFacts().put(data, shadowfact);
-                this.assertFact(shadowfact);
             }
+            this.getDynamicFacts().put(data, shadowfact);
         }
+        this.assertFact(shadowfact);
     }
 
     /**

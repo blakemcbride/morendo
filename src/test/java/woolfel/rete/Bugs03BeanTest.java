@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.morendo.rete.Rete;
+import org.morendo.rete.TemporalFact;
+import org.morendo.rete.exception.AssertException;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
@@ -489,6 +491,43 @@ public class Bugs03BeanTest {
                               (printout t ?n " " ?a " " ?b " " (fact-slot-names ?f)))
                             (fire)
                             """));
+        } finally {
+            engine.close();
+        }
+    }
+
+    // ---- 5.6: assertTemporalObject
+
+    @Test
+    public void aStaticTemporalObjectHasItsWindow() throws Exception {
+        for (boolean isStatic : new boolean[] {true, false}) {
+            Rete engine = new Rete();
+            try {
+                engine.declareObject(Bean.class, "bean");
+                Instant from = Instant.now();
+                Bean bean = new Bean();
+                engine.assertTemporalObject(bean, "bean", from, from.plusSeconds(60), isStatic);
+                TemporalFact fact = (TemporalFact) engine.getFactById(2);
+                assertEquals(from.toEpochMilli(), fact.getEffectiveTime());
+                assertEquals(from.plusSeconds(60).toEpochMilli(), fact.getExpirationTime());
+                assertEquals(isStatic ? 0 : 1, bean.listeners());
+            } finally {
+                engine.close();
+            }
+        }
+    }
+
+    @Test
+    public void aTemporalObjectNeedsADeclaredClass() {
+        Rete engine = new Rete();
+        try {
+            Instant from = Instant.now();
+            assertThrows(
+                    AssertException.class,
+                    () -> engine.assertTemporalObject(new Bean(), null, from, from, false));
+            assertThrows(
+                    AssertException.class,
+                    () -> engine.assertTemporalObject(new Bean(), "bean", from, from, true));
         } finally {
             engine.close();
         }
