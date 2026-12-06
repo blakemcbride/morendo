@@ -489,8 +489,7 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             return;
         }
         rejectMultifields(cond);
-        // (slot ?y&~?x) with ?x from an earlier pattern is a join, as in a rule
-        expandCrossPatternBindings(cond, query::getBinding, position);
+        splitChains(cond);
         Constraint[] constrs = cond.getConstraints();
         // a predicate joins only through a variable an earlier pattern bound: the pattern's own
         // variables test the fact and the parameters come from the query
@@ -536,6 +535,27 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
             } catch (AssertException e) {
                 // nothing is asserted while a query is compiled
                 throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    /**
+     * Splits the chains of a query's pattern, {@code (slot ?x&~?y)}, into one constraint per
+     * variable. Each is then compiled by what its variable is: a slot of the same pattern, a
+     * variable of an earlier pattern (a join) or a parameter. (Only the first variable of a chain
+     * was compared, and a parameter in one threw NullPointerException.)
+     */
+    private static void splitChains(ObjectCondition cond) {
+        for (Constraint c : cond.getConstraints()) {
+            if (c instanceof BoundConstraint bc && bc.hasIntraFactJoin()) {
+                for (BoundConstraint other : bc.getIntraFactJoins()) {
+                    BoundConstraint single = new BoundConstraint();
+                    single.setName(bc.getName());
+                    single.setValue(other.getVariableName());
+                    single.setNegated(other.getNegated());
+                    cond.addConstraint(single);
+                }
+                bc.setIntraFactJoins(new ArrayList<>());
             }
         }
     }

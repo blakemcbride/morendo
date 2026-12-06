@@ -21,7 +21,6 @@ import org.morendo.rete.query.QueryAndAlphaNode;
 import org.morendo.rete.query.QueryBaseAlpha;
 import org.morendo.rete.query.QueryBaseAlphaCondition;
 import org.morendo.rete.query.QueryFuncAlphaNode;
-import org.morendo.rete.query.QueryIntraFactNode;
 import org.morendo.rete.query.QueryObjTypeNode;
 import org.morendo.rete.query.QueryOrAlphaNode;
 import org.morendo.rete.query.QueryParameterNode;
@@ -172,23 +171,7 @@ public abstract class AbstractQueryCompiler implements QueryCompiler {
                 query.addBinding(cnstr.getVariableName(), bind);
             }
         }
-        // need to enhance this to handle multiple
-        if (cnstr.hasIntraFactJoin()) {
-            QueryIntraFactNode ifnode = new QueryIntraFactNode(engine.nextNodeId());
-            BoundConstraint first = cnstr.getFirstIFJ();
-            Binding rightbind = (query.getBinding((String) first.getValue()));
-            Slot left = (Slot) templ.getSlot(cnstr.getName()).clone();
-            Slot right = (Slot) templ.getSlot(rightbind.getLeftIndex()).clone();
-            ifnode.setSlot(left);
-            ifnode.setRightSlot(right);
-            ifnode.incrementUseCount();
-            if (first.getNegated()) {
-                ifnode.setOperator(Operator.NOTEQUAL);
-            } else {
-                ifnode.setOperator(Operator.EQUAL);
-            }
-            current = ifnode;
-        } else if (parameter) {
+        if (parameter) {
             // a declared parameter: the node filters on the value given to run-query.
             // Any other variable is a plain binding, resolved by the joins as in a rule.
             QueryParameterNode qpn = new QueryParameterNode(engine.nextNodeId());
@@ -196,6 +179,8 @@ public abstract class AbstractQueryCompiler implements QueryCompiler {
             // a copy: setting the parameter value must not change the template's default
             Slot slot = (Slot) templ.getSlot(cnstr.getName()).clone();
             qpn.setSlot(slot);
+            // ~?p filters out the value (the negation was never read: it was tested as equal)
+            qpn.setOperator(cnstr.getNegated() ? Operator.NOTEQUAL : Operator.EQUAL);
             ((Defquery) query).addQueryParameterNode(qpn);
             current = qpn;
         }

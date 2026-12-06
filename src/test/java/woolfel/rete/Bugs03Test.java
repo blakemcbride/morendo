@@ -208,4 +208,16 @@ public class Bugs03Test {
         // (y ?v&:(> ?v ?p)) read ?p from the slot x that also names it
         assertEquals("1 0", rows("(b (x ?p) (y ?v&:(> ?v ?p)))", 1, 3));
     }
+
+    // ---- 6.1: a negated parameter
+
+    @Test
+    public void aQueryFiltersOutANegatedParameter() throws Exception {
+        assertEquals("0 1", rows("(c (x ~?p))", 2, 1));
+        assertEquals("1 0 1", rows("(c (y ?v&~?p))", 1, 2, 3));
+        assertEquals("1 0 0", rows("(b (x ~?p) (y ?p))", 2, 1, 3));
+        assertEquals("1 0", rows("(a (x ?p)) (not (b (x ~?p) (z 4)))", 3, 1));
+        assertEquals("1 0", rows("(b (x ?v) (z ?w&~?p&~?v))", 9, 4));
+        assertEquals("1", graphRows("(Node (nodeType ~?p) (id ?i))"));
+    }
 }
