@@ -32,13 +32,17 @@ public class RouterOutputTest {
             engine.writeMessage("to the terminal");
             engine.writeMessage("to the log", "log");
             engine.writeMessage("elsewhere", "nowhere");
-            assertEquals("to the terminalelsewhere", console.toString());
+            engine.writeMessage("nowhere at all", "nil");
+            String unknown = "no router named nowhere is open for writing" + System.lineSeparator();
+            assertEquals("to the terminal" + unknown, console.toString());
             assertEquals("to the log", named.toString());
             assertTrue(engine.closeRouter("log"));
             assertFalse(engine.closeRouter("log"), "closing twice finds nothing");
             engine.writeMessage("after close", "log");
             assertEquals("to the log", named.toString());
-            assertEquals("to the terminalelsewhereafter close", console.toString());
+            assertEquals(
+                    "to the terminal" + unknown + unknown.replace("nowhere", "log"),
+                    console.toString());
         } finally {
             engine.close();
         }

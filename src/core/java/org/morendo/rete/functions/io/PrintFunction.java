@@ -53,7 +53,11 @@ public class PrintFunction implements Function {
         // print out some stuff
         DefaultReturnVector rv = new DefaultReturnVector();
         if (params.length > 0) {
-            String output = params[0].getStringValue();
+            String output = String.valueOf(params[0].getValue(engine, ValueType.STRING));
+            if (!engine.acceptsOutput(output)) {
+                // as CLIPS, which does not evaluate the values either
+                return rv;
+            }
             for (int idx = 1; idx < params.length; idx++) {
                 if (params[idx] instanceof BoundParam) {
                     BoundParam bp = (BoundParam) params[idx];

@@ -53,17 +53,25 @@ public class FormatFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         String text = "";
         if (params != null && params.length >= 2) {
-            Object router = params[0].getValue(engine, ValueType.STRING);
+            String router = String.valueOf(params[0].getValue(engine, ValueType.STRING));
+            boolean print = !"nil".equals(router) && !"null".equals(router);
+            if (print && !engine.acceptsOutput(router)) {
+                return answer("");
+            }
             String pattern = String.valueOf(params[1].getValue(engine, ValueType.STRING));
             Object[] args = new Object[params.length - 2];
             for (int i = 0; i < args.length; i++) {
                 args[i] = params[i + 2].getValue(engine, ValueType.OBJECT);
             }
             text = format(pattern, args);
-            if (router != null && !"nil".equals(router)) {
-                engine.writeMessage(text, router.toString());
+            if (print) {
+                engine.writeMessage(text, router);
             }
         }
+        return answer(text);
+    }
+
+    private static ReturnVector answer(String text) {
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.STRING, text));
         return ret;

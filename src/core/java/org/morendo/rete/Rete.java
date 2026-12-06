@@ -1521,12 +1521,20 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     /**
-     * writeMessage will create a MessageEvent and pass it along to any channels. It will also write
-     * out all messages to all registered PrintWriters. For example, if there's a spool setup, it
-     * will write the messages to the printwriter.
+     * Whether output to a router goes anywhere: to the terminal ("t") or an open file. One to "nil"
+     * does not, and a name that is not open for writing is reported on the terminal.
+     */
+    public boolean acceptsOutput(String router) {
+        return this.output.accepts(router);
+    }
+
+    /**
+     * Writes a message to a router, as printout does: an open file, or with "t" the terminal, which
+     * is the channel that sent the running command and every registered PrintWriter. (A spool is
+     * one.)
      *
      * @param msg
-     * @param output
+     * @param output the router's name; see {@link #acceptsOutput}
      */
     public void writeMessage(String msg, String output) {
         this.output.write(msg, output);

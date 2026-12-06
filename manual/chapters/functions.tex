@@ -331,7 +331,7 @@ token-match & (token-match <set> <string>) & Counts how many words of the text a
 \midrule
 \endhead
 print, println & (println <value>*) & \fn{printout} to \fn{t}; \fn{println} ends the line. \\
-printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, any other name a file opened with \fn{open}. The symbol \fn{crlf} ends a line, \fn{tab}, \fn{vtab} and \fn{ff} write a tab, a vertical tab and a form feed; strings are written without their quotes, booleans as \fn{TRUE} and \fn{FALSE}, a list in parentheses with its strings quoted (\fn{(a "b c" 3)}) and a fact as \fn{<Fact-n>}. \\
+printout & (printout <router> <value>+) & Writes to a router: \fn{t} is the terminal, \fn{nil} nowhere, any other name a file opened with \fn{open} (one that is not open is reported). The symbol \fn{crlf} ends a line, \fn{tab}, \fn{vtab} and \fn{ff} write a tab, a vertical tab and a form feed; strings are written without their quotes, booleans as \fn{TRUE} and \fn{FALSE}, a list in parentheses with its strings quoted (\fn{(a "b c" 3)}) and a fact as \fn{<Fact-n>}. \\
 open & (open <file> <router> ["r"|"w"|"a"]) & Opens a file under a router name for reading (the default), writing or appending; \fn{false} if the name is already open. \\
 close & (close [<router>]) & Closes one file router, or all of them. \\
 readline & (readline [<router>]) & The next line from a file router, or from the terminal for \fn{t}; the symbol \fn{EOF} at the end. A name not open for reading is an error. \\

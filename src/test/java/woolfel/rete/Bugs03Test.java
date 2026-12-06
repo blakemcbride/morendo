@@ -2453,4 +2453,27 @@ public class Bugs03Test {
                         + ": java.lang.IllegalStateException: no licence|FALSE",
                 run("(printout t (load-function \"" + broken + "\"))"));
     }
+
+    // ---- 9.2: output to nil or a name that is not open went to the terminal
+
+    @Test
+    public void outputGoesOnlyToOpenNames() {
+        String unknown = "no router named log is open for writing";
+        assertEquals("", run("(printout nil \"x\" crlf) (format nil \"%d\" 1)"));
+        // what is not printed is not evaluated, as in CLIPS
+        assertEquals(
+                "0", run("(defglobal ?*g* = 0) (printout nil (bind ?*g* 5)) (printout t ?*g*)"));
+        assertEquals(unknown, run("(printout log \"a\" 1 2 crlf)"));
+        assertEquals(
+                unknown + "|[]", run("(printout t (str-cat \"[\" (format log \"%d\" 1) \"]\"))"));
+        assertEquals(
+                unknown + "|after",
+                run(
+                        "(deftemplate p (slot n)) (assert (p (n 1)))(defrule r ?f <- (p (n 1)) =>"
+                                + " (printout log a) (printout t after))(fire)"));
+        for (String name : List.of("t", "stdout", "stderr", "stdwrn", "wdisplay", "werror")) {
+            assertEquals("x", run("(printout " + name + " x)"), name);
+        }
+        assertEquals("", run("(defglobal ?*log* = nil) (printout ?*log* x)"));
+    }
 }

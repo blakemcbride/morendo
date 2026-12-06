@@ -75,21 +75,55 @@ public class EngineOutput {
         return this.consoles.remove(name);
     }
 
-    /** Writes a message to the named router; "t" and unknown names go to the terminal. */
+    /** The names of the terminal: t, and CLIPS's for its output, errors and warnings. */
+    private static final Set<String> TERMINAL =
+            Set.of(
+                    "t",
+                    "stdout",
+                    "stderr",
+                    "stdwrn",
+                    "wclips",
+                    "wdialog",
+                    "wdisplay",
+                    "werror",
+                    "wwarning",
+                    "wtrace",
+                    "wprompt");
+
+    /**
+     * Whether output to the name goes anywhere: to the terminal or an open file. Output to nil goes
+     * nowhere, and a name that is not open for writing is reported, as in CLIPS (both went to the
+     * terminal).
+     */
+    public boolean accepts(String output) {
+        if (this.writers.containsKey(output) || TERMINAL.contains(output)) {
+            return true;
+        }
+        if (!"nil".equals(output)) {
+            writeTerminal(
+                    "no router named " + output + " is open for writing" + Constants.LINEBREAK);
+        }
+        return false;
+    }
+
+    /** Writes a message to the named router, if it {@link #accepts} output. */
     public void write(String msg, String output) {
         PrintWriter file = this.writers.get(output);
         if (file != null) {
             file.write(msg);
             file.flush();
-            return;
+        } else if (accepts(output)) {
+            writeTerminal(msg);
         }
+    }
+
+    private void writeTerminal(String msg) {
         MessageRouter router = engine.getMessageRouter();
         router.postMessageEvent(
                 new MessageEvent(
                         MessageEvent.Type.ENGINE,
                         msg,
-                        // every name that is not an open file goes to the channel that sent the
-                        // command (posted under the router name, it reached no channel)
+                        // the channel that sent the command
                         router.getCurrentChannelId()));
         for (PrintWriter writer : this.consoles.values()) {
             writer.write(msg);
