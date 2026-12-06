@@ -631,6 +631,7 @@ class reachable only through a model's URL works), as is the class of
 \fn{load-facts}.
 
 \section{The messaging module}
+\label{sec:messaging}
 
 \fn{morendo-messaging} connects an engine to a Jakarta Messaging topic.
 The JMS provider's client jars and a running broker are the user's; the
@@ -656,3 +657,19 @@ non-durable and messages published by the client itself are not
 delivered back to it. The \emph{agent} functions keep a registry of
 remote engines (\fn{register-agent}, \fn{ping-agent},
 \fn{pprint-agents}) built on the same client.
+
+\fn{discover-agents} and \fn{ping-agent} only send a command,
+\fn{(refresh-channels)} and \fn{(get-agent-status <ip> <host>
+<application> <time sent>)}. What an engine answers is its own affair, so
+an engine that is to be an agent defines the two functions:
+
+\begin{lstlisting}
+(deffunction refresh-channels ()
+  (send-msg "bus"
+    "(register-agent \"10.0.0.7\" \"node7\" \"orders\" \"pricing\" \"1.2\")"))
+(deffunction get-agent-status (?ip ?host ?app ?sent)
+  (if (or (eq ?ip "all") (eq ?ip "10.0.0.7")) then
+    (send-msg "bus"
+      (str-cat "(agent-status-response " ?sent " " (ms-time)
+               " \"10.0.0.7\" \"node7\" \"orders\")"))))
+\end{lstlisting}

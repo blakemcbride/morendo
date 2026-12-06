@@ -33,19 +33,28 @@ public class RegisterAgentFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        if (params != null && params.length == 6) {
-            AgentEntry entry = new AgentEntry();
-            entry.setIPAddress(params[0].getStringValue());
-            entry.setHostname(params[1].getStringValue());
-            entry.setApplication(params[2].getStringValue());
-            entry.setAgentApplicationName(params[3].getStringValue());
-            entry.setAgentApplicationVersion(params[4].getStringValue());
-            long time = params[5].getLongValue();
-            entry.setTimestamp(time);
-            AgentRegistry.registerAgent(entry);
-        }
+        AgentRegistry.registerAgent(entry(getName(), params));
         DefaultReturnVector ret = new DefaultReturnVector();
         return ret;
+    }
+
+    /** The agent the arguments describe; without a time, it is the present one. */
+    static AgentEntry entry(String function, Parameter[] params) {
+        if (params == null || params.length < 5 || params.length > 6) {
+            throw new IllegalArgumentException(
+                    function
+                            + ": expected <ipaddress> <hostname> <application> <agent app name>"
+                            + " <agent app version> [<timestamp>]");
+        }
+        AgentEntry entry = new AgentEntry();
+        entry.setIPAddress(params[0].getStringValue());
+        entry.setHostname(params[1].getStringValue());
+        entry.setApplication(params[2].getStringValue());
+        entry.setAgentApplicationName(params[3].getStringValue());
+        entry.setAgentApplicationVersion(params[4].getStringValue());
+        entry.setTimestamp(
+                params.length == 6 ? params[5].getLongValue() : System.currentTimeMillis());
+        return entry;
     }
 
     public String getName() {
@@ -62,6 +71,6 @@ public class RegisterAgentFunction implements Function {
 
     public String toPPString(Parameter[] params, int indents) {
         return "(register-agent <ipaddress> <hostname> <application> <agent app name> <agent app"
-                + " version>)";
+                + " version> [<timestamp>])";
     }
 }

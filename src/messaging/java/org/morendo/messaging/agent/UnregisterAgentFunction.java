@@ -17,17 +17,7 @@ public class UnregisterAgentFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        if (params != null && params.length == 6) {
-            AgentEntry entry = new AgentEntry();
-            entry.setIPAddress(params[0].getStringValue());
-            entry.setHostname(params[1].getStringValue());
-            entry.setApplication(params[2].getStringValue());
-            entry.setAgentApplicationName(params[3].getStringValue());
-            entry.setAgentApplicationVersion(params[4].getStringValue());
-            long time = params[5].getLongValue();
-            entry.setTimestamp(time);
-            AgentRegistry.removeAgent(entry);
-        }
+        AgentRegistry.removeAgent(RegisterAgentFunction.entry(getName(), params));
         DefaultReturnVector ret = new DefaultReturnVector();
         return ret;
     }
@@ -46,6 +36,6 @@ public class UnregisterAgentFunction implements Function {
 
     public String toPPString(Parameter[] params, int indents) {
         return "(unregister-agent <ipaddress> <hostname> <application> <agent app name> <agent app"
-                + " version>)";
+                + " version> [<timestamp>])";
     }
 }

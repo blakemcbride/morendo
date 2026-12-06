@@ -486,9 +486,9 @@ close-\br{}message-\br{}client & (close-message-client <name>) & Closes it. \\
 send-msg & (send-msg <name> <message>) & Publishes a message. \\
 register-\br{}content-\br{}handler & (register-content-handler <classname>) & Registers a handler for incoming messages. \\
 print-\br{}content-\br{}handlers, pprint-\br{}msg-\br{}clients & (pprint-msg-clients) & List handlers and clients. \\
-register-\br{}agent, unregister-\br{}agent & (register-agent <ip> <host> <application> <name> <version>) & Maintain the registry of remote engines. \\
-ping-\br{}agent, agent-\br{}status-\br{}response & (ping-agent <client> <ip> <host> <application>) & Round-trip check of an agent. \\
-discover-\br{}agents & (discover-agents <client>) & Asks every agent on the topic to register. \\
+register-\br{}agent, unregister-\br{}agent & (register-agent <ip> <host> <application> <name> <version> [<time>]) & Maintain the registry of remote engines. The time is in milliseconds and is the present one when left out. \\
+ping-\br{}agent, agent-\br{}status-\br{}response & (ping-agent <client> <ip> <host> <application>) & Round-trip check of an agent: sends \fn{get-agent-status}, which the agent defines and answers with \fn{agent-status-response} (section~\ref{sec:messaging}). \\
+discover-\br{}agents & (discover-agents <client>) & Asks every agent on the topic to register: sends \fn{refresh-channels}, which the agent defines. \\
 pprint-\br{}agent-\br{}perf-\br{}summary & (pprint-agent-perf-summary) & Prints the performance summaries agents reported. \\
 add-\br{}rule-\br{}status, remove-\br{}rule-\br{}status, agent-\br{}perf-\br{}summary, pprint-\br{}agents & & Record and print what agents report. \\
 \bottomrule

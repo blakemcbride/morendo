@@ -42,7 +42,8 @@ import org.morendo.rete.ValueType;
 
 /**
  * DiscoverAgent will send (refresh-channels) command to the message channel. All active agents will
- * respond with the register-agent command.
+ * respond with the register-agent command. What an agent registers as is its own affair, so
+ * refresh-channels is a function the agent defines (the manual shows one).
  *
  * @author Peter Lin
  */
@@ -81,6 +82,6 @@ public class DiscoverAgentsFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(" + DISCOVER_AGENTS + "<*client instance name*>)";
+        return "(" + DISCOVER_AGENTS + " <*client instance name*>)";
     }
 }

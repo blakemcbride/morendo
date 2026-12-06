@@ -24,9 +24,7 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
 import org.morendo.rete.ValueType;
 
-import java.util.Iterator;
 import java.util.List;
-import java.util.Queue;
 
 public class PrintAgentPerfSummaryFunction implements Function {
 
@@ -38,29 +36,22 @@ public class PrintAgentPerfSummaryFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        List<?> summaries = AgentRegistry.getPerformanceSummaries();
-        Iterator<?> iterator = summaries.iterator();
-        while (iterator.hasNext()) {
-            Queue<?> queue = (Queue<?>) iterator.next();
-            Iterator<?> perfItr = queue.iterator();
-            String text = null;
-            int x = 0;
-            while (perfItr.hasNext()) {
-                AgentPerformanceSummary sum = (AgentPerformanceSummary) perfItr.next();
-                text = "";
-                if (x == 0) {
-                    text += "IP Address: " + sum.getIPAddress();
-                    text += " Hostname: " + sum.getHostname();
-                    text += " Application: " + sum.getApplication();
-                    text += Constants.LINEBREAK;
+        for (List<AgentPerformanceSummary> summaries : AgentRegistry.getPerformanceSummaries()) {
+            StringBuilder text = new StringBuilder();
+            for (AgentPerformanceSummary sum : summaries) {
+                if (text.isEmpty()) {
+                    text.append("IP Address: ").append(sum.getIPAddress());
+                    text.append(" Hostname: ").append(sum.getHostname());
+                    text.append(" Application: ").append(sum.getApplication());
+                    text.append(Constants.LINEBREAK);
                 }
-                text += "    Ave Response: " + sum.getAverageResponseTime();
-                text += "    Ave Fired: " + sum.getAverageRulesFired();
-                text += "    Total Requests: " + sum.getRequests();
-                text += "    Total Rules Fired: " + sum.getTotalRulesFired();
-                text += Constants.LINEBREAK;
+                text.append("    Ave Response: ").append(sum.getAverageResponseTime());
+                text.append("    Ave Fired: ").append(sum.getAverageRulesFired());
+                text.append("    Total Requests: ").append(sum.getRequests());
+                text.append("    Total Rules Fired: ").append(sum.getTotalRulesFired());
+                text.append(Constants.LINEBREAK);
             }
-            engine.writeMessage(text); // TODO verify this is the correct action
+            engine.writeMessage(text.toString(), Constants.DEFAULT_OUTPUT);
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         return ret;

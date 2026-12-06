@@ -20,9 +20,13 @@ import java.io.StringWriter;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Hashtable;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -35,6 +39,8 @@ public class MessagingTest {
     static final AtomicInteger OPEN = new AtomicInteger();
 
     static volatile MessageListener listener;
+
+    static final Queue<String> PUBLISHED = new ConcurrentLinkedQueue<>();
 
     /** Held while a message is delivered; a connection's close waits for it, as JMS requires. */
     static final ReentrantLock DELIVERY = new ReentrantLock();
@@ -60,6 +66,11 @@ public class MessagingTest {
                                     : fake(jakarta.jms.Topic.class);
                         case "createTopicConnection":
                             OPEN.incrementAndGet();
+                            break;
+                        case "createTextMessage":
+                            return text((String) args[0]);
+                        case "publish":
+                            PUBLISHED.add(((TextMessage) args[0]).getText());
                             break;
                         case "setMessageListener":
                             listener = (MessageListener) args[0];
@@ -127,6 +138,7 @@ public class MessagingTest {
     @BeforeEach
     public void reset() {
         OPEN.set(0);
+        PUBLISHED.clear();
         ContentHandlerRegistry.registerHandler(MessageConstants.TEXT_MSG, new TextHandler());
     }
 
@@ -206,5 +218,67 @@ public class MessagingTest {
         Field channels = MessageRouter.class.getDeclaredField("idToChannel");
         channels.setAccessible(true);
         return ((Map<?, ?>) channels.get(engine.getMessageRouter())).size();
+    }
+
+    // ---- 7.9: the agent functions
+
+    /** The two functions the manual has an agent define. */
+    private static String manualsAgent() throws Exception {
+        String chapter = Files.readString(Path.of("manual/chapters/embedding.tex"));
+        int start = chapter.indexOf("(deffunction refresh-channels");
+        return chapter.substring(start, chapter.indexOf("\\end{lstlisting}", start));
+    }
+
+    @Test
+    public void theManualsAgentAnswersDiscoverAndPing() throws Exception {
+        Rete agent = connected("bus");
+        MessageListener agentListener = listener;
+        Rete console = connected("bus");
+        try {
+            run(agent, manualsAgent());
+            run(console, "(discover-agents \"bus\")");
+            assertEquals("(refresh-channels)", PUBLISHED.peek());
+            agentListener.onMessage(text(PUBLISHED.remove()));
+            // what the agent sent registers it
+            String agents = run(console, PUBLISHED.remove() + "(pprint-agents)");
+            assertTrue(agents.contains("hostname: node7"), agents);
+            assertTrue(agents.contains("Agent Application Version: 1.2"), agents);
+
+            run(console, "(ping-agent \"bus\" \"all\" \"all\" \"all\")");
+            agentListener.onMessage(text(PUBLISHED.remove()));
+            String status = run(console, PUBLISHED.remove());
+            assertTrue(status.contains("Ping response time: "), status);
+            assertTrue(status.contains("Hostname: node7"), status);
+
+            run(
+                    console,
+                    "(unregister-agent \"10.0.0.7\" \"node7\" \"orders\" \"pricing\" \"1.2\")");
+            assertEquals("", run(console, "(pprint-agents)"));
+        } finally {
+            agent.close();
+            console.close();
+        }
+    }
+
+    @Test
+    public void everyPerformanceSummaryIsPrinted() {
+        Rete engine = new Rete();
+        try {
+            String printed =
+                    run(
+                            engine,
+                            """
+                            (agent-perf-summary "10.0.0.8" "node8" "orders" 11 2 3 4 1000)
+                            (agent-perf-summary "10.0.0.8" "node8" "orders" 12 2 3 4 2000)
+                            (pprint-agent-perf-summary)
+                            """);
+            int host = printed.indexOf("Hostname: node8");
+            assertTrue(host >= 0, printed);
+            assertEquals(host, printed.lastIndexOf("Hostname: node8"), printed);
+            assertTrue(printed.indexOf("Ave Response: 11") > host, printed);
+            assertTrue(printed.indexOf("Ave Response: 12") > host, printed);
+        } finally {
+            engine.close();
+        }
     }
 }

@@ -34,7 +34,7 @@ import java.util.Queue;
  */
 public class AgentRegistry {
     private static Map<String, AgentEntry> agentRegistry = new HashMap<>();
-    private static Map<String, Queue<?>> agentSummaries = new HashMap<>();
+    private static Map<String, Queue<AgentPerformanceSummary>> agentSummaries = new HashMap<>();
 
     /**
      * The registry will only add the AgentEntry if it doesn't already exist. This means multiple
@@ -61,9 +61,7 @@ public class AgentRegistry {
     }
 
     public static synchronized void addSummary(AgentPerformanceSummary summary) {
-        @SuppressWarnings("unchecked")
-        Queue<AgentPerformanceSummary> queue =
-                (Queue<AgentPerformanceSummary>) agentSummaries.get(summary.getKey());
+        Queue<AgentPerformanceSummary> queue = agentSummaries.get(summary.getKey());
         if (queue == null) {
             // the most recent 50, oldest first (a PriorityQueue needed Comparable summaries and
             // threw)
@@ -84,12 +82,16 @@ public class AgentRegistry {
     }
 
     /**
-     * Return a list of all the queues. Each queue has the performance summary for a given
-     * application deployment. It is at the level of the agent administration service.
+     * Return the summaries reported so far, oldest first, in one list for each application
+     * deployment. It is at the level of the agent administration service.
      *
      * @return
      */
-    public static synchronized List<Queue<?>> getPerformanceSummaries() {
-        return new ArrayList<>(agentSummaries.values());
+    public static synchronized List<List<AgentPerformanceSummary>> getPerformanceSummaries() {
+        List<List<AgentPerformanceSummary>> summaries = new ArrayList<>();
+        for (Queue<AgentPerformanceSummary> queue : agentSummaries.values()) {
+            summaries.add(List.copyOf(queue));
+        }
+        return summaries;
     }
 }
