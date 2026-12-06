@@ -108,7 +108,7 @@ public sealed class ObjectCondition extends AbstractCondition
         // default indent for CE is 2 spaces
         String pad = "  ";
         boolean obind = false;
-        Constraint cn = this.constraints.get(0);
+        Constraint cn = this.constraints.isEmpty() ? null : this.constraints.get(0);
         if (cn instanceof BoundConstraint bc) {
             if (bc.getIsObjectBinding()) {
                 start = 1;
@@ -152,7 +152,7 @@ public sealed class ObjectCondition extends AbstractCondition
         int tabCount = tabs;
         int start = 0;
         boolean obind = false;
-        Constraint cn = this.constraints.get(0);
+        Constraint cn = this.constraints.isEmpty() ? null : this.constraints.get(0);
         if (cn instanceof BoundConstraint bc) {
             if (bc.getIsObjectBinding()) {
                 start = 1;

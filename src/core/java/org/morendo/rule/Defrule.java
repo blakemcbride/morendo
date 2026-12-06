@@ -96,6 +96,8 @@ public class Defrule implements Rule, Scope {
     /** The rule as written, when the parser recorded it. */
     private String sourceText = null;
 
+    private String bodyText = null;
+
     /** */
     @SuppressWarnings("this-escape") // the complexity object refers back to its rule
     public Defrule() {
@@ -337,6 +339,15 @@ public class Defrule implements Rule, Scope {
 
     public void setSourceText(String text) {
         this.sourceText = text;
+    }
+
+    /** The conditions and actions as they were written, laid out; null for a rule made in Java. */
+    public String getBodyText() {
+        return this.bodyText;
+    }
+
+    public void setBodyText(String text) {
+        this.bodyText = text;
     }
 
     public void setTerminalNode(TerminalNode node) {
@@ -608,7 +619,12 @@ public class Defrule implements Rule, Scope {
 
     public String toPPString() {
         StringBuilder buf = new StringBuilder();
-        buf.append("(defrule " + this.name + Constants.LINEBREAK);
+        buf.append("(defrule " + this.name);
+        if (this.comment != null && !this.comment.isEmpty()) {
+            // the text between the quotes as written, escapes included
+            buf.append(" \"" + this.comment + "\"");
+        }
+        buf.append(Constants.LINEBREAK);
         // now print out the rule properties, in the form the parser accepts
         buf.append("  (declare (salience " + this.salience + ")");
         if (this.auto) {
@@ -635,6 +651,18 @@ public class Defrule implements Rule, Scope {
                         + this.temporalActivation
                         + ") )"
                         + Constants.LINEBREAK);
+        if (this.bodyText != null) {
+            buf.append(this.bodyText);
+        } else {
+            appendBody(buf);
+        }
+        buf.append(")" + Constants.LINEBREAK);
+        buf.append(";; topology-cost: " + this.costValue + Constants.LINEBREAK);
+        return buf.toString();
+    }
+
+    /** The conditions and actions of a rule that was not parsed, from its objects. */
+    private void appendBody(StringBuilder buf) {
         for (int idx = 0; idx < this.conditions.size(); idx++) {
             Condition c = this.conditions.get(idx);
             buf.append(c.toPPString());
@@ -652,9 +680,6 @@ public class Defrule implements Rule, Scope {
                 buf.append(ac.toPPString());
             }
         }
-        buf.append(")" + Constants.LINEBREAK);
-        buf.append(";; topology-cost: " + this.costValue + Constants.LINEBREAK);
-        return buf.toString();
     }
 
     public void clear() {

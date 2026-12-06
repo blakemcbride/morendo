@@ -321,7 +321,7 @@ the CLIPS habit, and it makes a rule file rerunnable
 \fn{(rules)} & list the rules with their salience and properties \\
 \fn{(list-deffacts)} & list the deffacts \\
 \fn{(templates)} & list the templates, including the built-in \fn{Node}, \fn{Edge} and \fn{Graph} \\
-\fn{(ppdefrule name)} & pretty-print a rule as the engine compiled it, with every property and its topology cost \\
+\fn{(ppdefrule name)} & pretty-print a rule as it was written, with every property and its topology cost \\
 \fn{(ppdeftemplate name)} & pretty-print a template \\
 \fn{(watch x)}, \fn{(unwatch x)} & trace \fn{facts}, \fn{rules}, \fn{activations} or \fn{all} \\
 \fn{(profile x)}, \fn{(unprofile x)} & time \fn{assert-fact}, \fn{retract-fact}, \fn{fire}, \fn{add-activation}, \fn{remove-activation} or \fn{all} \\
@@ -340,14 +340,13 @@ Morendo> (ppdefrule var)
 (defrule var
   (declare (salience 100) (remember-alpha true) (chaining-direction forward)
            (no-agenda false) (temporal-activation false) )
-  (person
-    (name ?n)
-  )
+  (person (name ?n))
 =>
   (printout t "variable matched " ?n crlf)
 )
 ;; topology-cost: 0
 \end{lstlisting}
 
-The declaration is printed in the form the parser accepts, so the output
+The conditions and actions are printed as they were written, one to a
+line, and the declaration in the form the parser accepts, so the output
 can be pasted back into a rule file.

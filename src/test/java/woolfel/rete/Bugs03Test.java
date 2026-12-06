@@ -559,4 +559,66 @@ public class Bugs03Test {
             assertEquals(action + noFacts, printedActions(action));
         }
     }
+
+    // ---- 1.2: ppdefrule prints the rule that was written
+
+    private static final String PRINTED =
+            """
+            (deftemplate a (slot k) (multislot m))
+            (deftemplate b (slot k) (multislot m))
+            """;
+
+    private static String printed(String rule) {
+        String out = run(PRINTED + rule + "\n(ppdefrule r)\n");
+        // without the declaration, whose every property is printed
+        return out.replaceAll("  \\(declare .*?\\) \\)\\|", "").replaceAll("\\|;; topology.*", "");
+    }
+
+    @Test
+    public void aRulePrintsAsWritten() {
+        for (String body :
+                new String[] {
+                    "  (a)|=>|  (printout t \"x\" crlf)",
+                    "  (a (k ?k))|  (b (k ?v&:(> (+ ?v 1) ?k)))|=>|  (bind ?z \"two words\")",
+                    "  (a (k ?k))|  (b (k ?v&~?k))|=>|  (printout t ?v)",
+                    "  (a (k ?v))|  (b (k ?w&:(< ?v ?w)))|=>|  (printout t ?v)",
+                    "  ?f <- (a (m $? ?x&p|q $?r))|  (not (b (k ?x)))|=>|  (retract ?f)|<<=|"
+                            + "  (printout t \"gone\")",
+                }) {
+            String rule = "(defrule r \"a \\\"b\\\" c\"|" + body + "|)";
+            assertEquals(rule, printed(rule.replace('|', '\n').replace("p\nq", "p|q")));
+        }
+    }
+
+    @Test
+    public void aLongRuleIsLaidOut() {
+        assertEquals(
+                """
+                (defrule r
+                  (a (k ?k))
+                =>
+                  (if (> ?k 1)
+                    then
+                    (printout t "a text that is long enough to need a line" ?k crlf)
+                    else
+                    (printout t "another"))
+                )\
+                """
+                        .replace('\n', '|'),
+                printed(
+                        "(defrule r (a (k ?k)) => (if (> ?k 1) then (printout t \"a text that is"
+                                + " long enough to need a line\" ?k crlf) else\n(printout t"
+                                + "   \"another\")))"));
+    }
+
+    @Test
+    public void aPrintedRuleReadsBack() {
+        String facts = "(assert (a (k 1) (m x y)))\n(assert (b (k 3)))\n(fire)\n";
+        String rule =
+                "(defrule r (a (k ?k) (m $? ?x $?)) (b (k ?v&~?k&:(> (+ ?v 1) ?k)))"
+                        + " (exists (b)) => (printout t ?k ?x ?v \" \"))";
+        String printed = run(PRINTED + rule + "\n(ppdefrule r)\n").replace('|', '\n');
+        assertEquals("1x3 1y3", run(PRINTED + rule + facts));
+        assertEquals("1x3 1y3", run(PRINTED + printed + "\n" + facts));
+    }
 }

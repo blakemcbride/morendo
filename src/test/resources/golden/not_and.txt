@@ -63,20 +63,9 @@ every held customer is under embargo
 (defrule quiet
   (declare (salience 100) (remember-alpha true) (chaining-direction forward)
            (no-agenda false) (temporal-activation false) )
-  (not (and
-    (hold
-      (customer ?c)
-    )
-    (not (and
-      (customer
-        (name ?c)
-        (region ?r)
-      )
-      (embargo
-        (region ?r)
-      )
-    ))
-  ))
+  (not
+    (and (hold (customer ?c))
+      (not (and (customer (name ?c) (region ?r)) (embargo (region ?r))))))
 =>
   (printout t "every held customer is under embargo" crlf)
 )

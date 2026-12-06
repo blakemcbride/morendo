@@ -120,7 +120,8 @@ JavaCC 7.0.13 from `libs/tools/` and writes `CLIPSParser*.java`, `Token*.java`,
 `ParseException.java`, `SimpleCharStream.java` into `src/core/java/org/morendo/parser/clips/`,
 where that directory's `.gitignore` hides them. Never hand-edit generated files; edit `clips.jj`
 and rebuild (JavaCC regenerates only when the grammar is newer; `./bld clean` removes them).
-`ParserUtils.java` and `OrExpansion.java` in the same package are hand-written (the directory's
+`ParserUtils.java`, `OrExpansion.java` and `RuleText.java` (the layout `ppdefrule` prints a rule's
+conditions and actions in, from its tokens) in the same package are hand-written (the directory's
 `.gitignore` lists the generated files by name). `src/core/javacc/clips-experimental.jj`
 is an unused variant of the grammar.
 

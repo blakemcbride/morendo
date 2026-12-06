@@ -17,11 +17,12 @@
 package org.morendo.rule;
 
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.CallText;
 import org.morendo.rete.Constants;
-import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.ValueParam;
+import org.morendo.rete.ValueType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -289,50 +290,27 @@ public final class PredicateConstraint implements Constraint {
     public void normalize() {}
 
     public String toPPString() {
-        String function = this.functionName;
-        if (this.reverseOperator) {
-            function = ConversionUtils.getOppositeOperator(function);
+        Parameter[] written = this.parameters.toArray(new Parameter[0]);
+        if (written.length == 0) {
+            // made in Java: the variable against a value
+            BoundParam variable = new BoundParam();
+            variable.setVariableName(this.varName);
+            written =
+                    new Parameter[] {
+                        variable,
+                        this.value instanceof Parameter p
+                                ? p
+                                : new ValueParam(ValueType.OBJECT, this.value)
+                    };
         }
-        if (this.value instanceof BoundParam) {
-            return "    ("
-                    + this.name
-                    + " ?"
-                    + this.varName
-                    + "&:("
-                    + function
-                    + " ?"
-                    + this.varName
-                    + " "
-                    + ((BoundParam) this.value).toPPString()
-                    + ") )"
-                    + Constants.LINEBREAK;
-        } else if (this.value != null) {
-            return "    ("
-                    + this.name
-                    + " ?"
-                    + this.varName
-                    + "&:("
-                    + function
-                    + " ?"
-                    + this.varName
-                    + " "
-                    + this.value.toString()
-                    + ") )"
-                    + Constants.LINEBREAK;
-        } else {
-            StringBuilder buf = new StringBuilder();
-            if (this.parameters != null && this.parameters.size() > 0) {
-                buf.append("    (" + this.name + " ?" + this.varName + "&:(" + function + " ");
-                for (int idx = 0; idx < this.parameters.size(); idx++) {
-                    Parameter p = (Parameter) parameters.get(idx);
-                    if (p instanceof FunctionParam2 functionParam2) {
-                        buf.append((functionParam2).toPPString());
-                    }
-                }
-                buf.append(" ) )" + Constants.LINEBREAK);
-            }
-            return buf.toString();
-        }
+        return "    ("
+                + this.name
+                + " ?"
+                + this.varName
+                + "&:"
+                + CallText.of(this.functionName, written)
+                + " )"
+                + Constants.LINEBREAK;
     }
 
     //	public void addParameters(List<Object> params) {

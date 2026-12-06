@@ -970,6 +970,7 @@ Object expr() :
       pms[0] = new ValueParam(ValueType.OBJECT, OrExpansion.expand(engine, exp, token, rule));
     } else {
       rule.setSourceText(OrExpansion.sourceText(exp, token));
+      rule.setBodyText(RuleText.body(exp, token));
       pms[0] = new ValueParam(ValueType.OBJECT, rule);
     }
     func.setParameters(pms);
