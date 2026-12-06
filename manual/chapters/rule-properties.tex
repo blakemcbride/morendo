@@ -13,7 +13,7 @@ Property & Value & Effect \\
 \fn{auto-focus} & boolean & bring the rule's module into focus when it activates \\
 \fn{rule-version} & symbol or number & a label shown by \fn{(rules)} and \fn{ppdefrule} \\
 \fn{remember-alpha} & boolean & keep alpha memories for the rule (default true) \\
-\fn{hashed-memory} & boolean & hash the rule's join memories (default true) \\
+\fn{hashed-memory} & boolean & recorded on the rule; join memories are always hashed \\
 \fn{effective-date} & string & the rule activates only after this time \\
 \fn{expiration-date} & string & and only before this time \\
 \fn{chaining-direction} & \fn{forward} or \fn{backward} & recorded on the rule; the engine chains forward \\
@@ -137,8 +137,8 @@ MAIN
 \fn{rule-version} and \fn{chaining-direction} are recorded on the rule
 and shown by \fn{(rules)} and \fn{ppdefrule}; the engine itself always
 chains forward, so \fn{chaining-direction} is documentation for tools
-built on the Java API. \fn{hashed-memory} controls whether the rule's
-join memories are hashed by their bound values (the default) or scanned.
+built on the Java API. \fn{hashed-memory} is likewise only recorded: join
+memories are always hashed by the values the join compares.
 
 \section{Modification logic}
 \label{sec:modification-logic}

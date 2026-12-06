@@ -164,14 +164,14 @@ public interface Rule extends Scope {
     void setRememberMatch(boolean match);
 
     /**
-     * hashed memory indicates if the beta memory should be hashed
+     * what the rule's hashed-memory property says; only recorded, join memories are always hashed
      *
      * @return
      */
     boolean getHashedMemory();
 
     /**
-     * to turn hashed beta memory off, call with false
+     * records the hashed-memory property; it changes nothing in the network
      *
      * @param hashed
      */
