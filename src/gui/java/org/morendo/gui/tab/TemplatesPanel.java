@@ -15,14 +15,12 @@ package org.morendo.gui.tab;
 
 import org.morendo.gui.EngineCommands;
 import org.morendo.gui.JamochaGui;
+import org.morendo.gui.SelectionText;
 import org.morendo.gui.TableMap;
 import org.morendo.gui.TableSorter;
 import org.morendo.gui.editor.TemplateEditor;
 import org.morendo.gui.icons.IconLoader;
-import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.Module;
-import org.morendo.rete.MultiSlot;
-import org.morendo.rete.Slot;
 import org.morendo.rete.Template;
 
 import java.awt.BorderLayout;
@@ -264,35 +262,21 @@ public final class TemplatesPanel extends AbstractJamochaPanel
 
     public void valueChanged(ListSelectionEvent arg0) {
         if (arg0.getSource() == templatesTable.getSelectionModel()) {
-            StringBuilder buffer = new StringBuilder();
+            String text = "";
             if (templatesTable.getSelectedColumnCount() == 1
                     && templatesTable.getSelectedRow() > -1) {
                 ExtTemplate template =
                         dataModel.getRow(sorter.modelRow(templatesTable.getSelectedRow()));
                 if (template != null) {
-                    buffer.append(
-                            "("
-                                    + template.getModule().getModuleName()
-                                    + "::"
-                                    + template.getTemplate().getName());
-                    Slot[] slots = (Slot[]) template.getTemplate().getAllSlots();
-                    for (Slot slot : slots) {
-                        buffer.append("\n    (");
-                        if (slot instanceof MultiSlot)
-                            buffer.append("multislot " + slot.getName() + ")");
-                        else {
-                            buffer.append(
-                                    "slot "
-                                            + slot.getName()
-                                            + " (type "
-                                            + ConversionUtils.getTypeName(slot.getValueType())
-                                            + ") )");
-                        }
-                    }
-                    buffer.append("\n)");
+                    text =
+                            SelectionText.of(
+                                    template.getModule().getModuleName()
+                                            + "::"
+                                            + template.getTemplate().getName(),
+                                    template.getTemplate());
                 }
             }
-            dumpArea.setText(buffer.toString());
+            dumpArea.setText(text);
         }
     }
 }

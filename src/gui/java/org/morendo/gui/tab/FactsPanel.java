@@ -15,13 +15,12 @@ package org.morendo.gui.tab;
 
 import org.morendo.gui.EngineCommands;
 import org.morendo.gui.JamochaGui;
+import org.morendo.gui.SelectionText;
 import org.morendo.gui.TableMap;
 import org.morendo.gui.TableSorter;
 import org.morendo.gui.editor.FactEditor;
 import org.morendo.gui.icons.IconLoader;
-import org.morendo.rete.BaseSlot;
 import org.morendo.rete.Fact;
-import org.morendo.rete.ValueType;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -31,7 +30,6 @@ import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -233,28 +231,14 @@ public final class FactsPanel extends AbstractJamochaPanel
 
     public void valueChanged(ListSelectionEvent arg0) {
         if (arg0.getSource() == factsTable.getSelectionModel()) {
-            StringBuilder buffer = new StringBuilder();
+            String text = "";
             if (factsTable.getSelectedColumnCount() == 1 && factsTable.getSelectedRow() > -1) {
                 Fact fact = dataModel.getRow(sorter.modelRow(factsTable.getSelectedRow()));
                 if (fact != null) {
-                    buffer.append("f-" + fact.getFactId() + "(" + fact.getDeftemplate().getName());
-                    BaseSlot[] slots = fact.getDeftemplate().getAllSlots();
-                    for (BaseSlot slot : slots) {
-                        buffer.append("\n    (" + slot.getName() + " ");
-                        if (slot.getValueType() == ValueType.ARRAY) {
-                            // Just turn the array into a string
-                            buffer.append(
-                                    Arrays.toString((Object[]) fact.getSlotValue(slot.getId())));
-                        } else {
-                            String value = fact.getSlotValue(slot.getId()).toString();
-                            if (!value.equals("")) buffer.append(value);
-                        }
-                        buffer.append(")");
-                    }
-                    buffer.append("\n)");
+                    text = SelectionText.of(fact);
                 }
             }
-            dumpArea.setText(buffer.toString());
+            dumpArea.setText(text);
         }
     }
 }

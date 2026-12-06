@@ -3,6 +3,7 @@ package org.morendo.gui.editor;
 import org.morendo.gui.icons.IconLoader;
 import org.morendo.messagerouter.StringChannel;
 import org.morendo.rete.ConversionUtils;
+import org.morendo.rete.Deftemplate;
 import org.morendo.rete.Module;
 import org.morendo.rete.MultiSlot;
 import org.morendo.rete.Rete;
@@ -186,8 +187,10 @@ public final class FactEditor extends AbstractJamochaEditor
             Collection<?> templates = module.getTemplates();
             for (Object obj : templates) {
                 Template tmp = (Template) obj;
-                if (!module.getModuleName().equals("MAIN")
-                        || !tmp.getName().equals("_initialFact")) {
+                // a cube's fact comes with the cube
+                if (tmp instanceof Deftemplate
+                        && (!module.getModuleName().equals("MAIN")
+                                || !tmp.getName().equals("_initialFact"))) {
                     templateListModel.addElement(tmp.getName());
                 }
             }

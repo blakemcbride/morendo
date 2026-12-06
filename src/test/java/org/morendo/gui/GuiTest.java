@@ -25,6 +25,7 @@ import org.morendo.gui.editor.FactEditor;
 import org.morendo.messagerouter.InterestType;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StringChannel;
+import org.morendo.rete.Fact;
 import org.morendo.rete.Rete;
 import org.morendo.rete.Slot;
 
@@ -225,6 +226,66 @@ public class GuiTest {
                 assertTrue(finished);
                 assertEquals("  a b\n\n c\n", shown.toString().replace("\r\n", "\n"));
             }
+        } finally {
+            engine.close();
+        }
+    }
+
+    // ---- Bugs-03 7.10: the selected cube, or object with an unset array
+
+    public static class Tagged {
+        private String[] tags;
+
+        public String[] getTags() {
+            return tags;
+        }
+
+        public void setTags(String[] tags) {
+            this.tags = tags;
+        }
+    }
+
+    @Test
+    public void everyTemplateAndFactCanBeShown() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Tagged.class, "tagged");
+            engine.assertObject(new Tagged(), "tagged", false, true);
+            engine.getMessageRouter()
+                    .openChannel("test")
+                    .executeCommand(
+                            "(deftemplate sale (slot region (type STRING)) (slot amount) (multislot"
+                                    + " m)) (defcube S <- (sale (region ?r) (amount ?a)) (dimension"
+                                    + " Region ?r) (Total (sum ?a))) (assert (sale (region \"a b\")"
+                                    + " (amount 5) (m 1 x)))",
+                            true);
+            StringBuilder shown = new StringBuilder();
+            for (String name : List.of("sale", "S")) {
+                shown.append(SelectionText.of(name, engine.findTemplate(name)));
+            }
+            assertEquals(
+                    """
+                    (sale
+                        (slot region (type STRING))
+                        (slot amount)
+                        (multislot m)
+                    )(S
+                        (slot Region)
+                        (slot Total)
+                        (slot dataset)
+                    )\
+                    """,
+                    shown.toString());
+            shown.setLength(0);
+            for (Fact fact : engine.getAllFacts()) {
+                shown.append(SelectionText.of(fact).replaceFirst("f-\\d+ ", ""));
+            }
+            String facts = shown.toString();
+            assertTrue(facts.contains("(tagged\n    (tags nil)\n)"), facts);
+            assertTrue(
+                    facts.contains("(sale\n    (region \"a b\")\n    (amount 5)\n    (m 1 x)\n)"),
+                    facts);
+            assertTrue(facts.contains("(S (Region Dimension)"), facts);
         } finally {
             engine.close();
         }
