@@ -452,4 +452,45 @@ public class Bugs03BeanTest {
             engine.close();
         }
     }
+
+    // ---- 5.5: a class with an indexed getter
+
+    public static class Indexed {
+
+        public String getName() {
+            return "n";
+        }
+
+        public String getItem(int index) {
+            return "item " + index;
+        }
+
+        public String[] getParts() {
+            return new String[] {"p", "q"};
+        }
+
+        public String getParts(int index) {
+            return getParts()[index];
+        }
+    }
+
+    @Test
+    public void aClassWithAnIndexedGetterIsDeclared() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.declareObject(Indexed.class, "indexed");
+            engine.assertObject(new Indexed(), "indexed", true, true);
+            assertEquals(
+                    "n p q (name parts)",
+                    run(
+                            engine,
+                            """
+                            (defrule r ?f <- (indexed (name ?n) (parts ?a ?b)) =>
+                              (printout t ?n " " ?a " " ?b " " (fact-slot-names ?f)))
+                            (fire)
+                            """));
+        } finally {
+            engine.close();
+        }
+    }
 }

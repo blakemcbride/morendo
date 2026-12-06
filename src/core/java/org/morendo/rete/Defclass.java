@@ -74,8 +74,9 @@ public final class Defclass {
             PropertyDescriptor[] pd = this.INFO.getPropertyDescriptors();
             ArrayList<PropertyDescriptor> list = new ArrayList<>();
             for (int idx = 0; idx < pd.length; idx++) {
-                if (pd[idx].getName().equals("class")) {
-                    // don't add
+                if (pd[idx].getName().equals("class") || pd[idx].getPropertyType() == null) {
+                    // don't add; a property without a type is an indexed one, getItem(int),
+                    // with no getter for the whole: there is nothing a slot could hold
                 } else {
                     // we map the methods using the PropertyDescriptor.getName for
                     // the key and the PropertyDescriptor as the value

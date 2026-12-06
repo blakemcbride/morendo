@@ -108,15 +108,14 @@ public class TemplateRegistry {
             throw new IllegalArgumentException("no parent template named " + parent);
         }
         Defclass dclass = new Defclass(obj);
-        this.defclassByName.put(obj.getName(), dclass);
-        this.defclass.put(obj, dclass);
         if (templateName == null) {
             templateName = obj.getName();
         }
-        this.templateToDefclass.put(templateName, dclass);
         Module focus = engine.getCurrentFocus();
+        Template dtemp = null;
+        // the template first: when it cannot be made nothing is recorded (the class counted as
+        // declared, and a second try did nothing)
         if (!focus.containsTemplate(dclass)) {
-            Template dtemp = null;
             if (parent != null) {
                 Template ptemp = focus.findParentTemplate(parent);
                 if (ptemp != null) {
@@ -126,6 +125,11 @@ public class TemplateRegistry {
             } else {
                 dtemp = dclass.createDeftemplate(templateName);
             }
+        }
+        this.defclassByName.put(obj.getName(), dclass);
+        this.defclass.put(obj, dclass);
+        this.templateToDefclass.put(templateName, dclass);
+        if (dtemp != null) {
             this.classToTemplate.put(obj, dtemp);
             focus.addTemplate(dtemp, engine, engine.getWorkingMemory());
             if (this.announce) {
