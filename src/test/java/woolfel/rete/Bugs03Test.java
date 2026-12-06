@@ -11,6 +11,8 @@ import org.morendo.rete.ReturnVector;
 import java.io.PipedReader;
 import java.io.PipedWriter;
 import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -141,5 +143,51 @@ public class Bugs03Test {
                         (assert (b))
                         (do-for-fact ((?f b)) (neq ?f:z 1) (printout t ?f:z crlf))
                         """));
+    }
+
+    // ---- graph queries; each runs on this graph, with the type "n" for its parameter ?p
+
+    private static final String GRAPH =
+            """
+            (Node (id "1") (label "A") (nodeType "n") (weight 1))
+            (Node (id "2") (label "B") (nodeType "n") (weight 2))
+            (Node (id "3") (label "C") (nodeType "c") (weight 3))
+            (Edge (id "10") (source "1") (target "2") (weight 5))
+            (Edge (id "11") (source "2") (target "3") (weight 1))
+            (Edge (id "12") (source "2") (target "2") (weight 9))
+            """;
+
+    /** The number of rows a graph query gives. */
+    private static String graphRows(String patterns) throws Exception {
+        Path data = Files.createTempFile("morendo-graph", ".clp");
+        try {
+            Files.writeString(data, GRAPH);
+            return run(
+                    """
+                    (defgraphquery g (declare (variables ?p)) %s)
+                    (bind ?d (load-graph "%s"))
+                    (printout t (length$ (run-graph-query ?d g "n")) crlf)
+                    """
+                            .formatted(patterns, data.toString().replace("\\", "/")));
+        } finally {
+            Files.deleteIfExists(data);
+        }
+    }
+
+    // ---- 6.7: a predicate relating two patterns of a graph query
+
+    @Test
+    public void aGraphQueryPredicateRelatesTwoPatterns() throws Exception {
+        assertEquals(
+                "2",
+                graphRows(
+                        "(Node (nodeType ?p) (id ?i) (weight ?w)) (Edge (source ?i) (weight"
+                                + " ?x&:(> ?x ?w)))"));
+        // the rows after a not are the patterns', not the conditions'
+        assertEquals(
+                "2",
+                graphRows(
+                        "(Node (nodeType ?p) (id ?i)) (not (Edge (source ?i) (weight 5))) (Edge"
+                                + " (source ?i) (target ?t)) (Node (id ?t))"));
     }
 }

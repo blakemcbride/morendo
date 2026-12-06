@@ -16,6 +16,7 @@
  */
 package org.morendo.rete.compiler;
 
+import org.morendo.rete.AbstractQueryCompiler;
 import org.morendo.rete.BaseJoin;
 import org.morendo.rete.BaseNode;
 import org.morendo.rete.Binding;
@@ -41,6 +42,7 @@ import org.morendo.rete.query.QueryQuantifierJoin;
 import org.morendo.rule.BoundConstraint;
 import org.morendo.rule.Condition;
 import org.morendo.rule.Constraint;
+import org.morendo.rule.GraphQuery;
 import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.PredicateConstraint;
 import org.morendo.rule.Query;
@@ -64,6 +66,11 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
 
     public final QueryCompiler getQueryCompiler() {
         return this.queryCompiler;
+    }
+
+    /** The compiler of a query: a defgraphquery's or a defquery's. */
+    final AbstractQueryCompiler compilerOf(Query query) {
+        return query instanceof GraphQuery ? this.graphCompiler : this.queryCompiler;
     }
 
     public final GraphQueryCompiler getGraphCompiler() {
@@ -381,7 +388,7 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                         binds[idz] = b2;
                         b2.setVarName(var);
                         b2.setFunction(
-                                queryCompiler.getEngine().findFunction(pc.getFunctionName()));
+                                compilerOf(query).getEngine().findFunction(pc.getFunctionName()));
                         Parameter[] params = callParameters(pc, query, position, tmpl);
                         b2.setParams(params);
                         b2.setRightVariable(pc.getVariableName());
@@ -398,7 +405,7 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
                     oc.setHasPredicateJoin(true);
                     Binding2 bind2 = new Binding2(Operator.EQUAL);
                     binds[idz] = bind2;
-                    Function f = queryCompiler.getEngine().findFunction(pc.getFunctionName());
+                    Function f = compilerOf(query).getEngine().findFunction(pc.getFunctionName());
                     bind2.setFunction(f);
                     bind2.setPredJoin(true);
                     Parameter[] params = callParameters(pc, query, position, tmpl);
@@ -425,7 +432,7 @@ public abstract class AbstractConditionCompiler implements ConditionCompiler {
         Parameter[] params = pc.getParameters().toArray(new Parameter[0]);
         for (Parameter param : params) {
             if (param instanceof FunctionParam2 nested) {
-                configureNestedFunctionParam(nested, queryCompiler.getEngine(), query);
+                configureNestedFunctionParam(nested, compilerOf(query).getEngine(), query);
             } else if (param instanceof BoundParam bp) {
                 // a global has no binding: it is read when the join runs
                 Binding binding = query.getBinding(bp.getVariableName());

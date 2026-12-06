@@ -1,5 +1,6 @@
 package org.morendo.rete.compiler;
 
+import org.morendo.rete.AbstractQueryCompiler;
 import org.morendo.rete.BaseAlpha;
 import org.morendo.rete.BaseAlpha2;
 import org.morendo.rete.BaseJoin;
@@ -463,139 +464,58 @@ public class ObjectConditionCompiler extends AbstractConditionCompiler {
         }
     }
 
+    /** Compiles a pattern of a defquery or a defgraphquery into its alpha nodes and bindings. */
     public void compile(Condition condition, int position, Query query) {
-        if (query instanceof GraphQuery graphQuery) {
-            compile(condition, position, graphQuery);
-        } else {
-            ObjectCondition cond = (ObjectCondition) condition;
-            QueryObjTypeNode queryOTN = queryCompiler.findQueryObjTypeNode(cond.getTemplate());
-
-            if (queryOTN != null) {
-                rejectMultifields(cond);
-                // (slot ?y&~?x) with ?x from an earlier pattern is a join, as in a rule
-                expandCrossPatternBindings(cond, query::getBinding, position);
-                // a predicate joins only through a variable an earlier pattern bound: the
-                // pattern's own variables test the fact and the parameters come from the query
-                Map<String, Integer> local =
-                        localVariables(
-                                cond.getConstraints(), cond.getTemplate(), query::getBinding);
-                java.util.function.Predicate<String> parameter =
-                        query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
-                for (Constraint c : cond.getConstraints()) {
-                    if (c instanceof PredicateConstraint pc) {
-                        pc.setLocalVariables(local, parameter);
-                    }
-                }
-                QueryBaseAlpha first = null;
-                QueryBaseAlpha previous = null;
-                QueryBaseAlpha current = null;
-                Template templ = cond.getTemplate();
-
-                Constraint[] constrs = cond.getConstraints();
-                for (int idx = 0; idx < constrs.length; idx++) {
-                    Constraint cnstr = constrs[idx];
-                    if (cnstr instanceof LiteralConstraint literalConstraintValue) {
-                        current =
-                                queryCompiler.compileConstraint(
-                                        literalConstraintValue, templ, query);
-                    } else if (cnstr instanceof AndLiteralConstraint andLiteralConstraintValue) {
-                        current =
-                                queryCompiler.compileConstraint(
-                                        andLiteralConstraintValue, templ, query);
-                    } else if (cnstr instanceof OrLiteralConstraint orLiteralConstraintValue) {
-                        current =
-                                queryCompiler.compileConstraint(
-                                        orLiteralConstraintValue, templ, query);
-                    } else if (cnstr instanceof BoundConstraint boundConstraint) {
-                        current =
-                                queryCompiler.compileConstraint(
-                                        boundConstraint, templ, query, position);
-                    } else if (cnstr instanceof PredicateConstraint pcon) {
-                        current = queryCompiler.compileConstraint(pcon, templ, query, position);
-                    }
-                    // we add the node to the previous
-                    if (first == null) {
-                        if (current != null) {
-                            first = current;
-                            previous = current;
-                        }
-                    } else if (current != null && current != previous) {
-                        try {
-                            previous.addSuccessorNode(current, queryCompiler.getEngine(), null);
-                            // now set the previous to current
-                            previous = current;
-                        } catch (AssertException e) {
-                            // send an event
-                        }
-                    }
-                }
-                if (first != null) {
-                    try {
-                        // Note: This differs from rules, since we do not share nodes for queries.
-                        queryOTN.addSuccessorNode(first, queryCompiler.getEngine(), null);
-                        cond.addNewAlphaNodes(first);
-                    } catch (AssertException e) {
-                    }
-                }
+        AbstractQueryCompiler compiler = compilerOf(query);
+        ObjectCondition cond = (ObjectCondition) condition;
+        Template templ = cond.getTemplate();
+        QueryObjTypeNode queryOTN = compiler.findQueryObjTypeNode(templ);
+        if (queryOTN == null) {
+            return;
+        }
+        rejectMultifields(cond);
+        // (slot ?y&~?x) with ?x from an earlier pattern is a join, as in a rule
+        expandCrossPatternBindings(cond, query::getBinding, position);
+        Constraint[] constrs = cond.getConstraints();
+        // a predicate joins only through a variable an earlier pattern bound: the pattern's own
+        // variables test the fact and the parameters come from the query
+        Map<String, Integer> local = localVariables(constrs, templ, query::getBinding);
+        java.util.function.Predicate<String> parameter =
+                query instanceof Defquery dq ? dq::isQueryParameter : name -> false;
+        for (Constraint c : constrs) {
+            if (c instanceof PredicateConstraint pc) {
+                pc.setLocalVariables(local, parameter);
             }
         }
-    }
-
-    public void compile(Condition condition, int position, GraphQuery query) {
-        ObjectCondition cond = (ObjectCondition) condition;
-        QueryObjTypeNode queryOTN = graphCompiler.findQueryObjTypeNode(cond.getTemplate());
-        if (queryOTN != null) {
-            rejectMultifields(cond);
-            expandCrossPatternBindings(cond, query::getBinding, position);
-            QueryBaseAlpha first = null;
-            QueryBaseAlpha previous = null;
-            QueryBaseAlpha current = null;
-            Template templ = cond.getTemplate();
-
-            Constraint[] constrs = cond.getConstraints();
-            for (int idx = 0; idx < constrs.length; idx++) {
-                Constraint cnstr = constrs[idx];
-                if (cnstr instanceof LiteralConstraint) {
-                    current =
-                            graphCompiler.compileConstraint(
-                                    (LiteralConstraint) cnstr, templ, query);
-                } else if (cnstr instanceof AndLiteralConstraint) {
-                    current =
-                            graphCompiler.compileConstraint(
-                                    (AndLiteralConstraint) cnstr, templ, query);
-                } else if (cnstr instanceof OrLiteralConstraint) {
-                    current =
-                            graphCompiler.compileConstraint(
-                                    (OrLiteralConstraint) cnstr, templ, query);
-                } else if (cnstr instanceof BoundConstraint boundConstraintValue) {
-                    current =
-                            graphCompiler.compileConstraint(
-                                    boundConstraintValue, templ, query, position);
-                } else if (cnstr instanceof PredicateConstraint pcon) {
-                    current = graphCompiler.compileConstraint(pcon, templ, query, position);
-                }
-                // we add the node to the previous
-                if (first == null) {
-                    if (current != null) {
-                        first = current;
-                        previous = current;
-                    }
-                } else if (current != null && current != previous) {
-                    try {
-                        previous.addSuccessorNode(current, graphCompiler.getEngine(), null);
-                        previous = current;
-                    } catch (AssertException e) {
-                        // send an event
-                    }
-                }
+        List<QueryBaseAlpha> nodes = new ArrayList<>();
+        for (Constraint cnstr : constrs) {
+            QueryBaseAlpha node = null;
+            if (cnstr instanceof LiteralConstraint literal) {
+                node = compiler.compileConstraint(literal, templ, query);
+            } else if (cnstr instanceof AndLiteralConstraint and) {
+                node = compiler.compileConstraint(and, templ, query);
+            } else if (cnstr instanceof OrLiteralConstraint or) {
+                node = compiler.compileConstraint(or, templ, query);
+            } else if (cnstr instanceof BoundConstraint bound) {
+                node = compiler.compileConstraint(bound, templ, query, position);
+            } else if (cnstr instanceof PredicateConstraint predicate) {
+                node = compiler.compileConstraint(predicate, templ, query, position);
             }
-            if (first != null) {
-                try {
-                    // Note: This differs from rules, since we do not share nodes for queries.
-                    queryOTN.addSuccessorNode(first, graphCompiler.getEngine(), null);
-                    cond.addNewAlphaNodes(first);
-                } catch (AssertException e) {
+            if (node != null) {
+                nodes.add(node);
+            }
+        }
+        if (!nodes.isEmpty()) {
+            try {
+                for (int idx = 1; idx < nodes.size(); idx++) {
+                    nodes.get(idx - 1).addSuccessorNode(nodes.get(idx), compiler.getEngine(), null);
                 }
+                // Note: This differs from rules, since we do not share nodes for queries.
+                queryOTN.addSuccessorNode(nodes.get(0), compiler.getEngine(), null);
+                cond.addNewAlphaNodes(nodes.get(0));
+            } catch (AssertException e) {
+                // nothing is asserted while a query is compiled
+                throw new IllegalStateException(e);
             }
         }
     }
