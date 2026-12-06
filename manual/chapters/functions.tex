@@ -299,7 +299,7 @@ delete\$ & (delete\$ <list> <begin> <end>) & Deletes an index range. \\
 subseq\$ & (subseq\$ <list> <begin> <end>) & The elements from \fn{begin} to \fn{end} inclusive. \\
 replace\$ & (replace\$ <list> <begin> <end> <value>+) & Replaces an index range of the list (from 1) with the values; a list value is spliced in. \\
 delete-\br{}member\$ & (delete-member\$ <list> <value>+) & Removes every occurrence of the values; a value that is a list goes where its fields stand one after the other. \\
-explode\$ & (explode\$ <string>+) & Splits strings into a list of fields as the parser reads them: symbols, quoted strings and numbers. \\
+explode\$ & (explode\$ <string>+) & Splits strings into a list of fields as the parser reads them: symbols, quoted strings and numbers; each of \fn{( ) \& | \textasciitilde} is a field of its own. \\
 implode\$ & (implode\$ <list>+) & Joins list elements into a string separated by spaces; strings keep their quotes, as in CLIPS. \\
 subsetp & (subsetp <list> <list>) & True if the first list is a subset of the second. \\
 union\$, intersection\$ & (union\$ <list> <list>) & Set union and intersection of two lists. \\

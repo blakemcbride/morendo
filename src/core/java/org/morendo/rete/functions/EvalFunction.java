@@ -20,6 +20,7 @@ import org.morendo.messagerouter.CLIPSInterpreter;
 import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.parser.clips.CLIPSParserConstants;
 import org.morendo.parser.clips.ParseException;
+import org.morendo.parser.clips.ParserUtils;
 import org.morendo.parser.clips.Token;
 import org.morendo.parser.clips.TokenMgrError;
 import org.morendo.rete.BoundParam;
@@ -119,7 +120,9 @@ public class EvalFunction implements Function {
                             "eval: the variable " + first.image + " is not bound");
                 }
             }
-            default -> value = StringToFieldFunction.field(first.image);
+            case CLIPSParserConstants.STRING_LITERAL ->
+                    value = ParserUtils.getStringLiteral(first.image);
+            default -> value = StringToFieldFunction.word(first.image);
         }
         Token next = parser.getToken(2);
         if (next.kind != CLIPSParserConstants.EOF) {

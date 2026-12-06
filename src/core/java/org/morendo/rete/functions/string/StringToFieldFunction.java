@@ -60,7 +60,8 @@ public class StringToFieldFunction implements Function {
 
     /**
      * The fields of the text, as CLIPS reads them: a quoted text is a string (its escapes undone),
-     * a number a number, TRUE and FALSE booleans, any other word a symbol (nil included).
+     * a number a number, TRUE and FALSE booleans, each of {@code ( ) & | ~} a symbol of its own,
+     * any other word a symbol (nil included). A semicolon starts a comment.
      */
     public static java.util.List<Object> fields(String text) {
         return fields(text, Integer.MAX_VALUE);
@@ -77,6 +78,12 @@ public class StringToFieldFunction implements Function {
             if (i >= n) {
                 break;
             }
+            if (text.charAt(i) == ';') {
+                while (i < n && text.charAt(i) != '\n' && text.charAt(i) != '\r') {
+                    i++;
+                }
+                continue;
+            }
             if (text.charAt(i) == '"') {
                 StringBuilder body = new StringBuilder();
                 i++;
@@ -90,16 +97,26 @@ public class StringToFieldFunction implements Function {
                 fields.add(body.toString());
                 continue;
             }
-            int start = i;
-            while (i < n && !Character.isWhitespace(text.charAt(i)) && text.charAt(i) != '"') {
-                i++;
+            int start = i++;
+            if (ALONE.indexOf(text.charAt(start)) < 0) {
+                while (i < n && !endsWord(text.charAt(i))) {
+                    i++;
+                }
             }
             fields.add(word(text.substring(start, i)));
         }
         return fields;
     }
 
-    private static Object word(String token) {
+    /** The characters that are fields of their own. */
+    private static final String ALONE = "()&|~";
+
+    private static boolean endsWord(char c) {
+        return Character.isWhitespace(c) || ALONE.indexOf(c) >= 0 || "\";<".indexOf(c) >= 0;
+    }
+
+    /** A word as a value: a number, a boolean or a symbol. */
+    public static Object word(String token) {
         if ("TRUE".equals(token) || "true".equals(token)) {
             return Boolean.TRUE;
         } else if ("FALSE".equals(token) || "false".equals(token)) {

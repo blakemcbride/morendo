@@ -1642,4 +1642,21 @@ public class Bugs03Test {
                                 (close in)
                                 """));
     }
+
+    // ---- 4.9: string-to-field and explode$ split a text as the parser does
+
+    @Test
+    public void fieldsEndWhereClipsEndsThem() {
+        assertEquals(
+                "4 (( a b ))|(a & b | c ~ d)|(a)|(a <b)|(55.0 | x)|(a \"b c\" d)|( a ~ EOF",
+                run(
+                        """
+                        (printout t (length$ (explode$ "(a b)")) " " (explode$ "(a b)") crlf)
+                        (printout t (explode$ "a&b|c ~d") crlf (explode$ "a;b c") crlf)
+                        (printout t (explode$ "a<b") crlf (explode$ "55.|x") crlf)
+                        (printout t (explode$ "a\\"b c\\"d") crlf)
+                        (printout t (string-to-field "(a") " " (string-to-field "a(b") " "
+                          (string-to-field "~b") " " (string-to-field ";; b") crlf)
+                        """));
+    }
 }
