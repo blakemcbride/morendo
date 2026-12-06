@@ -65,6 +65,13 @@ public interface Cube {
 
     void removeData(Fact[] data);
 
+    /** Removes every row. */
+    default void clearData() {
+        for (Index row : allData()) {
+            removeData(row.getFacts());
+        }
+    }
+
     /** Every row of the cube: the starting set of a query that has no equality filter. */
     default java.util.Collection<Index> allData() {
         return java.util.List.of();

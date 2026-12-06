@@ -464,4 +464,54 @@ public class Bugs03Test {
                                 (fire)
                                 """));
     }
+
+    // ---- 6.9: a cube's rows go with their facts
+
+    private static final String SHOW_EAST =
+            """
+            (defrule east (declare (no-agenda true)) (ask)
+              (cubequery (S (Region "east") (Total ?t))) => (printout t ?t " "))
+            (assert (ask))
+            """;
+
+    @Test
+    public void aRetractedRowLeavesTheCubeAtOnce() {
+        assertEquals(
+                "10010 10011 10016 10015 10010 10017",
+                runCube(
+                        SHOW_EAST
+                                + """
+                                (bind ?e (assert (sale (region "east") (year 4) (amount 1))))
+                                (bind ?f (assert (sale (region "east") (year 4) (amount 5))))
+                                (retract ?e)
+                                (modify ?f (amount 7))
+                                """));
+    }
+
+    @Test
+    public void resetEmptiesTheCube() {
+        assertEquals(
+                "10010 1",
+                runCube(
+                        SHOW_EAST
+                                + """
+                                (reset)
+                                (assert (ask))
+                                (assert (sale (region "east") (year 4) (amount 1)))
+                                """));
+    }
+
+    @Test
+    public void aNoAgendaRulesModificationActionsRunAtOnce() {
+        assertEquals(
+                "add a|remove a",
+                run(
+                        """
+                        (deftemplate item (slot name))
+                        (defrule track (declare (no-agenda true)) (item (name ?n))
+                          => (printout t "add " ?n crlf) <<= (printout t "remove " ?n crlf))
+                        (bind ?f (assert (item (name a))))
+                        (retract ?f)
+                        """));
+    }
 }

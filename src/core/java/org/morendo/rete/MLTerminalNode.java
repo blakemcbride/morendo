@@ -95,7 +95,13 @@ public class MLTerminalNode extends TerminalNode2 {
             return;
         }
         ModificationActivation modact = new ModificationActivation(this.theRule, inx);
-        engine.getAgenda().addActivation(modact);
+        if (this.noAgenda) {
+            // at once, as the actions were: a cube kept a retracted row until the next fire, and
+            // for good when another module was in focus
+            engine.fireAfterPropagation(modact);
+        } else {
+            engine.getAgenda().addActivation(modact);
+        }
     }
 
     /** A fired match stays in the memory, marked fired; see {@link #retractFacts}. */

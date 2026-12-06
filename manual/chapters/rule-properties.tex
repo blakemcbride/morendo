@@ -190,7 +190,8 @@ actions is compiled with a special terminal node: on retraction, if the
 activation is still waiting on the agenda it is withdrawn as usual
 (item \fn{b} above), and if the rule has already fired a
 \emph{modification activation} is placed on the agenda instead, which runs
-the \fn{<<=} block at the next \fn{fire}. The design, with the
+the \fn{<<=} block at the next \fn{fire} (in a \fn{no-agenda} rule the
+block runs at once, as its other actions do). The design, with the
 aggregate-maintenance rule that motivated it, is written up in
 \file{doc/modification\_logic.pdf}.
 

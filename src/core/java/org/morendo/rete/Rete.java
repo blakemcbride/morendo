@@ -1642,6 +1642,10 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 this.pendingFirings.clear();
                 this.pendingRetracts.clear();
             }
+            // the rows' facts are gone; their removals were dropped with the other firings
+            for (String name : this.workingMem.getCubes()) {
+                this.workingMem.getCube(name).clearData();
+            }
             if (this.workingMem.getStaticFacts().isEmpty()
                     && this.workingMem.getDynamicFacts().isEmpty()) {
                 this.lastFactId = 1;
