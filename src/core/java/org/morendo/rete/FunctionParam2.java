@@ -252,8 +252,7 @@ public final class FunctionParam2 extends AbstractParam {
     }
 
     public String toPPString() {
-        this.lookUpFunction();
-        return this.func.toPPString(this.params, 1);
+        return CallText.of(this.funcName, this.params);
     }
 
     public Fact[] getFacts() {

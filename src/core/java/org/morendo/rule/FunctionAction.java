@@ -18,6 +18,7 @@ package org.morendo.rule;
 
 import org.morendo.rete.Binding;
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.CallText;
 import org.morendo.rete.Constants;
 import org.morendo.rete.Deffact;
 import org.morendo.rete.Deftemplate;
@@ -213,7 +214,7 @@ public class FunctionAction implements Action {
     /** method implements the necessary logic to print out the action */
     public String toPPString() {
         StringBuilder buf = new StringBuilder();
-        buf.append("  " + faction.toPPString(this.parameters, 1) + Constants.LINEBREAK);
+        buf.append("  " + CallText.of(this.functionName, this.parameters) + Constants.LINEBREAK);
         return buf.toString();
     }
 }

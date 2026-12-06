@@ -528,4 +528,35 @@ public class Bugs03Test {
                                 (assert (sale (region "east") (year 4) (amount 1)))
                                 """));
     }
+
+    // ---- 1.1: printing a rule runs none of it
+
+    /** What ppdefrule prints of the actions of a rule, and the facts there are afterwards. */
+    private static String printedActions(String actions) {
+        String out =
+                run(
+                        "(deftemplate a (slot k) (multislot m))\n(deftemplate b (slot k))\n"
+                                + "(defrule r ?f <- (a (k ?k) (m $?m)) => "
+                                + actions
+                                + ")\n(ppdefrule r)\n(facts)\n");
+        String text = out.replaceAll("\\|\\s*", "|");
+        return text.substring(text.indexOf("=>|") + 3).replaceAll("\\|\\)\\|;; .*?\\|", " # ");
+    }
+
+    @Test
+    public void printingARuleRunsNothing() {
+        String noFacts = " # f-1 (_initialFact)|for a total of 1";
+        for (String action :
+                new String[] {
+                    "(if (assert (b (k 1))) then (printout t \"pos\" crlf) else (retract ?f))",
+                    "(printout t (+ (abs (assert (b (k 1)))) 1) (str-cat \"x y\" ?k) crlf)",
+                    "(bind ?z \"two words\")",
+                    "(loop-for-count (?i 1 3) (assert (b (k ?i))))",
+                    "(do-for-all-facts ((?x a b)) (eq ?x ?f) (retract ?x))",
+                    "(modify ?f (k (+ ?k 1)) (m a \"b c\"))",
+                    "(assert (b (k (abs ?k))) (b (k \"q\")))",
+                }) {
+            assertEquals(action + noFacts, printedActions(action));
+        }
+    }
 }

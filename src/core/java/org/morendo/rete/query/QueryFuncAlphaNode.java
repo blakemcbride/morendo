@@ -18,6 +18,7 @@ package org.morendo.rete.query;
 
 import org.morendo.rete.BaseNode;
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.CallText;
 import org.morendo.rete.CompositeIndex;
 import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.Fact;
@@ -140,7 +141,7 @@ public class QueryFuncAlphaNode extends QueryBaseAlphaCondition {
         if (function != null) {
             StringBuilder buf = new StringBuilder();
             buf.append("node-" + this.nodeID + "> slot(" + this.slot.getName() + ") ");
-            buf.append(function.toPPString(params, 1));
+            buf.append(CallText.of(function.getName(), params));
             buf.append(" - useCount=" + this.useCount);
             return buf.toString();
         } else {

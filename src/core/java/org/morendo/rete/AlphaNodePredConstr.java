@@ -156,7 +156,7 @@ public class AlphaNodePredConstr extends BaseAlpha {
         if (function != null) {
             StringBuilder buf = new StringBuilder();
             buf.append("node-" + this.nodeID + "> slot(" + this.slot.getName() + ") ");
-            buf.append(function.toPPString(params, 1));
+            buf.append(CallText.of(function.getName(), params));
             buf.append(" - useCount=" + this.useCount);
             return buf.toString();
         } else {

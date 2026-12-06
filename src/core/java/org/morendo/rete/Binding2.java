@@ -164,7 +164,7 @@ public class Binding2 extends Binding {
             buf.append("?" + varName + " (" + this.leftrow + ")(");
             buf.append(this.leftIndex);
             if (function != null) {
-                buf.append(") " + function.toPPString(params, 1) + " ");
+                buf.append(") " + CallText.of(function.getName(), params) + " ");
             } else {
                 buf.append(") " + ConversionUtils.getPPOperator(operator) + " (0)(");
             }
@@ -175,7 +175,7 @@ public class Binding2 extends Binding {
                 buf.append(")");
             }
         } else if (function != null) {
-            buf.append(function.toPPString(params, 1));
+            buf.append(CallText.of(function.getName(), params));
         } else {
             buf.append(ConversionUtils.getPPOperator(operator));
         }

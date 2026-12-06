@@ -17,6 +17,7 @@
 package org.morendo.rete.functions;
 
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.CallText;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Function;
@@ -103,20 +104,9 @@ public class IfFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        if (params != null && params.length >= 0) {
-            StringBuilder buf = new StringBuilder();
-            buf.append("(if");
-            int idx = 0;
-            if (params[idx] instanceof BoundParam) {
-                BoundParam bp = (BoundParam) params[idx];
-                buf.append(" ?" + bp.getVariableName());
-            } else if (params[idx] instanceof ValueParam) {
-                buf.append(" " + params[idx].getStringValue());
-            } else {
-                buf.append(" " + params[idx].getStringValue());
-            }
-            buf.append(")");
-            return buf.toString();
+        if (params != null && params.length > 0) {
+            // the condition used to be evaluated to print it
+            return CallText.of(IF, params);
         } else {
             return "(if <boolean expression> then <expression>+ [else <expression>+])\n"
                     + "Function description:\n"
