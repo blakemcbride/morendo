@@ -48,7 +48,16 @@ public class UnDeftemplateFunction implements Function {
             String template = params[0].getStringValue();
             Template t = engine.findTemplate(template);
             org.morendo.rete.Module mod = t == null ? null : engine.moduleOf(t);
-            if (t == null || mod == null) {
+            if (template.equals("*")) {
+                // as in CLIPS every template of the module that nothing uses; those of Java
+                // classes stay
+                org.morendo.rete.Module focus = engine.getCurrentFocus();
+                for (Template each : new java.util.ArrayList<>(focus.getTemplates())) {
+                    if (each.getClassName() == null && !engine.templateInUse(each)) {
+                        focus.removeTemplate(each, engine, engine.getWorkingMemory());
+                    }
+                }
+            } else if (t == null || mod == null) {
                 removed = Boolean.FALSE;
             } else if (engine.templateInUse(t)) {
                 engine.writeMessage(
@@ -87,7 +96,7 @@ public class UnDeftemplateFunction implements Function {
             StringBuilder buf = new StringBuilder();
             return buf.toString();
         } else {
-            return "(undeftemplate name)";
+            return "(undeftemplate <name>|*)";
         }
     }
 }

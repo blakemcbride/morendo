@@ -46,10 +46,19 @@ public class UnDefruleFunction implements Function {
         if (params.length == 1) {
             String rl = params[0].getStringValue();
             java.util.List<org.morendo.rule.Rule> found = engine.findRules(rl);
+            if (rl.equals("*")) {
+                // as in CLIPS every rule of the module, but for those that keep the cubes
+                found = new java.util.ArrayList<>();
+                for (Object each : engine.getCurrentFocus().getAllRules()) {
+                    if (each instanceof org.morendo.rule.Rule rule && !engine.keepsCube(rule)) {
+                        found.add(rule);
+                    }
+                }
+            }
             for (org.morendo.rule.Rule defrl : found) {
                 defrl.getModule().removeRule(defrl, engine, engine.getWorkingMemory());
             }
-            if (found.isEmpty()) {
+            if (found.isEmpty() && !rl.equals("*")) {
                 removed = Boolean.FALSE;
             }
         } else {
@@ -78,7 +87,7 @@ public class UnDefruleFunction implements Function {
             StringBuilder buf = new StringBuilder();
             return buf.toString();
         } else {
-            return "(undefrule name)";
+            return "(undefrule <name>|*)";
         }
     }
 }

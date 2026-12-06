@@ -35,7 +35,15 @@ public class UndeffactsFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean removed = Boolean.FALSE;
-        if (params != null && params.length == 1) {
+        if (params != null && params.length == 1 && params[0].getStringValue().equals("*")) {
+            // as in CLIPS every deffacts of the module
+            org.morendo.rete.Module focus = engine.getCurrentFocus();
+            for (org.morendo.rete.Deffacts dfs :
+                    new java.util.ArrayList<>(focus.getAllDeffacts())) {
+                focus.removeDeffacts(dfs.getName());
+            }
+            removed = Boolean.TRUE;
+        } else if (params != null && params.length == 1) {
             // M::name names a deffacts of module M; a bare name one of the focus module
             org.morendo.rete.Deffacts dfs = engine.findDeffacts(params[0].getStringValue());
             if (dfs != null && dfs.getModule() != null) {
@@ -58,6 +66,6 @@ public class UndeffactsFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(undeffacts <name>)\n removes a deffacts construct.";
+        return "(undeffacts <name>|*)\n removes a deffacts construct, or all of the module's.";
     }
 }

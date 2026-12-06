@@ -1394,4 +1394,48 @@ public class Bugs03Test {
                                 + " \") (return))\n"
                                 + "(fire)\n"));
     }
+
+    // ---- 3.5: (undefrule *) and its like take everything of the module
+
+    @Test
+    public void undefTakesAStar() {
+        assertEquals(
+                "b|for a total of 1|0|(deftemplate y)|fine",
+                run("""
+                (deftemplate x (slot v))
+                (deftemplate y)
+                (defrule MAIN::a1 (x (v 1)|(v 2)) =>)
+                (defrule MAIN::a2 (or (x) (y)) => (printout t "no" crlf))
+                (deffacts d (x (v 3)))
+                (defmodule B)
+                (defrule B::b =>)
+                (set-focus MAIN)
+                (assert (y))
+                """
+                                        .replace("(v 1)|(v 2)", "(v 1|2)")
+                                + """
+                                (if (and (undefrule *) (undeffacts *)) then
+                                  (set-focus B) (rules) (set-focus MAIN))
+                                (fire)
+                                (reset)
+                                (assert (y))
+                                (printout t (length$ (find-all-facts ((?f x)) TRUE)) crlf)
+                                (undeftemplate *)
+                                (ppdeftemplate y)
+                                (deftemplate x (slot w))
+                                (if (undefrule *) then (printout t "fine" crlf))
+                                """)
+                        .replaceAll(" \"\" salience[^|]*", ""));
+        // the rule that keeps a cube stays
+        Rete engine = new Rete();
+        try {
+            engine.addPrintWriter("out", new StringWriter());
+            engine.loadRuleset(
+                    new ByteArrayInputStream(
+                            (CUBE + "(undefrule *)").getBytes(StandardCharsets.UTF_8)));
+            assertEquals(1, engine.getCurrentFocus().getRuleCount());
+        } finally {
+            engine.close();
+        }
+    }
 }

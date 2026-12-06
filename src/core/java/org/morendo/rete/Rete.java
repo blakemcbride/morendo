@@ -512,7 +512,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     /** Whether the rule is the one defcube generated to keep its cube. */
-    private boolean keepsCube(Rule rule) {
+    public boolean keepsCube(Rule rule) {
         for (String name : this.workingMem.getCubes()) {
             if (this.workingMem.getCube(name) instanceof Defcube cube
                     && cube.getUpdateRule() == rule) {
