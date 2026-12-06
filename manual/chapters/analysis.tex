@@ -79,10 +79,12 @@ line printed by \fn{ppdefrule} show the last value computed;
 \fn{average-cost} averages the current module. \fn{topology-cost}
 accepts several rule names at once.
 
-\fn{partial-match-cost} estimates the run-time side: how many partial
-matches a rule will keep, given the number of distinct values each slot
-has. Tell the engine those counts first with
-\fn{(set-distinct-count template slot n)}.
+\fn{(partial-match-cost rule)} estimates the run-time side: how many
+partial matches a rule will keep, given the number of distinct values each
+slot has. Tell the engine those counts first with
+\fn{(set-distinct-count template slot n)}; the answer is the product of
+the counts of the slots the rule's patterns constrain, an upper bound that
+is meant for comparing rules.
 
 \section{Generating test facts}
 

@@ -429,7 +429,7 @@ The measures available in a \fn{defcube} are \fn{sum}, \fn{average},
 topology-cost & (topology-cost <rule>+) & Computes and prints the node cost of the named rules (Chapter~\ref{ch:analysis}). \\
 topology-\br{}cost-\br{}all & (topology-cost-all) & The same for every rule. \\
 average-cost & (average-cost) & Average cost over the rules of the current module. \\
-partial-\br{}match-\br{}cost & (partial-match-cost <rule>) & Cost of the partial matches a rule keeps. \\
+partial-\br{}match-\br{}cost & (partial-match-cost <rule>) & An estimate of the partial matches a rule keeps, from the counts set with \fn{set-distinct-count}. \\
 set-\br{}distinct-\br{}count & (set-distinct-count <template> <slot> <n>) & Records how many distinct values a slot has, for cost estimates. \\
 generate-facts & (generate-facts <rule> [true|false] [<file>]) & Generates facts that would activate the rule and prints them, or with \fn{false} returns them. \\
 test-rule & (test-rule <rule>) & Generates facts for a rule, asserts them and fires. \\

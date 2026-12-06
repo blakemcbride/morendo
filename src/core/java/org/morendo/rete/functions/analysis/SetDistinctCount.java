@@ -27,7 +27,11 @@ public class SetDistinctCount implements Function {
             String slotname = params[1].getStringValue();
             BigDecimal count = params[2].getBigDecimalValue();
             Template deftemplate = engine.findTemplate(template);
-            BaseSlot sl = deftemplate.getSlot(slotname);
+            BaseSlot sl = deftemplate == null ? null : deftemplate.getSlot(slotname);
+            if (sl == null) {
+                throw new IllegalArgumentException(
+                        getName() + ": no slot " + slotname + " in a template " + template);
+            }
             sl.setDistinctCount(count.longValue());
             success = Boolean.TRUE;
         }

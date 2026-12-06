@@ -2511,4 +2511,22 @@ public class Bugs03Test {
                 run("(deftemplate e (slot n)) (set-temporal-distance e 2592000) (ppdeftemplate e)")
                         .endsWith(";; temporal distance: 2592000000 ms"));
     }
+
+    @Test
+    public void partialMatchCostAnswersTheCost() {
+        String rules =
+                """
+                (deftemplate p (slot n) (slot k) (multislot m)) (deftemplate e (slot n))
+                (defrule r ?f <- (p (n ?x) (k ?k) (m a ? b)) (e (n ?x)) (test (> ?x 1)) => )
+                (defrule o (p (n ?x)) (or (p (k ?x)) (e (n ?x))) => )
+                (set-distinct-count p n 5) (set-distinct-count p k 3)
+                (set-distinct-count p m 7) (set-distinct-count e n 11)
+                """;
+        assertEquals("1155", run(rules + "(printout t (partial-match-cost r))"));
+        assertEquals("70", run(rules + "(printout t (partial-match-cost o))"));
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class, () -> run("(partial-match-cost nosuch)"));
+        assertEquals("partial-match-cost: no rule named nosuch", e.getMessage());
+    }
 }
