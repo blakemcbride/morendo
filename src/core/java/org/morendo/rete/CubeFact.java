@@ -103,9 +103,12 @@ public class CubeFact implements Fact {
         BaseSlot s = this.slots[id];
         if (s instanceof DimensionSlot dimensionSlot) {
             return (dimensionSlot).getDimension();
-        } else {
-            return ((MeasureSlot) s).getDefmeasure();
+        } else if (s instanceof MeasureSlot measureSlot) {
+            return measureSlot.getDefmeasure();
         }
+        // the template has plain slots too: reading one failed with ClassCastException once enough
+        // elements used the cube for the object type node to look its successors up by value
+        return s.value;
     }
 
     public void resetID(Fact fact) {

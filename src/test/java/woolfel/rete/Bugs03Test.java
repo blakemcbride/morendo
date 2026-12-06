@@ -444,4 +444,24 @@ public class Bugs03Test {
                           (length$ (run-query q3 2)) " " (length$ (run-query q3 3)) crlf)
                         """));
     }
+
+    // ---- 6.15: a cube many elements use
+
+    @Test
+    public void aCubeUsedByManyRulesTakesNewRows() {
+        StringBuilder rules = new StringBuilder();
+        for (int idx = 0; idx < 12; idx++) {
+            rules.append("(defrule r%d (ask) (cubequery (S (Year 2) (Total ?t)))".formatted(idx))
+                    .append(" => (printout t ?t \" \"))\n");
+        }
+        assertEquals(
+                "1005 ".repeat(12).strip(),
+                runCube(
+                        rules
+                                + """
+                                (assert (sale (region "east") (year 2) (amount 5)))
+                                (assert (ask))
+                                (fire)
+                                """));
+    }
 }
