@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.morendo.messagerouter.MessageEvent;
 import org.morendo.messagerouter.StreamChannel;
 import org.morendo.rete.Deffact;
@@ -1621,5 +1622,24 @@ public class Bugs03Test {
                         (reset)
                         (printout t (undeftemplate a) crlf)
                         """));
+    }
+
+    // ---- 4.8: read skips blank lines
+
+    @Test
+    public void readSkipsBlankLines(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("in.txt");
+        Files.writeString(file, "\n  \na b\n\n\"\"\n5\n\n");
+        assertEquals(
+                "a|[]|5|EOF|EOF",
+                run(
+                        "(open \""
+                                + file.toString().replace('\\', '/')
+                                + "\" in \"r\")\n"
+                                + """
+                                (printout t (read in) crlf "[" (read in) "]" crlf (read in) crlf)
+                                (printout t (read in) crlf (read in) crlf)
+                                (close in)
+                                """));
     }
 }

@@ -43,19 +43,19 @@ public class StringToFieldFunction implements Function {
         Object value = Boolean.FALSE;
         if (params != null && params.length == 1) {
             Object arg = params[0].getValue(engine, ValueType.STRING);
-            java.util.List<Object> fields = fields(arg == null ? "" : arg.toString(), 1);
+            Object field = field(arg == null ? "" : arg.toString());
             // the symbol EOF for a text without a field, as in CLIPS (it was the empty string)
-            value = fields.isEmpty() ? Symbol.of("EOF") : fields.get(0);
+            value = field == null ? Symbol.of("EOF") : field;
         }
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, value));
         return ret;
     }
 
-    /** The first field of the text, converted; the empty string for no field. */
+    /** The first field of the text, converted; null for no field. */
     public static Object field(String text) {
         java.util.List<Object> fields = fields(text, 1);
-        return fields.isEmpty() ? "" : fields.get(0);
+        return fields.isEmpty() ? null : fields.get(0);
     }
 
     /**

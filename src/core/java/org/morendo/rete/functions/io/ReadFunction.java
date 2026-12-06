@@ -26,8 +26,9 @@ import org.morendo.rete.ValueType;
 import org.morendo.rete.functions.string.StringToFieldFunction;
 
 /**
- * {@code (read [<router>])}: reads a line from a file router or the terminal and returns its first
- * field converted as {@code string-to-field} does; the symbol {@code EOF} at the end.
+ * {@code (read [<router>])}: reads lines from a file router or the terminal until one has a field,
+ * and returns the first field converted as {@code string-to-field} does; the symbol {@code EOF} at
+ * the end.
  */
 public class ReadFunction implements Function {
 
@@ -42,11 +43,15 @@ public class ReadFunction implements Function {
                 params != null && params.length == 1
                         ? String.valueOf(params[0].getValue(engine, ValueType.STRING))
                         : "t";
-        String line = engine.readLine(router);
-        Object value =
-                line == null
-                        ? org.morendo.rete.Symbol.of("EOF")
-                        : StringToFieldFunction.field(line);
+        // a line without a field is skipped, as in CLIPS (a blank one gave the empty string)
+        Object value = null;
+        while (value == null) {
+            String line = engine.readLine(router);
+            value =
+                    line == null
+                            ? org.morendo.rete.Symbol.of("EOF")
+                            : StringToFieldFunction.field(line);
+        }
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, value));
         return ret;
@@ -61,7 +66,7 @@ public class ReadFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(read [<router>])\n reads the first field of the next line from a file router"
-                + " or the terminal (t); EOF at the end.";
+        return "(read [<router>])\n reads the first field of the next line that has one from"
+                + " a file router or the terminal (t); EOF at the end.";
     }
 }
