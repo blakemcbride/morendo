@@ -342,4 +342,53 @@ public class Bugs03BeanTest {
             engine.close();
         }
     }
+
+    // ---- 5.2: matching enum, char and float properties
+
+    @Test
+    public void enumCharAndFloatPropertiesMatchByValue() throws Exception {
+        Rete engine = typed(new Typed());
+        try {
+            run(engine, "(deftemplate want (slot v)) (deftemplate hit (slot v))");
+            for (String pattern :
+                    new String[] {
+                        "(typed (color RED))",
+                        "(typed (color \"RED\"))",
+                        "(typed (color RED|BLUE))",
+                        "(typed (color ~GREEN))",
+                        "(typed (letter x))",
+                        "(typed (letter \"x\"))",
+                        "(typed (ratio 0.1))",
+                        "(typed (ratio ?r&:(= ?r 0.1)))",
+                        "(typed (color ?c&:(eq ?c RED)))",
+                        "(want (v ?v)) (typed (color ?v))",
+                        "(want (v ?v)) (typed (letter ?v))",
+                        "(want (v ?v)) (typed (ratio ?v))",
+                        "(typed (ratio ?v)) (want (v ?v))",
+                    }) {
+                String rule = "(defrule r " + pattern + " => (printout t \"yes\" crlf))";
+                String facts =
+                        "(assert (want (v RED)))(assert (want (v x)))(assert (want (v 0.1)))";
+                assertEquals("yes", run(engine, facts + rule + "(fire)(undefrule r)"), pattern);
+            }
+            for (String pattern :
+                    new String[] {
+                        "(typed (color ~RED))",
+                        "(typed (letter ~x))",
+                        "(typed (ratio ~0.1))",
+                        "(typed (ratio ?r&:(> ?r 0.1)))",
+                        "(want (v ?v)) (typed (color ?v&GREEN))",
+                    }) {
+                String rule = "(defrule r " + pattern + " => (printout t \"yes\" crlf))";
+                assertEquals("", run(engine, rule + "(fire)(undefrule r)"), pattern);
+            }
+            // a fact that holds the constant is the same fact as one that holds the word
+            run(engine, "(defrule copy (typed (color ?c)) => (assert (hit (v ?c))))(fire)");
+            run(engine, "(assert (hit (v RED)))");
+            assertEquals(
+                    "1", run(engine, "(printout t (length$ (find-all-facts ((?h hit)) TRUE)))"));
+        } finally {
+            engine.close();
+        }
+    }
 }

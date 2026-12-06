@@ -138,7 +138,9 @@ that never changes while the engine runs.
 \section{Working with objects in rules}
 
 Inside a rule the slots of a shadow fact are read with the usual pattern
-syntax. To call into the object itself, bind the fact and use the Java
+syntax: an enum property matches the name of its constant, \fn{(color
+RED)}, a \fn{char} its character, and a \fn{float} the number it is
+written as, 0.1. To call into the object itself, bind the fact and use the Java
 functions:
 
 \begin{center}

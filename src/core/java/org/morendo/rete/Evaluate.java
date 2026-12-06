@@ -59,8 +59,9 @@ public class Evaluate {
      * The value two slot values are compared by, and hashed by in join and type-node indexes, so
      * that a hashed lookup finds exactly what {@link #evaluateEqual} accepts. Numbers with an
      * integral value are Longs, other numbers Doubles (1, 1.0 and an Integer from a bean are one
-     * key); TRUE and FALSE, as booleans or as text in any case, are the text TRUE and FALSE; dates
-     * are their epoch millisecond; nil and null are one key; anything else is itself.
+     * key), a float counting by its decimal text (0.1f is 0.1); TRUE and FALSE, as booleans or as
+     * text in any case, are the text TRUE and FALSE; an enum constant is its name and a char its
+     * text; dates are their epoch millisecond; nil and null are one key; anything else is itself.
      */
     public static Object key(Object value) {
         return switch (value) {
@@ -74,6 +75,9 @@ public class Evaluate {
             case String s -> s;
             case Boolean b -> b ? "TRUE" : "FALSE";
             case Number n -> numberKey(n);
+            // a bean's enum constant is the word it is written as, a char its character
+            case Enum<?> e -> key(e.name());
+            case Character c -> key(c.toString());
             case Object o when isTemporal(o) -> temporalMillis(o);
             case Object o when o.getClass().isArray() -> listKey(o);
             // a fact address is the fact, whichever object holds it (modify replaces the object
@@ -115,11 +119,19 @@ public class Evaluate {
             }
             return bd.doubleValue();
         }
-        double d = n.doubleValue();
+        double d = toDouble(n);
         if (d == Math.rint(d) && Math.abs(d) < 9.0e18) {
             return (long) d;
         }
         return d;
+    }
+
+    /**
+     * A number as a double; a float by its decimal text, or the 0.1 of a bean's float property
+     * (0.10000000149 as a double) would not be 0.1.
+     */
+    private static double toDouble(Number n) {
+        return n instanceof Float ? Double.parseDouble(n.toString()) : n.doubleValue();
     }
 
     /**
@@ -139,6 +151,8 @@ public class Evaluate {
                     new NumberKey(
                             true, new java.math.BigDecimal(f.toString()).stripTrailingZeros());
             case java.math.BigDecimal bd -> new NumberKey(bd.scale() > 0, bd.stripTrailingZeros());
+            case Enum<?> e -> Symbol.of(e.name());
+            case Character c -> Symbol.of(c.toString());
             case Number n when isIntegral(n) ->
                     new NumberKey(false, new java.math.BigDecimal(n.toString()));
             case Object[] list -> {
@@ -289,7 +303,7 @@ public class Evaluate {
         } else if (n instanceof BigInteger bi) {
             return new java.math.BigDecimal(bi);
         } else if (n instanceof Double || n instanceof Float) {
-            double d = n.doubleValue();
+            double d = toDouble(n);
             return Double.isFinite(d) ? java.math.BigDecimal.valueOf(d) : null;
         } else if (isIntegral(n)) {
             return java.math.BigDecimal.valueOf(n.longValue());
