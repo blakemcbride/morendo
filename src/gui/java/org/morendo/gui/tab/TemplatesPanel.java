@@ -63,6 +63,9 @@ public final class TemplatesPanel extends AbstractJamochaPanel
 
     private JTable templatesTable;
 
+    /** Between the table and the data: a row of the table is not a row of the data. */
+    private TableSorter sorter;
+
     private TemplatesTableModel dataModel;
 
     private JButton reloadButton;
@@ -76,7 +79,7 @@ public final class TemplatesPanel extends AbstractJamochaPanel
         setLayout(new BorderLayout());
 
         dataModel = new TemplatesTableModel();
-        TableSorter sorter = new TableSorter(new TableMap());
+        sorter = new TableSorter(new TableMap());
         ((TableMap) sorter.getModel()).setModel(dataModel);
         templatesTable = new JTable(sorter);
         sorter.addMouseListenerToHeaderInTable(templatesTable);
@@ -143,8 +146,8 @@ public final class TemplatesPanel extends AbstractJamochaPanel
                         // through the router thread, which owns the engine (not on the EDT);
                         // undeftemplate also refuses a template in use
                         for (int i = 0; i < selCols.length; ++i) {
-                            String modName = (String) dataModel.getValueAt(selCols[i], 0);
-                            String name = dataModel.getRow(selCols[i]).getTemplate().getName();
+                            String modName = (String) sorter.getValueAt(selCols[i], 0);
+                            String name = (String) sorter.getValueAt(selCols[i], 1);
                             runCommand("(undeftemplate " + modName + "::" + name + ")");
                         }
                         initTemplatesList();
@@ -263,7 +266,8 @@ public final class TemplatesPanel extends AbstractJamochaPanel
             StringBuilder buffer = new StringBuilder();
             if (templatesTable.getSelectedColumnCount() == 1
                     && templatesTable.getSelectedRow() > -1) {
-                ExtTemplate template = dataModel.getRow(templatesTable.getSelectedRow());
+                ExtTemplate template =
+                        dataModel.getRow(sorter.modelRow(templatesTable.getSelectedRow()));
                 if (template != null) {
                     buffer.append(
                             "("

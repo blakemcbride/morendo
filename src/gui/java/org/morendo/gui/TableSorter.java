@@ -224,6 +224,12 @@ public final class TableSorter extends TableMap {
         indexes[j] = tmp;
     }
 
+    /** The row of the sorted model that the table shows in the given row. */
+    public int modelRow(int tableRow) {
+        checkModel();
+        return indexes[tableRow];
+    }
+
     public Object getValueAt(int aRow, int aColumn) {
         checkModel();
         return model.getValueAt(indexes[aRow], aColumn);

@@ -55,6 +55,9 @@ public final class FunctionsPanel extends AbstractJamochaPanel
 
     private JTable functionsTable;
 
+    /** Between the table and the data: a row of the table is not a row of the data. */
+    private TableSorter sorter;
+
     private FunctionsTableModel dataModel;
 
     private StringChannel editorChannel;
@@ -66,7 +69,7 @@ public final class FunctionsPanel extends AbstractJamochaPanel
         setLayout(new BorderLayout());
 
         dataModel = new FunctionsTableModel();
-        TableSorter sorter = new TableSorter(new TableMap());
+        sorter = new TableSorter(new TableMap());
         ((TableMap) sorter.getModel()).setModel(dataModel);
         functionsTable = new JTable(sorter);
         sorter.addMouseListenerToHeaderInTable(functionsTable);
@@ -201,7 +204,8 @@ public final class FunctionsPanel extends AbstractJamochaPanel
             StringBuilder buffer = new StringBuilder();
             if (functionsTable.getSelectedColumnCount() == 1
                     && functionsTable.getSelectedRow() > -1) {
-                Function function = dataModel.getRow(functionsTable.getSelectedRow());
+                Function function =
+                        dataModel.getRow(sorter.modelRow(functionsTable.getSelectedRow()));
                 if (function != null) {
                     buffer.append(function.toPPString(null, 0));
                     buffer.append("\n");

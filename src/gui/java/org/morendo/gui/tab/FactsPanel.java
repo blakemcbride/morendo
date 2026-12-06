@@ -60,6 +60,9 @@ public final class FactsPanel extends AbstractJamochaPanel
 
     private JTable factsTable;
 
+    /** Between the table and the data: a row of the table is not a row of the data. */
+    private TableSorter sorter;
+
     private FactsTableModel dataModel;
 
     private JButton reloadButton;
@@ -73,7 +76,7 @@ public final class FactsPanel extends AbstractJamochaPanel
         setLayout(new BorderLayout());
 
         dataModel = new FactsTableModel();
-        TableSorter sorter = new TableSorter(new TableMap());
+        sorter = new TableSorter(new TableMap());
         ((TableMap) sorter.getModel()).setModel(dataModel);
         factsTable = new JTable(sorter);
         sorter.addMouseListenerToHeaderInTable(factsTable);
@@ -132,7 +135,7 @@ public final class FactsPanel extends AbstractJamochaPanel
                         // through the router thread, which owns the engine (not on the EDT)
                         StringBuilder ids = new StringBuilder();
                         for (int i = 0; i < selCols.length; ++i) {
-                            Long value = (Long) dataModel.getValueAt(selCols[i], 0);
+                            Long value = (Long) sorter.getValueAt(selCols[i], 0);
                             ids.append(' ').append(value.longValue());
                         }
                         if (ids.length() > 0) {
@@ -225,7 +228,7 @@ public final class FactsPanel extends AbstractJamochaPanel
         if (arg0.getSource() == factsTable.getSelectionModel()) {
             StringBuilder buffer = new StringBuilder();
             if (factsTable.getSelectedColumnCount() == 1 && factsTable.getSelectedRow() > -1) {
-                Fact fact = dataModel.getRow(factsTable.getSelectedRow());
+                Fact fact = dataModel.getRow(sorter.modelRow(factsTable.getSelectedRow()));
                 if (fact != null) {
                     buffer.append("f-" + fact.getFactId() + "(" + fact.getDeftemplate().getName());
                     BaseSlot[] slots = fact.getDeftemplate().getAllSlots();
