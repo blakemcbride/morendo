@@ -286,10 +286,10 @@ create\$ & (create\$ <value>+) & Builds a list. \\
 length\$, length & (length\$ <list>) & Number of elements. \\
 expand\$ & (expand\$ <list>) & Among a call's arguments, the list's fields in its place: \fn{(str-cat (expand\$ ?l))}. \\
 first\$, rest\$ & (first\$ <list>) & A list of the first element (empty for an empty list); all but the first. \\
-nth\$ & (nth\$ <index> <list>) & Element at an index. \\
+nth\$ & (nth\$ <index> <list>) & Element at an index, from 1; \fn{nil} outside the list. \\
 top, bottom & (top <n> <list>) & First or last \fn{n} elements. \\
 member\$ & (member\$ <value> <list>) & The position (from 1) of the value in the list, or \fn{FALSE}; values compare as \fn{eq} compares them. \\
-insert\$ & (insert\$ <list> <index> <value-or-list>) & Inserts at an index, from 1 to one past the end. \\
+insert\$ & (insert\$ <list> <index> <value-or-list>) & Inserts at an index, from 1; an index past the end appends. \\
 delete\$ & (delete\$ <list> <begin> <end>) & Deletes an index range. \\
 subseq\$ & (subseq\$ <list> <begin> <end>) & The elements from \fn{begin} to \fn{end} inclusive. \\
 replace\$ & (replace\$ <list> <begin> <end> <value>+) & Replaces an index range of the list (from 1) with the values; a list value is spliced in. \\

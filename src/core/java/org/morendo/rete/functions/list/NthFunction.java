@@ -27,13 +27,11 @@ public class NthFunction implements Function {
         if (params == null || params.length != 2) {
             throw new IllegalArgumentException(getName() + ": expected 2 arguments");
         }
-        // 1-based; past the end is nil, as in CLIPS (it was FALSE, and 0 threw)
+        // 1-based; before the start and past the end are nil, as in CLIPS
         int index = Lists.index(engine, params[0]);
-        if (index < 1) {
-            throw new IllegalArgumentException("nth$: the index must be 1 or more, got " + index);
-        }
         Object[] list = Lists.list(engine, params[1]);
-        Object val = index <= list.length ? list[index - 1] : org.morendo.rete.Symbol.NIL;
+        Object val =
+                index >= 1 && index <= list.length ? list[index - 1] : org.morendo.rete.Symbol.NIL;
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, val));
         return ret;

@@ -1837,7 +1837,6 @@ public class Bugs02Test {
                           (delete-member$ (create$ a "a" b) "a") crlf)
                         """));
         assertThrows(RuntimeException.class, () -> run("(insert$ (create$ a b) 0 x)"));
-        assertThrows(RuntimeException.class, () -> run("(insert$ (create$ a b) 4 x)"));
         assertThrows(RuntimeException.class, () -> run("(replace$ (create$ a b) 0 1 x)"));
     }
 

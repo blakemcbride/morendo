@@ -31,12 +31,12 @@ public class InsertValueFunction implements Function {
         }
         Object[] list = Lists.list(engine, params[0]);
         int index = Lists.index(engine, params[1]);
-        // 1 to one past the end, as in CLIPS (0 threw IndexOutOfBoundsException and an index
-        // past the end appended)
-        if (index < 1 || index > list.length + 1) {
+        // from 1; an index past the end appends, as in CLIPS 6.4
+        if (index < 1) {
             throw new IllegalArgumentException(
-                    getName() + ": index " + index + " is not between 1 and " + (list.length + 1));
+                    getName() + ": the index must be 1 or more, got " + index);
         }
+        index = Math.min(index, list.length + 1);
         List<Object> out = new ArrayList<>(java.util.Arrays.asList(list));
         // nil is a value like another (it threw NullPointerException)
         out.addAll(index - 1, Lists.values(engine, params, 2));
