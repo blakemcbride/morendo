@@ -30,11 +30,14 @@ import org.morendo.rete.Rete;
 import org.morendo.rete.TemporalFact;
 import org.morendo.rete.exception.AssertException;
 
+import woolfel.examples.model.Account;
+
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.ObjectOutputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -758,6 +761,32 @@ public class Bugs03BeanTest {
             assertThrows(RuntimeException.class, () -> run(engine, "(new woolfel.rete.No$Such)"));
         } finally {
             engine.close();
+        }
+    }
+
+    // ---- 7.9: batch-objects answered FALSE when it had asserted the objects
+
+    @Test
+    public void batchObjectsAnswersWhetherItWorked(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("accounts.ser");
+        Account account = new Account();
+        account.setFirst("ann");
+        try (ObjectOutputStream out = new ObjectOutputStream(Files.newOutputStream(file))) {
+            out.writeObject(new ArrayList<>(List.of(account)));
+        }
+        for (String function : List.of("batch-objects", "batch-static-objects")) {
+            String call = "(printout t (" + function + " \"" + file + "\"))";
+            Rete engine = new Rete();
+            try {
+                String refused = run(engine, call);
+                assertTrue(refused.contains("Account is not declared"), refused);
+                assertTrue(refused.endsWith("FALSE"), refused);
+                engine.declareObject(Account.class);
+                assertEquals("TRUE", run(engine, call));
+                assertEquals(1, engine.getObjects().size());
+            } finally {
+                engine.close();
+            }
         }
     }
 }

@@ -341,7 +341,7 @@ build & (build <string>) & Defines the constructs held in a string; \fn{FALSE} w
 load-facts & (load-facts <file>) & Reads a file of fact expressions and asserts them. \\
 load-stream & (load-stream <file>) & Like \fn{load-facts}, asserting each fact as it is read. \\
 load-graph & (load-graph <file>) & Reads \fn{Node} and \fn{Edge} facts for graph queries and returns them as a list (Chapter~\ref{ch:queries}). \\
-batch-objects & (batch-objects <file>) & Reads a serialized Java \fn{List} and asserts each object. \\
+batch-objects & (batch-objects <file>) & Reads a serialized Java \fn{List} and asserts each object, whose class must be declared. The answer is \fn{FALSE} when that fails. \\
 batch-\br{}static-\br{}objects & (batch-static-objects <file>) & The same, asserting the objects as static facts. \\
 read-command & (read-command) & Takes the next command waiting on the engine's message router from the channel that sent the running one; \fn{nil} when none waits. \\
 \bottomrule

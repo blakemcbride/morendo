@@ -99,12 +99,19 @@ public class BatchStaticObjectsFunction implements Function {
             List<Object> data = (List<Object>) ois.readObject();
             for (Object obj : data) {
                 Deftemplate templ = engine.findDeftemplate(obj.getClass());
+                if (templ == null) {
+                    throw new IllegalArgumentException(
+                            getName() + ": " + obj.getClass().getName() + " is not declared");
+                }
                 engine.assertObject(obj, templ.getName(), true, true);
             }
             if (rv != null) {
                 rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.TRUE));
             }
         } catch (Exception e) {
+            if (rv != null) {
+                rv.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
+            }
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
         }
     }
