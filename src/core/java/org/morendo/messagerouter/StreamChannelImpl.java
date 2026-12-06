@@ -30,7 +30,11 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
 
     private class StreamChannelThread extends Thread {
 
-        StreamChannelThread() {
+        /** Its own: a thread still reading the input that init() replaced keeps its parser. */
+        private final CLIPSParser parser;
+
+        StreamChannelThread(CLIPSParser parser) {
+            this.parser = parser;
             setName("morendo-stream-channel");
             setDaemon(true);
         }
@@ -42,7 +46,8 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
          * as the shell's channel does: a deffunction or template defined earlier in the stream is
          * known when the next expression is parsed, and parsing never overlaps the run. The thread
          * ends with the input (at the end it looped without pause, at full CPU) or when the channel
-         * is closed.
+         * is closed. After an error it goes on behind the broken expression (it used to drop what
+         * was buffered, and ran the tail of the expression cut there as a command).
          */
         @Override
         public void run() {
@@ -56,19 +61,15 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
                     router.enqueueCommandAndWait(command, getChannelId());
                 } catch (InterruptedException e) {
                     return;
-                } catch (ParseException e) {
+                } catch (ParseException | TokenMgrError e) {
                     router.postMessageEvent(
                             new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
-                    parser.ReInit(reader);
-                } catch (TokenMgrError e) {
-                    router.postMessageEvent(
-                            new MessageEvent(MessageEvent.Type.PARSE_ERROR, e, getChannelId()));
-                    parser.ReInit(reader);
+                    parser.recover();
                 } catch (RuntimeException | StackOverflowError e) {
                     // an error in the parser's actions, a number too large to hold for one,
                     // ended this thread, and with it the channel and the GUI's shell
                     postParseFailure(e);
-                    parser.ReInit(reader);
+                    parser.recover();
                 }
             }
         }
@@ -85,8 +86,8 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
     public void init(Reader reader) {
         this.reader = reader;
         streamChannelThread.setStopped();
-        streamChannelThread = new StreamChannelThread();
-        parser.ReInit(reader);
+        this.parser = new CLIPSParser(router.getReteEngine(), reader);
+        streamChannelThread = new StreamChannelThread(this.parser);
         streamChannelThread.start();
     }
 
@@ -107,7 +108,7 @@ class StreamChannelImpl extends AbstractCommunicationChannel implements StreamCh
     public StreamChannelImpl(String channelId, MessageRouter router, InterestType interest) {
         super(channelId, router, interest);
         this.parser = new CLIPSParser(router.getReteEngine(), (Reader) null);
-        streamChannelThread = new StreamChannelThread();
+        streamChannelThread = new StreamChannelThread(this.parser);
     }
 
     public void executeCommand(String commandString) {

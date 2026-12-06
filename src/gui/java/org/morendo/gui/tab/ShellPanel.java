@@ -131,7 +131,7 @@ public final class ShellPanel extends AbstractJamochaPanel
     private StreamChannel channel;
 
     /** The Writer we use to write to the channel via a PipedIn(Out)putStream. */
-    private Writer outWriter;
+    private volatile Writer outWriter;
 
     /** A Buffer for the last command, that wasn't send to the engine in total. */
     private StringBuilder lastIncompleteCommand = new StringBuilder();
@@ -177,15 +177,7 @@ public final class ShellPanel extends AbstractJamochaPanel
         add(clearButtonPanel, BorderLayout.PAGE_END);
 
         // initialize the channel to the engine
-        PipedOutputStream outStream = new PipedOutputStream();
-        PipedInputStream inStream = new PipedInputStream();
-        outWriter = new PrintWriter(outStream);
-        try {
-            inStream.connect(outStream);
-        } catch (IOException e) {
-            throw new IllegalStateException("cannot connect the shell pipe", e);
-        }
-        channel = gui.getEngine().getMessageRouter().openChannel("JamochaGui", inStream);
+        channel = gui.getEngine().getMessageRouter().openChannel("JamochaGui", openPipe());
 
         printStartMessage();
         printPrompt();
@@ -296,6 +288,32 @@ public final class ShellPanel extends AbstractJamochaPanel
         cursorPosition--;
     }
 
+    /** Connects outWriter to a new pipe and returns the end the channel reads. */
+    private PipedInputStream openPipe() {
+        PipedOutputStream outStream = new PipedOutputStream();
+        try {
+            PipedInputStream inStream = new PipedInputStream(outStream);
+            outWriter = new PrintWriter(outStream);
+            return inStream;
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot connect the shell pipe", e);
+        }
+    }
+
+    /**
+     * After a parse error the prompt takes a new command: the channel would read on to the end of
+     * the broken one, which the user will not type.
+     */
+    private void startOver() {
+        Writer old = outWriter;
+        channel.init(openPipe());
+        try {
+            old.close();
+        } catch (IOException e) {
+            // nothing reads it any more
+        }
+    }
+
     /** Removes a Character on the right side (below) of the Cursor. */
     private synchronized void removeCharRight() {
         outputArea.replaceRange("", cursorPosition, cursorPosition + 1);
@@ -329,6 +347,7 @@ public final class ShellPanel extends AbstractJamochaPanel
                     public void run() {
                         List<MessageEvent> msgEvents = new ArrayList<>();
                         boolean printPrompt = false;
+                        boolean parseError = false;
 
                         while (running) {
                             channel.fillEventList(msgEvents);
@@ -341,6 +360,8 @@ public final class ShellPanel extends AbstractJamochaPanel
                                             || event.getType() == MessageEvent.Type.RESULT) {
 
                                         printPrompt = true;
+                                        parseError |=
+                                                event.getType() == MessageEvent.Type.PARSE_ERROR;
                                         lastIncompleteCommand = new StringBuilder();
                                     }
                                     if (event.getType() == MessageEvent.Type.ERROR
@@ -388,7 +409,9 @@ public final class ShellPanel extends AbstractJamochaPanel
                                 msgEvents.clear();
                                 final String text = buffer.toString().trim();
                                 final boolean prompt = printPrompt;
+                                final boolean again = parseError;
                                 printPrompt = false;
+                                parseError = false;
                                 // Swing components only change on the EDT
                                 try {
                                     javax.swing.SwingUtilities.invokeAndWait(
@@ -398,6 +421,9 @@ public final class ShellPanel extends AbstractJamochaPanel
                                                 // Only output a line if there is something
                                                 if (!text.isEmpty()) {
                                                     printMessage(text, true);
+                                                }
+                                                if (again) {
+                                                    startOver();
                                                 }
                                                 if (prompt) {
                                                     printPrompt();

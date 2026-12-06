@@ -19,6 +19,7 @@ import java.io.ByteArrayInputStream;
 import java.io.PipedReader;
 import java.io.PipedWriter;
 import java.io.Reader;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -1111,6 +1112,61 @@ public class Bugs03Test {
                 engine.close();
                 Files.deleteIfExists(file);
             }
+        }
+    }
+
+    // ---- 7.3: a stream channel goes on behind a broken expression, with nothing lost or cut
+
+    @Test
+    public void streamChannelGoesOnBehindABrokenExpression() throws Exception {
+        StringBuilder text = new StringBuilder("(deffunction hit (?n) (printout t ?n \" \"))\n");
+        text.append("(defrule bad (& ) =>\n");
+        for (int i = 0; i < 300; i++) {
+            text.append("  (if (eq 1 2) then (printout t \"DELETED ").append(i).append("\"))\n");
+        }
+        text.append(")\n(hit 1)\n(hit &) \" (hit 9)\" (hit (+ 1 1)) (hit (assert)) (hit 3)\n");
+        text.append("(printout t end)");
+        Rete engine = new Rete();
+        try {
+            StreamChannel channel =
+                    engine.getMessageRouter()
+                            .openChannel("bugs03-broken", new StringReader(text.toString()));
+            StringBuilder printed = new StringBuilder();
+            List<String> errors = new ArrayList<>();
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (!printed.toString().contains("end") && System.currentTimeMillis() < deadline) {
+                List<MessageEvent> events = new ArrayList<>();
+                channel.fillEventList(events);
+                for (MessageEvent event : events) {
+                    if (event.getType() == MessageEvent.Type.ENGINE) {
+                        printed.append(event.getMessage());
+                    } else if (event.getType() == MessageEvent.Type.PARSE_ERROR) {
+                        errors.add(String.valueOf(event.getMessage()));
+                    }
+                }
+                Thread.sleep(5);
+            }
+            assertEquals("1 2 3 end", printed.toString());
+            assertEquals(3, errors.size(), errors.toString());
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void streamChannelTakesNewInputWhileItSkips() throws Exception {
+        Rete engine = new Rete();
+        try (PipedWriter input = new PipedWriter();
+                PipedReader reader = new PipedReader(input)) {
+            StreamChannel channel =
+                    engine.getMessageRouter().openChannel("bugs03-again", (Reader) reader);
+            input.write("(defrule r (a (x >> (b\n");
+            input.flush();
+            awaitEvent(channel, MessageEvent.Type.PARSE_ERROR);
+            channel.init(new StringReader("(+ 1 2)\n"));
+            assertEquals("3", awaitEvent(channel, MessageEvent.Type.RESULT));
+        } finally {
+            engine.close();
         }
     }
 }
