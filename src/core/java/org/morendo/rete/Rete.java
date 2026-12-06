@@ -322,10 +322,10 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.templates.clear();
     }
 
-    /** Method will clear the engine of all rules, facts and objects. */
     /**
      * Registers code to run when the engine is closed, for example to end an application when
-     * (exit) is evaluated.
+     * (exit) is evaluated. The hooks run in the order they were added; an exception of one is
+     * logged.
      */
     public void addCloseHook(Runnable hook) {
         this.closeHooks.add(hook);
@@ -409,7 +409,12 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         this.workingMem.getStaticFacts().clear();
         this.router.shutdown();
         for (Runnable hook : this.closeHooks) {
-            hook.run();
+            try {
+                hook.run();
+            } catch (RuntimeException e) {
+                // the hooks after it run all the same
+                log.error("a close hook failed: " + e, e);
+            }
         }
     }
 

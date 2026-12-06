@@ -839,4 +839,19 @@ public class Bugs03BeanTest {
             engine.close();
         }
     }
+
+    @Test
+    public void aCloseHookThatFailsDoesNotStopTheOthers() {
+        Rete engine = new Rete();
+        List<String> ran = new ArrayList<>();
+        engine.addCloseHook(() -> ran.add("one"));
+        engine.addCloseHook(
+                () -> {
+                    throw new IllegalStateException("two");
+                });
+        engine.addCloseHook(() -> ran.add("three"));
+        engine.close();
+        assertEquals(List.of("one", "three"), ran);
+        assertTrue(engine.isClosed());
+    }
 }
