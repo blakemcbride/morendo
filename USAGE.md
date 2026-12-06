@@ -45,7 +45,8 @@ with `(reset)` and `(fire)` runs the same way every time it is loaded.
 
 ## Embedding the engine in Java
 
-Only `morendo-core` and Log4j are needed on the class path. An engine is driven from one thread at
+Only `morendo-core` and Log4j are needed on the class path (see
+[Which jars you need](#which-jars-you-need)). An engine is driven from one thread at
 a time; a program serving many threads gives each its own engine or uses the service module's
 pool.
 
@@ -68,6 +69,29 @@ Rules match the bean's properties by name, `(Order (total ?t&:(> ?t 100)))`, and
 listeners, temporal facts, writing functions in Java, driving the engine through its message
 router, and the service module, which pools engines per rule application from a JSON
 configuration (`samples/configuration/`).
+
+## Which jars you need
+
+`./bld jar` puts the Morendo jars in `target/`, named `morendo-<module>-<version>.jar`; the
+third-party jars are in `libs/` after a build. To embed the engine you need three:
+
+- `morendo-core`
+- `log4j-api`
+- `log4j-core` (without it the engine runs, but Log4j prints an error at startup that it found no
+  logging provider)
+
+Add these to them only for the feature you use:
+
+| For | Morendo jars | Third-party jars |
+|---|---|---|
+| The shell or the GUI (`org.morendo.Morendo`) | `morendo-shell`, `morendo-gui` | `jline` |
+| The network viewer (`view`) in your own program | `morendo-gui` | none |
+| The rule service, engine pool and servlets | `morendo-service` | `jackson-core`, `jackson-databind`, `jackson-annotations`; `jakarta.servlet-api` for the servlets, normally supplied by the servlet container |
+| JMS messaging | `morendo-messaging` | `jakarta.jms-api` and your JMS provider's client |
+| The sample bean classes | `morendo-examples` | none |
+
+`jspecify` (annotations only) is not needed at run time, and the `junit` jar and everything in
+`libs/tools` are only for building and testing.
 
 ## Where to look next
 
