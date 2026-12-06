@@ -1599,4 +1599,27 @@ public class Bugs03Test {
                 RuntimeException.class, () -> run(facts + "(printout t (fact-slot-value 2 zz))"));
         assertEquals("FALSE", run(facts + "(printout t (fact-slot-value 99 x))"));
     }
+
+    // ---- 3.9: a deffacts uses the templates of its facts
+
+    @Test
+    public void templateOfADeffactsIsInUse() {
+        assertEquals(
+                "Cannot undefine deftemplate a while it is in use.|FALSE|"
+                        + "Cannot redefine deftemplate a while it is in use.|1|TRUE",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (deftemplate b (slot y))
+                        (deffacts d (a (x 1)))
+                        (printout t (undeftemplate a) crlf)
+                        (undeftemplate *)
+                        (deftemplate a (slot z))
+                        (reset)
+                        (do-for-all-facts ((?f a)) TRUE (printout t ?f:x crlf))
+                        (undeffacts d)
+                        (reset)
+                        (printout t (undeftemplate a) crlf)
+                        """));
+    }
 }

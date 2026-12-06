@@ -100,7 +100,7 @@ spool & (spool <name> <file>), (spool off <name>) & Copies engine output to a fi
 system & (system <value>+) & Runs the arguments, joined with spaces, as a command of the operating system's shell; prints its output and returns the exit code. \\
 undeffacts & (undeffacts <name>|*) & Removes a deffacts, or with \fn{*} all of the focus module; facts already asserted stay. Here and in \fn{ppdeffacts} a bare name is looked up in the focus module, \fn{M::name} in module \fn{M}. \\
 undefrule & (undefrule <name>|*) & Removes a rule, or with \fn{*} every rule of the focus module. A rule name, here and in \fn{ppdefrule}, \fn{refresh} and \fn{rule-matches}, is looked up in the focus module; \fn{M::name} names a rule of module \fn{M}. \\
-undeftemplate & (undeftemplate <name>|*) & Removes a template that no rule or fact uses, or with \fn{*} all such templates of the focus module. \\
+undeftemplate & (undeftemplate <name>|*) & Removes a template that no fact, rule, query or deffacts uses, or with \fn{*} all such templates of the focus module. \\
 unprofile & (unprofile <what>+) & Turns profiling off (same words as \fn{profile}). \\
 usage & (usage <function>) & Prints a function's usage string. \\
 version & (version) & Prints the engine version. \\

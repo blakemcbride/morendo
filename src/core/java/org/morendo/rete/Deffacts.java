@@ -55,16 +55,28 @@ public final class Deffacts {
 
     /** The template of an entry, found from the deffacts' module (it was the focus at reset). */
     public Deftemplate templateOf(Rete engine, ValueParam[] entry) {
-        String template = entry[0].getStringValue();
-        Template tmpl =
-                this.module != null
-                        ? engine.findTemplate(template, this.module)
-                        : engine.findTemplate(template);
-        if (!(tmpl instanceof Deftemplate dt)) {
+        if (!(findTemplate(engine, entry) instanceof Deftemplate dt)) {
             throw new IllegalArgumentException(
-                    "deffacts " + this.name + ": unknown template " + template);
+                    "deffacts " + this.name + ": unknown template " + entry[0].getStringValue());
         }
         return dt;
+    }
+
+    private Template findTemplate(Rete engine, ValueParam[] entry) {
+        String template = entry[0].getStringValue();
+        return this.module != null
+                ? engine.findTemplate(template, this.module)
+                : engine.findTemplate(template);
+    }
+
+    /** Whether one of the facts is of the template. */
+    boolean uses(Rete engine, Template template) {
+        for (ValueParam[] entry : this.facts) {
+            if (findTemplate(engine, entry) == template) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public String getComment() {

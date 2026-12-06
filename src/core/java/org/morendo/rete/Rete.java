@@ -1641,6 +1641,13 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 }
             }
         }
+        for (Module mod : this.workingMem.getModules()) {
+            for (Deffacts deffacts : mod.getAllDeffacts()) {
+                if (deffacts.uses(this, template)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
