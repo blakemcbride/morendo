@@ -74,7 +74,7 @@ public final class TemplateUsage {
                     "load-measure",
                     "load-measure-group");
 
-    /** Slot names of a temporal fact that are not slots of its template. */
+    /** Names in an assert-temporal that are not slots of the fact's template. */
     private static final Set<String> TEMPORAL =
             Set.of(
                     TemporalFact.EFFECTIVE,
@@ -184,7 +184,7 @@ public final class TemplateUsage {
     }
 
     private void add(String name, String slot) {
-        if (name != null && slot != null && !TEMPORAL.contains(slot)) {
+        if (name != null && slot != null) {
             this.slots.computeIfAbsent(name, key -> new LinkedHashSet<>()).add(slot);
         }
     }
@@ -205,7 +205,7 @@ public final class TemplateUsage {
             conditions(query.getConditions(), new HashMap<>(facts));
         } else if (item instanceof Deffacts deffacts) {
             for (ValueParam[] entry : deffacts.getFacts()) {
-                fact(entry[0], entry[1], facts);
+                fact(entry[0], entry[1], facts, false);
             }
         } else if (item instanceof DeffunctionFunction function) {
             collect(function.getFunction(), new HashMap<>(facts));
@@ -247,7 +247,7 @@ public final class TemplateUsage {
         }
         if ("assert".equals(name) || "assert-temporal".equals(name)) {
             for (int i = 0; i + 1 < params.length; i += 2) {
-                fact(params[i], params[i + 1], facts);
+                fact(params[i], params[i + 1], facts, "assert-temporal".equals(name));
             }
         } else if (("modify".equals(name) || "duplicate".equals(name))
                 && params.length > 0
@@ -279,8 +279,14 @@ public final class TemplateUsage {
         }
     }
 
-    /** A fact as assert and deffacts hold it: its template's name and its slots. */
-    private void fact(Object name, Object slotList, Map<String, List<String>> facts) {
+    /**
+     * A fact as assert and deffacts hold it: its template's name and its slots.
+     *
+     * @param temporal the fact of an assert-temporal, where the temporal names are not slots (they
+     *     were left out everywhere, so a slot named source was missing from its template)
+     */
+    private void fact(
+            Object name, Object slotList, Map<String, List<String>> facts, boolean temporal) {
         if (!(name instanceof ValueParam template) || template.getValue() == null) {
             return;
         }
@@ -289,7 +295,9 @@ public final class TemplateUsage {
         if (slotList instanceof ValueParam list && list.getValue() instanceof Object[] given) {
             for (Object each : given) {
                 if (each instanceof Slot slot) {
-                    add(factName, slot.getName());
+                    if (!temporal || !TEMPORAL.contains(slot.getName())) {
+                        add(factName, slot.getName());
+                    }
                     collect(slot.getValue(), facts);
                 }
             }

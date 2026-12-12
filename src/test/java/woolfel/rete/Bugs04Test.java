@@ -173,4 +173,27 @@ public class Bugs04Test {
                                 """)
                         .contains("?v"));
     }
+
+    // ---- 4.1: a derived template has the slots named like a temporal fact's attributes
+
+    @Test
+    public void aDerivedTemplateHasASlotNamedSource() {
+        RuleBase base =
+                new RuleBase()
+                        .eval(
+                                """
+                                (defrule r (msg (source ?s) (text ?t)) =>
+                                  (assert (note (validity ?s) (service-type ?t)))
+                                  (assert-temporal (tick (n 1) (source x) (validity 5))))
+                                """)
+                        .deriveTemplates();
+        String templates = base.derivedTemplates();
+        assertTrue(templates.contains("(deftemplate msg (slot source) (slot text))"), templates);
+        assertTrue(
+                templates.contains("(deftemplate note (slot validity) (slot service-type))"),
+                templates);
+        // in an assert-temporal the names are the fact's attributes, not slots
+        assertTrue(templates.contains("(deftemplate tick (slot n))"), templates);
+        base.newEngine().close();
+    }
 }
