@@ -174,6 +174,44 @@ public class DerivedTemplatesTest {
     }
 
     @Test
+    public void aCopyIsExtendedWithoutChangingTheBase() throws Exception {
+        RuleBase base =
+                new RuleBase()
+                        .eval(
+                                "(defrule a (orders (order_id ?id)) => (assert (seen (order_id"
+                                        + " ?id))))")
+                        .deriveTemplates();
+        RuleBase own =
+                base.copy()
+                        .eval(
+                                "(defrule b (orders (amount ?a)) (seen (order_id ?id))"
+                                        + " => (assert (big (amount ?a))))");
+        assertEquals(
+                "(deftemplate orders (slot order_id))\n(deftemplate seen (slot order_id))\n",
+                base.derivedTemplates());
+        assertEquals(
+                "(deftemplate orders (slot order_id) (slot amount))\n"
+                        + "(deftemplate seen (slot order_id))\n"
+                        + "(deftemplate big (slot amount))\n",
+                own.derivedTemplates());
+        Rete engine = own.newEngine();
+        try {
+            engine.assertFact("orders", Map.of("order_id", 1, "amount", 9));
+            assertEquals(2, engine.fire());
+            assertEquals(1, engine.getFactValues("big").size());
+        } finally {
+            engine.close();
+        }
+        Rete plain = base.newEngine();
+        try {
+            assertEquals(List.of("order_id"), plain.getSlotNames("orders"));
+            assertNull(plain.findTemplate("big"));
+        } finally {
+            plain.close();
+        }
+    }
+
+    @Test
     public void withoutTheCallAnUnknownTemplateIsStillAnError() {
         RuleBase base = new RuleBase().eval("(defrule a (orders (order_id ?id)) => )");
         assertEquals("", base.derivedTemplates());

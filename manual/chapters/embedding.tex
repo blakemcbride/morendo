@@ -214,7 +214,9 @@ check the base.
 
 A \fn{RuleBase} is safe to share between threads, and any number of
 threads may call \fn{newEngine()} at the same time; adding a step later
-affects only engines created after it. Rebuilding an engine this way is
+affects only engines created after it. \fn{copy()} answers a rule
+base that starts with the same steps and is then extended on its own,
+for a use that adds rules to a common base. Rebuilding an engine this way is
 fast because the parsing and compiling are the only work: a base of 500
 rules and 1{,}000 facts produces a new engine in about 6 ms once the JVM
 has warmed up. Only the first engine in a JVM is noticeably slower.

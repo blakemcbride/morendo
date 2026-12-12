@@ -107,6 +107,18 @@ public final class RuleBase {
     }
 
     /**
+     * A rule base that starts with this one's steps, and derives templates if this one does. Steps
+     * added to either afterwards are not seen by the other, so a common base can be extended for
+     * one use, with rules of its own, and left as it is for the rest.
+     */
+    public synchronized RuleBase copy() {
+        RuleBase copy = new RuleBase();
+        copy.steps = this.steps;
+        copy.derive = this.derive == null ? null : this.derive.clone();
+        return copy;
+    }
+
+    /**
      * Has every new engine start with a template for each fact name the base's CLIPS sources use
      * and nothing defines, so that a rule base needs no {@code deftemplate}. Such a template has a
      * single-field slot for every slot the sources mention for that name, in any of them: in
