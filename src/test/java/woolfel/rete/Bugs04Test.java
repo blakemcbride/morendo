@@ -445,4 +445,26 @@ public class Bugs04Test {
                         (printout t "|" (fact-index (nth$ 1 (find-fact ((?f a b)) TRUE))) crlf)
                         """));
     }
+
+    // ---- 2.2: break outside a loop
+
+    @Test
+    public void breakOutsideALoopIsAnError() {
+        assertTrue(
+                error("(deffunction f8 () (break) 5) (f8)")
+                        .contains("break: not inside a loop, in the function f8"));
+        assertTrue(error("(progn (break) 5)").contains("break: not inside a loop"));
+        assertTrue(error("(return 5)").contains("return: not inside a function"));
+        // inside a loop, and a return through a loop, as before
+        assertEquals(
+                "1 2 7",
+                run(
+                        """
+                        (deffunction g () (loop-for-count (?i 1 5) do
+                            (if (> ?i 2) then (break)) (printout t ?i " ")) 7)
+                        (deffunction h () (while TRUE do (return 7)) 8)
+                        (printout t (g) crlf)
+                        (if (neq (h) 7) then (printout t "wrong" crlf))
+                        """));
+    }
 }

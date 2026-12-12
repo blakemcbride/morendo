@@ -18,7 +18,14 @@ public final class ControlFlow extends RuntimeException {
     private final transient Object value;
 
     public ControlFlow(Kind kind, Object value) {
-        super(kind.name(), null, false, false);
+        // the message is what the shell prints when nothing catches the statement (it was BREAK)
+        super(
+                kind == Kind.BREAK
+                        ? "break: not inside a loop"
+                        : "return: not inside a function or a rule",
+                null,
+                false,
+                false);
         this.kind = kind;
         this.value = value;
     }

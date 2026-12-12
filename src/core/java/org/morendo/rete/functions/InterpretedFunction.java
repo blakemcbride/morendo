@@ -141,7 +141,13 @@ public class InterpretedFunction implements Function, Scope {
                                             .executeFunction(engine, this.functionParams[idx]);
                 }
             } catch (org.morendo.rete.functions.control.ControlFlow flow) {
-                // (return <value>) leaves the body with the value; (break) leaves it with nothing
+                if (!flow.isReturn()) {
+                    // a break no loop of this function caught: an error, as CLIPS has it (the
+                    // function ended there and answered nothing)
+                    throw new IllegalStateException(
+                            "break: not inside a loop, in the function " + getName());
+                }
+                // (return <value>) leaves the body with the value
                 ret = new DefaultReturnVector();
                 ret.addReturnValue(new DefaultReturnValue(ValueType.OBJECT, flow.getValue()));
             } finally {
