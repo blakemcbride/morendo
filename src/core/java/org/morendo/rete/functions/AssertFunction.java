@@ -91,7 +91,9 @@ public class AssertFunction implements RuleFunction {
     private String assertOne(Rete engine, Parameter name, Parameter slots) {
         Deftemplate tmpl = (Deftemplate) engine.findTemplate(name.getStringValue());
         if (tmpl == null) {
-            return "false\nUnknown template: " + name.getStringValue();
+            // an error, as for an unknown slot: it used to be the call's value, which nothing
+            // printed and which counted as true
+            throw new IllegalArgumentException("Unknown template: " + name.getStringValue());
         }
         return assertFact(engine, (Deffact) tmpl.createFact((Object[]) slots.getValue(), -1));
     }
@@ -106,7 +108,7 @@ public class AssertFunction implements RuleFunction {
             // a fact id still -1 means the fact was not asserted (a duplicate): "false"
             return fact.getFactId() > 0 ? String.valueOf(fact.getFactId()) : "false";
         } catch (AssertException e) {
-            return "false\n" + e.getMessage();
+            throw new IllegalStateException(e.getMessage(), e);
         }
     }
 
