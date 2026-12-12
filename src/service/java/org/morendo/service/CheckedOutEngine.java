@@ -54,12 +54,13 @@ public final class CheckedOutEngine {
 
     private final Settings settings;
 
-    /** The strategy, what is watched and the open files. */
+    /** The strategy, what is watched, what is profiled and the open files. */
     private record Settings(
             Strategy strategy,
             boolean activations,
             boolean facts,
             boolean rules,
+            boolean[] profiled,
             Set<String> routers) {
 
         static Settings of(Rete engine) {
@@ -69,6 +70,13 @@ public final class CheckedOutEngine {
                     memory.getAgenda().watch(),
                     memory.watchFact(),
                     memory.watchRules(),
+                    new boolean[] {
+                        memory.profileAssert(),
+                        memory.profileFire(),
+                        memory.profileRetract(),
+                        memory.getAgenda().profileAdd(),
+                        memory.getAgenda().profileRemove()
+                    },
                     engine.getRouters());
         }
 
@@ -80,6 +88,12 @@ public final class CheckedOutEngine {
             memory.getAgenda().setWatch(this.activations);
             memory.setWatchFact(this.facts);
             memory.setWatchRules(this.rules);
+            // what (profile ...) timed: it stayed on for every later request
+            memory.setProfileAssert(this.profiled[0]);
+            memory.setProfileFire(this.profiled[1]);
+            memory.setProfileRetract(this.profiled[2]);
+            memory.getAgenda().setProfileAdd(this.profiled[3]);
+            memory.getAgenda().setProfileRemove(this.profiled[4]);
             for (String router : engine.getRouters()) {
                 if (!this.routers.contains(router)) {
                     engine.closeRouter(router);

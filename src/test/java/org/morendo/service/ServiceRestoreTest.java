@@ -665,7 +665,20 @@ public class ServiceRestoreTest {
                         engine,
                         "(set-strategy breadth) (watch all) (open \"" + file + "\" log \"w\")");
                 load(engine, "(printout log \"line\")");
+                // Bugs-04 6.2: profiling ends with the request too
+                load(engine, "(profile all)");
                 ctx.close();
+                assertEquals(
+                        "false false false false false",
+                        engine.getWorkingMemory().profileAssert()
+                                + " "
+                                + engine.getWorkingMemory().profileFire()
+                                + " "
+                                + engine.getWorkingMemory().profileRetract()
+                                + " "
+                                + engine.getWorkingMemory().getAgenda().profileAdd()
+                                + " "
+                                + engine.getWorkingMemory().getAgenda().profileRemove());
                 assertEquals("line", Files.readString(file));
                 assertEquals("3 r2|r1", request(service, engine));
             }
