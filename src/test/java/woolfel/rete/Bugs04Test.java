@@ -627,4 +627,25 @@ public class Bugs04Test {
             engine.close();
         }
     }
+
+    // ---- 5.4: loading into a closed engine
+
+    @Test
+    public void aClosedEngineSaysSo(@TempDir Path dir) throws Exception {
+        Rete engine = new Rete();
+        engine.close();
+        Path file = dir.resolve("r.clp");
+        Files.writeString(file, "(deftemplate p (slot a))");
+        for (org.junit.jupiter.api.function.Executable load :
+                List.<org.junit.jupiter.api.function.Executable>of(
+                        () -> engine.build("(deftemplate p (slot a))"),
+                        () -> engine.loadRuleset(file.toString()),
+                        () ->
+                                engine.loadRuleset(
+                                        new java.io.ByteArrayInputStream(new byte[] {'(', ')'})))) {
+            assertEquals(
+                    "the engine is closed",
+                    assertThrows(IllegalStateException.class, load).getMessage());
+        }
+    }
 }

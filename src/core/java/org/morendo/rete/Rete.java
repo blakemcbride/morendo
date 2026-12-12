@@ -452,6 +452,17 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     /**
+     * A closed engine has no functions left: loading into it failed with a NullPointerException.
+     *
+     * @throws IllegalStateException when the engine was closed
+     */
+    private void requireOpen() {
+        if (this.closed) {
+            throw new IllegalStateException("the engine is closed");
+        }
+    }
+
+    /**
      * Releases the engine: clears working memory and registries, stops the router, runs the close
      * hooks.
      */
@@ -1237,6 +1248,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @return whether the file was read and everything in it parsed and ran
      */
     public boolean loadRuleset(String filename) {
+        requireOpen();
         BatchFunction bf = (BatchFunction) findFunction(BatchFunction.BATCH);
         Parameter[] params = new Parameter[] {new ValueParam(ValueType.STRING, filename)};
         ReturnVector result = bf.executeFunction(this, params);
@@ -1254,6 +1266,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         if (ins == null) {
             return false;
         }
+        requireOpen();
         BatchFunction bf = (BatchFunction) findFunction(BatchFunction.BATCH);
         return bf.parse(this, ins, null);
     }
@@ -1296,6 +1309,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      *     the engine's output) or it holds anything else
      */
     public boolean build(String text) {
+        requireOpen();
         Function f = this.findFunction(BuildFunction.BUILD);
         ValueParam p = new ValueParam(ValueType.STRING, text);
         Parameter[] params = new Parameter[] {p};
