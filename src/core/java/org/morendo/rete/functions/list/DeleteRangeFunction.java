@@ -27,7 +27,7 @@ public class DeleteRangeFunction implements Function {
         }
         // (delete$ <list> <begin> <end>): 1-based, both ends inclusive; the indexes may be
         // computed (they used to be read only from literals and variables)
-        Object[] list = Lists.list(engine, params[0]);
+        Object[] list = Lists.list(engine, params[0], getName());
         int begin = Lists.index(engine, params[1]);
         int end = Lists.index(engine, params[2]);
         if (begin < 1 || end < begin || end > list.length) {

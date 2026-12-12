@@ -24,8 +24,8 @@ public class SubsetpFunction implements Function {
         }
         // both lists through the engine (a variable as the second argument cast the first to a
         // variable: ClassCastException), compared as eq compares
-        Object[] subset = Lists.list(engine, params[0]);
-        Object[] set = Lists.list(engine, params[1]);
+        Object[] subset = Lists.list(engine, params[0], getName());
+        Object[] set = Lists.list(engine, params[1], getName());
         Boolean result = Boolean.TRUE;
         for (Object check : subset) {
             boolean found = false;

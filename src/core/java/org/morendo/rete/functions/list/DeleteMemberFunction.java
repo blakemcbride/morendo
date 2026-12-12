@@ -40,7 +40,8 @@ public class DeleteMemberFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Object[] result = new Object[0];
         if (params != null && params.length >= 2) {
-            List<Object> out = new ArrayList<>(Arrays.asList(Lists.list(engine, params[0])));
+            List<Object> out =
+                    new ArrayList<>(Arrays.asList(Lists.list(engine, params[0], getName())));
             // a value that is a list goes where its fields stand one after the other, as in
             // CLIPS (each of its fields went)
             List<Object[]> drop = new ArrayList<>();

@@ -29,7 +29,7 @@ import java.math.RoundingMode;
 
 /**
  * {@code (integer <number>)} truncates to an integer; {@code (float <number>)} makes a floating
- * point value. A string holding a number is accepted; anything else answers {@code false}.
+ * point value. A string holding a number is accepted; anything else is an error.
  */
 public final class NumberConversionFunction implements Function {
 
@@ -56,7 +56,11 @@ public final class NumberConversionFunction implements Function {
                 try {
                     number = new BigDecimal(value.toString().trim());
                 } catch (NumberFormatException e) {
-                    number = null;
+                    // (integer abc) answered FALSE
+                    throw new IllegalArgumentException(
+                            getName()
+                                    + ": expected a number or a string holding one, got "
+                                    + org.morendo.rete.ConversionUtils.formatSlot(value));
                 }
             }
             if (number != null) {

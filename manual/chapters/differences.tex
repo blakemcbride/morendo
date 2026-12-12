@@ -65,6 +65,13 @@ or behaves differently. It is written against \Morendo\ \version.
   matches a fact or Java bean holding \fn{"iceman"}; \fn{eq} and
   \fn{neq} tell them apart. Numbers compare numerically, so \fn{(eq 1
   1.0)} and \fn{(= 1 1.0)} are both true.
+\item Argument types are looser in two places. Arithmetic and the
+  numeric comparisons take a string that holds a number,
+  \fn{(+ "3" 5)} is 8, and \fn{integer} and \fn{float} convert one. The
+  string functions take a number as its text, \fn{(str-length 123)} is
+  3, and \fn{length\$} of a string or symbol is its number of characters.
+  Everything else is checked as in CLIPS: the argument counts, a list
+  where a list is expected, a number where one is.
 \item \fn{(random)} with no bounds returns a double in $[0,1)$; \fn{time}
   returns milliseconds, like \fn{ms-time}.
 \item \fn{read} consumes a whole line and returns its first field;

@@ -42,7 +42,7 @@ public class ReplaceFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Object[] result = new Object[0];
         if (params != null && params.length >= 4) {
-            Object[] list = Lists.list(engine, params[0]);
+            Object[] list = Lists.list(engine, params[0], getName());
             int begin = Lists.index(engine, params[1]);
             int end = Lists.index(engine, params[2]);
             // a range of the list, as in CLIPS (0 and a range past the end were taken)

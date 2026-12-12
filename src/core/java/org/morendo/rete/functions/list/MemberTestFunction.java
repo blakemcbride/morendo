@@ -28,7 +28,7 @@ public class MemberTestFunction implements Function {
         // the 1-based position of the first match, or FALSE, as in CLIPS (it was TRUE). Several
         // fields, a list, are looked for as a sequence: the answer is its first and last position
         Object[] fields = Lists.list(engine, params[0]);
-        List<Object> list = Arrays.asList(Lists.list(engine, params[1]));
+        List<Object> list = Arrays.asList(Lists.list(engine, params[1], getName()));
         DefaultReturnValue result = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
         for (int idx = 0; idx < list.size(); idx++) {
             if (Lists.startsAt(list, idx, fields)) {

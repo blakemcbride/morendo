@@ -43,6 +43,7 @@ public class SubStringFunction implements Function {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         String sub = null;
+        org.morendo.rete.functions.Arguments.exactly(params, 3, getName());
         if (params != null && params.length == 3) {
             Object begin = params[0].getValue(engine, ValueType.BIG_DECIMAL);
             Object end = params[1].getValue(engine, ValueType.BIG_DECIMAL);
@@ -62,6 +63,10 @@ public class SubStringFunction implements Function {
                                         text.offsetByCodePoints(0, from),
                                         text.offsetByCodePoints(0, to))
                                 : "";
+            } else {
+                // (sub-string a b "abc") answered nil
+                throw new IllegalArgumentException(
+                        getName() + ": expected two positions and a text");
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();

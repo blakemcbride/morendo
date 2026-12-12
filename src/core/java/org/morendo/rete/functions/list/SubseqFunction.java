@@ -38,7 +38,7 @@ public class SubseqFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Object[] result = new Object[0];
         if (params != null && params.length == 3) {
-            Object[] list = Lists.list(engine, params[0]);
+            Object[] list = Lists.list(engine, params[0], getName());
             int begin = Math.max(1, Lists.index(engine, params[1]));
             int end = Math.min(list.length, Lists.index(engine, params[2]));
             if (begin <= end) {

@@ -28,7 +28,7 @@ public class FirstFunction implements Function {
             throw new IllegalArgumentException(getName() + ": expected one argument");
         }
         // a list of the first element, empty for an empty list, as in CLIPS (it was the element)
-        Object[] list = Lists.list(engine, params[0]);
+        Object[] list = Lists.list(engine, params[0], getName());
         Object[] first = list.length > 0 ? new Object[] {list[0]} : new Object[0];
         DefaultReturnVector ret = new DefaultReturnVector();
         ret.addReturnValue(new DefaultReturnValue(ValueType.ARRAY, first));

@@ -29,7 +29,7 @@ public class InsertValueFunction implements Function {
             throw new IllegalArgumentException(
                     getName() + ": expected a list, an index and values");
         }
-        Object[] list = Lists.list(engine, params[0]);
+        Object[] list = Lists.list(engine, params[0], getName());
         int index = Lists.index(engine, params[1]);
         // from 1; an index past the end appends, as in CLIPS 6.4
         if (index < 1) {

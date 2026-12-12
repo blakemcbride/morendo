@@ -27,7 +27,7 @@ public class RestFunction implements Function {
         if (params == null || params.length != 1) {
             throw new IllegalArgumentException(getName() + ": expected one argument");
         }
-        Object[] list = Lists.list(engine, params[0]);
+        Object[] list = Lists.list(engine, params[0], getName());
         Object[] rest =
                 list.length > 1
                         ? java.util.Arrays.copyOfRange(list, 1, list.length)

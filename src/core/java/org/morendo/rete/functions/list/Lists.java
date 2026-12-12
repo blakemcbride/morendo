@@ -43,6 +43,26 @@ final class Lists {
         return new Object[] {value};
     }
 
+    /**
+     * An argument that has to be a list: a single value is an error, as in CLIPS ((nth$ 1 abc)
+     * answered abc, the value taken for a list of one).
+     */
+    static Object[] list(Rete engine, Parameter param, String function) {
+        // read once: the argument may be a call that prints or asserts
+        Object value = param.getValue(engine, ValueType.OBJECT);
+        if (value instanceof Object[] array) {
+            return array;
+        } else if (value instanceof List<?> list) {
+            return list.toArray();
+        } else if (value == null) {
+            return new Object[0];
+        }
+        throw new IllegalArgumentException(
+                function
+                        + ": expected a list, not "
+                        + org.morendo.rete.ConversionUtils.formatSlot(value));
+    }
+
     /** A 1-based index argument. */
     static int index(Rete engine, Parameter param) {
         Object value = param.getValue(engine, ValueType.OBJECT);

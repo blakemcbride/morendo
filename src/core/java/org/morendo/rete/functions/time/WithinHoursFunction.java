@@ -45,6 +45,8 @@ public class WithinHoursFunction extends AbstractTimeFunction implements Functio
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean eval = Boolean.FALSE;
+        // the wrong number of arguments answered nothing, or FALSE
+        org.morendo.rete.functions.Arguments.exactly(params, 3, getName());
         if (params != null && params.length == 3) {
             long interval = amount(engine, params[0], getName());
             Instant date1 = this.toInstant(params[1].getValue(engine, ValueType.OBJECT));

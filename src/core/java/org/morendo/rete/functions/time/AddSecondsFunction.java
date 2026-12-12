@@ -37,6 +37,8 @@ public class AddSecondsFunction extends AbstractTimeFunction implements Function
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Instant date = null;
+        // the wrong number of arguments answered nothing, or FALSE
+        org.morendo.rete.functions.Arguments.exactly(params, 2, getName());
         if (params != null && params.length == 2) {
             long millis = amountMillis(engine, params[0], getName(), 1_000L);
             date = time(engine, params[1], getName()).plusMillis(millis);

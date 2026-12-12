@@ -29,7 +29,7 @@ public class NthFunction implements Function {
         }
         // 1-based; before the start and past the end are nil, as in CLIPS
         int index = Lists.index(engine, params[0]);
-        Object[] list = Lists.list(engine, params[1]);
+        Object[] list = Lists.list(engine, params[1], getName());
         Object val =
                 index >= 1 && index <= list.length ? list[index - 1] : org.morendo.rete.Symbol.NIL;
         DefaultReturnVector ret = new DefaultReturnVector();

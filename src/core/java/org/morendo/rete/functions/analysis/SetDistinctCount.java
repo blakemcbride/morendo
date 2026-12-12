@@ -32,6 +32,10 @@ public class SetDistinctCount implements Function {
                 throw new IllegalArgumentException(
                         getName() + ": no slot " + slotname + " in a template " + template);
             }
+            if (count == null || count.signum() < 0) {
+                throw new IllegalArgumentException(
+                        getName() + ": expected a count of 0 or more, got " + count);
+            }
             sl.setDistinctCount(count.longValue());
             success = Boolean.TRUE;
         }

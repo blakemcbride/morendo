@@ -782,4 +782,54 @@ public class Bugs04Test {
                         "(loop-for-count (?i 1 2.0) do (printout t ?i))"
                                 + " (loop-for-count 2 do (printout t x)) (printout t crlf)"));
     }
+
+    // ---- 3.7: the wrong type of argument
+
+    @Test
+    public void theWrongTypeOfArgumentIsAnError() {
+        for (String call :
+                List.of(
+                        "(integer abc)",
+                        "(float abc)",
+                        "(first$ abc)",
+                        "(rest$ abc)",
+                        "(nth$ 1 abc)",
+                        "(member$ a b)",
+                        "(subseq$ abc 1 1)",
+                        "(insert$ abc 1 x)",
+                        "(delete$ abc 1 1)",
+                        "(replace$ abc 1 1 x)",
+                        "(sub-string a b \"abc\")",
+                        "(sub-string 1 2)",
+                        "(add-hours 2)",
+                        "(eq-day)",
+                        "(before (now))",
+                        "(within-seconds 1 (now))",
+                        "(before nil (now))",
+                        "(+ 1 a)")) {
+            assertThrows(RuntimeException.class, () -> run("(printout t " + call + " crlf)"), call);
+        }
+        assertTrue(
+                error("(deftemplate acct (slot bal)) (set-distinct-count acct bal -3)")
+                        .contains("expected a count of 0 or more"));
+        assertTrue(error("(printout t (before nil (now)))").contains("expected a time, got nil"));
+        assertTrue(error("(printout t (nth$ 1 abc))").contains("nth$: expected a list, not abc"));
+        // the argument is evaluated once
+        assertEquals(
+                "x1",
+                run(
+                        """
+                        (deffunction noisy () (printout t "x") (create$ 1 2))
+                        (printout t (nth$ 1 (noisy)) crlf)
+                        """));
+        // what stays: a list of one, nil as the empty list, a string holding a number
+        assertEquals(
+                "a () 2 12 1.5 8 FALSE",
+                run(
+                        """
+                        (printout t (nth$ 1 (create$ a)) " " (rest$ (create$)) " "
+                          (member$ a (create$ b a)) " " (integer "12") " " (float "1.5") " "
+                          (+ "3" 5) " " (within-seconds 1 nil (now)) crlf)
+                        """));
+    }
 }

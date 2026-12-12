@@ -37,7 +37,13 @@ public abstract class AbstractTimeFunction {
         if (instant != null) {
             return instant.toEpochMilli();
         }
-        return Long.parseLong(date.toString());
+        try {
+            return Long.parseLong(String.valueOf(date));
+        } catch (NumberFormatException e) {
+            // nil, or text that is no time: the message was For input string: "nil"
+            throw new IllegalArgumentException(
+                    "expected a time, got " + org.morendo.rete.ConversionUtils.formatSlot(date));
+        }
     }
 
     /** Converts a supported representation to an Instant, or null if it cannot be converted. */

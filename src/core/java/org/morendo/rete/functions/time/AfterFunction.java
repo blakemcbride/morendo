@@ -51,6 +51,8 @@ public class AfterFunction extends AbstractTimeFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean eval = Boolean.FALSE;
 
+        // the wrong number of arguments answered nothing, or FALSE
+        org.morendo.rete.functions.Arguments.exactly(params, 2, getName());
         if (params != null && params.length == 2) {
             long time1 = getMillisecondTime(params[0].getValue(engine, ValueType.OBJECT));
             long time2 = getMillisecondTime(params[1].getValue(engine, ValueType.OBJECT));

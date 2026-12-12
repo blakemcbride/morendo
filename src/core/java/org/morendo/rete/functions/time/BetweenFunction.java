@@ -48,6 +48,8 @@ public class BetweenFunction extends AbstractTimeFunction implements Function {
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         Boolean eval = Boolean.FALSE;
+        // the wrong number of arguments answered nothing, or FALSE
+        org.morendo.rete.functions.Arguments.exactly(params, 3, getName());
         if (params != null && params.length == 3) {
             Object one = params[0].getValue(engine, ValueType.OBJECT);
             Object two = params[1].getValue(engine, ValueType.OBJECT);
