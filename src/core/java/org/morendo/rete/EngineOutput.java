@@ -137,6 +137,11 @@ public class EngineOutput {
             // as CLIPS: the name stays with its file (the second open replaced it)
             throw new IllegalArgumentException("router " + router + " is already open");
         }
+        if (TERMINAL.contains(router) || "stdin".equals(router) || "nil".equals(router)) {
+            // as CLIPS: (open file t "w") sent everything written to the terminal, errors and
+            // (facts) included, to the file
+            throw new IllegalArgumentException(router + " is not a name a file can be opened as");
+        }
         Path path = Path.of(file);
         switch (mode) {
             case "r" -> {

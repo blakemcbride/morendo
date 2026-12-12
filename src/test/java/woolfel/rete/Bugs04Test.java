@@ -289,4 +289,26 @@ public class Bugs04Test {
         assertTrue(templates.contains("(deftemplate other (slot y))"), templates);
         assertTrue(templates.contains("(deftemplate thing (slot x))"), templates);
     }
+
+    // ---- 3.4: a file is not opened as the terminal
+
+    @Test
+    public void aFileIsNotOpenedAsTheTerminal(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("out.txt");
+        Files.writeString(file, "line");
+        String printed =
+                run(
+                        """
+                        (printout t (open "%s" t "w") crlf)
+                        (printout t (open "%s" stdout "a") " " (open "%s" stdin "r") " "
+                          (open "%s" nil "w") crlf)
+                        (printout t "seen" crlf)
+                        """
+                                .formatted(file, file, file, file));
+        assertTrue(printed.contains("t is not a name a file can be opened as"), printed);
+        assertTrue(printed.contains("|FALSE|"), printed);
+        assertTrue(printed.endsWith("|FALSE|seen"), printed);
+        assertTrue(!printed.contains("TRUE"), printed);
+        assertEquals("line", Files.readString(file));
+    }
 }
