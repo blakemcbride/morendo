@@ -467,4 +467,28 @@ public class Bugs04Test {
                         (if (neq (h) 7) then (printout t "wrong" crlf))
                         """));
     }
+
+    // ---- 3.6: topology-cost of an or rule, an unknown rule, a rule of another module
+
+    @Test
+    public void topologyCostOfAnOrRule() {
+        String printed =
+                run(
+                        """
+                        (deftemplate person (slot age)) (deftemplate acct (slot bal))
+                        (defrule c4 (or (person (age 1)) (acct (bal 2))) (person (age ?k)) => )
+                        (topology-cost c4)
+                        (printout t "all" crlf)
+                        (topology-cost-all)
+                        (defmodule M)
+                        (defrule c6 (person (age 3)) => )
+                        (focus MAIN)
+                        (topology-cost M::c6)
+                        """);
+        String[] parts = printed.split("\\|all\\|");
+        assertTrue(parts[0].startsWith("c4&1 ") && parts[0].contains("|c4&2 "), printed);
+        assertTrue(parts[1].startsWith(parts[0]), printed);
+        assertTrue(printed.contains("|c6 "), printed);
+        assertTrue(error("(topology-cost nosuch)").contains("no rule named nosuch"));
+    }
 }

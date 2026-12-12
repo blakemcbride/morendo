@@ -49,11 +49,17 @@ public class TopologyCostFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         DefaultReturnVector ret = new DefaultReturnVector();
         if (params != null && params.length > 0) {
-            String ruleName = null;
             for (int idx = 0; idx < params.length; idx++) {
-                ruleName = params[idx].getStringValue();
-                Defrule r = (Defrule) engine.findRule(ruleName);
-                if (r != null) {
+                String ruleName = String.valueOf(params[idx].getValue(engine, ValueType.STRING));
+                // every member of an or rule (only the first was reported), M::name too
+                java.util.List<org.morendo.rule.Rule> rules = engine.findRules(ruleName);
+                if (rules.isEmpty()) {
+                    // an unknown name printed nothing
+                    throw new IllegalArgumentException(
+                            TOPOLOGY_COST + ": no rule named " + ruleName);
+                }
+                for (org.morendo.rule.Rule rule : rules) {
+                    Defrule r = (Defrule) rule;
                     costFunction.calculateCost(engine, r, engine.getRootNode());
                     // the cost, as topology-cost-all prints it (nothing was printed)
                     engine.writeMessage(
