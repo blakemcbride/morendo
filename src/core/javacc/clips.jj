@@ -1270,7 +1270,16 @@ void valueParams(List<Object> list) :
   LOOKAHEAD(<LBRACE><LBRACE><BIND>) <LBRACE>
   ( <LBRACE> tok = <BIND> { names = new ArrayList<String>(); }
     ( exp = name() { names.add(((Token) exp).image); } )+ <RBRACE>
-    { templates.add(new FactSetTemplate(tok.image.substring(1), names)); } )+
+    {
+      // as in CLIPS: ((?f a) (?f a)) was accepted, the second binding hiding the first
+      for (FactSetTemplate earlier : templates) {
+        if (earlier.variable().equals(tok.image.substring(1))) {
+          throw new ParseException(
+              "the variable " + tok.image + " is used twice in a fact-set query's template list");
+        }
+      }
+      templates.add(new FactSetTemplate(tok.image.substring(1), names));
+    } )+
   <RBRACE>
   {
     list.add(new ValueParam(ValueType.OBJECT, templates));

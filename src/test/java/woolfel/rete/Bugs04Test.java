@@ -676,4 +676,20 @@ public class Bugs04Test {
                     assertThrows(IllegalStateException.class, load).getMessage());
         }
     }
+
+    // ---- 1.6: the same variable twice in a fact-set query
+
+    @Test
+    public void aQueryVariableIsDeclaredOnce() {
+        String printed =
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (assert (a (x 1)))
+                        (printout t (any-factp ((?f a) (?f a)) TRUE) crlf)
+                        (printout t (any-factp ((?f a) (?g a)) TRUE) crlf)
+                        """);
+        assertTrue(printed.contains("the variable ?f is used twice"), printed);
+        assertTrue(printed.endsWith("|TRUE") && !printed.contains("TRUE|"), printed);
+    }
 }
