@@ -428,4 +428,21 @@ public class Bugs04Test {
                         (fire)
                         """));
     }
+
+    // ---- 1.5: a variable over two templates visits them template by template
+
+    @Test
+    public void aTwoTemplateVariableGoesTemplateByTemplate() {
+        assertEquals(
+                "a2 a3 b1 |b1 a2 a3 |3",
+                run(
+                        """
+                        (deftemplate a (slot x)) (deftemplate b (slot x))
+                        (assert (b (x b1))) (assert (a (x a2))) (assert (a (x a3)))
+                        (do-for-all-facts ((?f a b)) TRUE (printout t ?f:x " "))
+                        (printout t "|")
+                        (do-for-all-facts ((?f b a)) TRUE (printout t ?f:x " "))
+                        (printout t "|" (fact-index (nth$ 1 (find-fact ((?f a b)) TRUE))) crlf)
+                        """));
+    }
 }

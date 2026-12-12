@@ -31,16 +31,15 @@ import org.morendo.rete.functions.control.LocalVariables;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * The CLIPS fact-set queries: {@code any-factp}, {@code find-fact}, {@code find-all-facts}, {@code
  * do-for-fact}, {@code do-for-all-facts} and {@code delayed-do-for-all-facts}. The first argument
  * is the template list the parser builds ({@link FactSetTemplate}s), the second the query, the rest
- * the actions. Every combination of facts is tried, the last variable varying fastest, facts in id
- * order; the variables hold the facts while the query and the actions run.
+ * the actions. Every combination of facts is tried, the last variable varying fastest, a variable's
+ * facts template by template and in id order within one; the variables hold the facts while the
+ * query and the actions run.
  */
 public final class FactSetFunction implements Function {
 
@@ -142,15 +141,20 @@ public final class FactSetFunction implements Function {
         return (List<FactSetTemplate>) list;
     }
 
-    /** The facts of the spec's templates now, in id order. */
+    /**
+     * The facts of the spec's templates now: template by template in the order written, as in
+     * CLIPS, and in id order within a template (they were in id order over all of them).
+     */
     private List<Fact> candidates(Rete engine, FactSetTemplate spec) {
-        Set<String> names = new HashSet<>();
+        List<String> names = new ArrayList<>();
         for (String name : spec.templates()) {
             Template template = engine.findTemplate(name);
             if (template == null) {
                 throw new IllegalArgumentException(getName() + ": no template named " + name);
             }
-            names.add(template.getName());
+            if (!names.contains(template.getName())) {
+                names.add(template.getName());
+            }
         }
         List<Fact> facts = new ArrayList<>();
         for (Fact fact : engine.getAllFacts()) {
@@ -158,7 +162,10 @@ public final class FactSetFunction implements Function {
                 facts.add(fact);
             }
         }
-        facts.sort(Comparator.comparingLong(Fact::getFactId));
+        facts.sort(
+                Comparator.comparingInt(
+                                (Fact fact) -> names.indexOf(fact.getDeftemplate().getName()))
+                        .thenComparingLong(Fact::getFactId));
         return facts;
     }
 

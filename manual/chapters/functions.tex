@@ -117,7 +117,8 @@ The CLIPS fact-set queries take a template list, a query and, for the
 \fn{do} forms, actions: \fn{((?o order) (?l line))} binds \fn{?o} to each
 \fn{order} fact and \fn{?l} to each \fn{line} fact in turn, the last
 variable varying fastest and the facts in id order. A variable may range
-over several templates, \fn{(?x order quote)}. The query is evaluated for
+over several templates, \fn{(?x order quote)}, and takes their facts
+template by template. The query is evaluated for
 every combination, with \fn{?o:slot} reading a slot; \fn{(break)} in an
 action ends the query. A fact the actions retract is skipped from then on.
 
