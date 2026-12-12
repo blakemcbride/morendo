@@ -23,6 +23,7 @@ import org.morendo.rete.FunctionParam2;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
+import org.morendo.rete.functions.FactSetTemplate;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -211,6 +212,25 @@ public final class PredicateConstraint implements Constraint {
     }
 
     private void collectVariables(List<?> params, Set<String> names) {
+        if (!params.isEmpty()
+                && params.get(0) instanceof ValueParam vp
+                && vp.getValue() instanceof List<?> sets
+                && !sets.isEmpty()
+                && sets.get(0) instanceof FactSetTemplate) {
+            // the arguments of a fact-set query: its own variables are bound by the query, not
+            // the rule (the predicate was refused: "?q is used before it is bound")
+            Set<String> inner = new LinkedHashSet<>();
+            collectPlain(params, inner);
+            for (Object set : sets) {
+                inner.remove(((FactSetTemplate) set).variable());
+            }
+            names.addAll(inner);
+        } else {
+            collectPlain(params, names);
+        }
+    }
+
+    private void collectPlain(List<?> params, Set<String> names) {
         for (Object p : params) {
             if (p instanceof BoundParam bp) {
                 if (!bp.getVariableName().equals(this.varName) && !isGlobal(bp)) {

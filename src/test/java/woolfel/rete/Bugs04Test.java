@@ -407,4 +407,25 @@ public class Bugs04Test {
             engine.close();
         }
     }
+
+    // ---- 1.4: a fact-set query inside a pattern's predicate
+
+    @Test
+    public void aFactSetQueryInAPatternsPredicate() {
+        assertEquals(
+                "r4 1|r4 2|r5 1 3|r5 2 3",
+                run(
+                        """
+                        (deftemplate a (slot x)) (deftemplate b (slot x)) (deftemplate c (slot x))
+                        (defrule r4 (declare (salience 200))
+                          (a (x ?x&:(any-factp ((?q b)) (> ?q:x ?x))))
+                          => (printout t "r4 " ?x crlf))
+                        (defrule r5 (c (x ?y))
+                          (a (x ?x&:(any-factp ((?q b)) (and (> ?q:x ?x) (eq ?q:x ?y)))))
+                          => (printout t "r5 " ?x " " ?y crlf))
+                        (assert (b (x 3))) (assert (c (x 3)))
+                        (assert (a (x 2))) (assert (a (x 1))) (assert (a (x 5)))
+                        (fire)
+                        """));
+    }
 }
