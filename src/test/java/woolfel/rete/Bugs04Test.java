@@ -920,4 +920,37 @@ public class Bugs04Test {
                         (fire)
                         """));
     }
+
+    // ---- 5.2, related: a bean's array property that is null
+
+    @Test
+    public void aBeansNullArrayIsTheEmptyList() throws Exception {
+        Rete engine = new Rete();
+        try {
+            java.io.StringWriter out = new java.io.StringWriter();
+            engine.addPrintWriter("test", out);
+            engine.declareObject(woolfel.examples.model.GroupTransaction.class, "gt");
+            engine.loadRuleset(
+                    new java.io.ByteArrayInputStream(
+                            """
+                            (defrule r (gt (accountIds $?t)) => (printout t (length$ ?t) crlf))
+                            (defrule e (gt (accountIds)) => (printout t "empty" crlf))
+                            """
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            woolfel.examples.model.GroupTransaction none =
+                    new woolfel.examples.model.GroupTransaction();
+            woolfel.examples.model.GroupTransaction two =
+                    new woolfel.examples.model.GroupTransaction();
+            two.setAccountIds(new String[] {"a", "b"});
+            engine.assertObject(none, null, false, true);
+            engine.assertObject(two, null, false, true);
+            engine.fire();
+            assertTrue(
+                    java.util.Set.of(out.toString().strip().split("\\R"))
+                            .containsAll(java.util.Set.of("0", "2", "empty")),
+                    out.toString());
+        } finally {
+            engine.close();
+        }
+    }
 }

@@ -281,7 +281,8 @@ public class GuiTest {
                 shown.append(SelectionText.of(fact).replaceFirst("f-\\d+ ", ""));
             }
             String facts = shown.toString();
-            assertTrue(facts.contains("(tagged\n    (tags nil)\n)"), facts);
+            // an array property that is null is the empty list (Bugs-04 5.2); it was nil
+            assertTrue(facts.contains("(tagged\n    (tags)\n)"), facts);
             assertTrue(
                     facts.contains("(sale\n    (region \"a b\")\n    (amount 5)\n    (m 1 x)\n)"),
                     facts);

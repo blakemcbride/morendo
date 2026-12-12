@@ -240,6 +240,11 @@ public final class Defclass {
      */
     Object copySlotValue(int col, Object data) {
         Object value = getSlotValue(col, data);
+        if (value == null && this.PROPS[col].getPropertyType().isArray()) {
+            // an array property that is null is the empty list, as an unset multislot is (it
+            // was nil, so $?t was bound to nil and (items) did not match)
+            return new Object[0];
+        }
         return value instanceof Object[] array ? array.clone() : value;
     }
 
