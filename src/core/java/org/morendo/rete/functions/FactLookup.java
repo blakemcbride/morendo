@@ -33,10 +33,10 @@ final class FactLookup {
     static Fact find(Rete engine, Parameter param) {
         Object value;
         if (param instanceof BoundParam bp) {
-            if (bp.getFactAddress() != null) {
+            if (bp.getFactAddress(engine) != null) {
                 // the fact now: a modify keeps the fact address (as in CLIPS 6.4), so
                 // fact-slot-value after a modify reads the new value; null once retracted
-                return engine.currentFact(bp.getFactAddress());
+                return engine.currentFact(bp.getFactAddress(engine));
             }
             // a slot variable is its slot's value (it used to be taken for its pattern's fact)
             value =

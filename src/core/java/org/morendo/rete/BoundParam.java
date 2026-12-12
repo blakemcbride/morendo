@@ -144,15 +144,16 @@ public final class BoundParam extends AbstractParam {
     /** method will try to resolve the variable and return the value. */
     public Object getValue(Rete engine, ValueType valueType) {
         if (this.fact != null) {
+            if (this.action && engine.getWorkingMemory().isRebound(this.variableName)) {
+                // (bind ?x ...) in the actions: every later read sees the new value (nested
+                // calls and loop conditions read the fact's slot and saw the old one). The same
+                // for a fact variable (?f <- ...) a fact-set query or a loop uses as its own
+                return text(engine.getBinding(this.variableName), valueType);
+            }
             if (this.column < 0) {
                 // a fact binding (?f <- ...): the Java object behind a shadow fact, else the fact
                 Object instance = this.fact.getObjectInstance();
                 return instance != null ? instance : this.fact.base();
-            }
-            if (this.action && engine.getWorkingMemory().isRebound(this.variableName)) {
-                // (bind ?x ...) in the actions: every later read sees the new value (nested
-                // calls and loop conditions read the fact's slot and saw the old one)
-                return text(engine.getBinding(this.variableName), valueType);
             }
             return text(this.fact.getSlotValue(this.column), valueType);
         }
@@ -194,6 +195,17 @@ public final class BoundParam extends AbstractParam {
      */
     public Fact getFactAddress() {
         return this.column < 0 ? getFact() : null;
+    }
+
+    /**
+     * The same, unless the rule's actions gave the variable another value: a (bind), a loop or a
+     * fact-set query using the name for its own variable. Null then, and the value is the engine's.
+     */
+    public Fact getFactAddress(Rete engine) {
+        if (this.action && engine.getWorkingMemory().isRebound(this.variableName)) {
+            return null;
+        }
+        return getFactAddress();
     }
 
     /**

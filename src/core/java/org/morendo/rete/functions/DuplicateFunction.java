@@ -62,7 +62,7 @@ public class DuplicateFunction implements RuleFunction {
         if (params != null && params.length >= 2) {
             // the fact a variable holds, or an index: (duplicate 3 (a 1))
             Deffact fact =
-                    params[0] instanceof BoundParam bp ? (Deffact) bp.getFactAddress() : null;
+                    params[0] instanceof BoundParam bp ? (Deffact) bp.getFactAddress(engine) : null;
             try {
                 if (fact == null) {
                     // at the shell the variable holds the id the assert returned

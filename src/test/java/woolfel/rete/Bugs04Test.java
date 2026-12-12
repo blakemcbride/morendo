@@ -141,4 +141,36 @@ public class Bugs04Test {
                           (printout t ?f:x " " ?g:x crlf) (retract ?f))
                         """));
     }
+
+    // ---- 1.3: a query variable named like the rule's fact variable
+
+    @Test
+    public void aQueryVariableNamedLikeTheRulesFactVariable() {
+        assertEquals(
+                "1 TRUE|1 5 2|gone 1 2",
+                run(
+                        """
+                        (deftemplate a (slot x)) (deftemplate b (slot x))
+                        (defrule r2 ?f <- (a (x ?g)) =>
+                          (printout t (length$ (find-all-facts ((?f b)) (> ?f:x 2))) " "
+                                      (any-factp ((?f b)) (eq ?f:x 5)) crlf)
+                          (do-for-all-facts ((?f b)) TRUE (printout t ?f:x " "))
+                          (printout t (fact-slot-value ?f x) crlf)
+                          (do-for-all-facts ((?f b)) (> ?f:x 2) (retract ?f))
+                          (printout t "gone " (length$ (find-all-facts ((?q b)) TRUE)) " "
+                                      (fact-slot-value ?f x) crlf))
+                        (assert (b (x 1))) (assert (b (x 5))) (assert (a (x 2)))
+                        (fire)
+                        """));
+        // a variable the query used has no value after it
+        assertTrue(
+                error(
+                                """
+                                (deftemplate b (slot x))
+                                (assert (b (x 1)))
+                                (any-factp ((?v b)) TRUE)
+                                (printout t ?v crlf)
+                                """)
+                        .contains("?v"));
+    }
 }

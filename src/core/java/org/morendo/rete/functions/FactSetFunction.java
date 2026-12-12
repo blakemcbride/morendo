@@ -27,6 +27,7 @@ import org.morendo.rete.Template;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.functions.control.ControlFlow;
+import org.morendo.rete.functions.control.LocalVariables;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -97,10 +98,11 @@ public final class FactSetFunction implements Function {
         for (FactSetTemplate spec : specs) {
             candidates.add(candidates(engine, spec));
         }
-        Object[] saved = new Object[specs.size()];
-        for (int idx = 0; idx < saved.length; idx++) {
-            saved[idx] = engine.getBinding(specs.get(idx).variable());
-        }
+        // the query's variables are its own: a name has its earlier value again afterwards
+        LocalVariables locals =
+                new LocalVariables(
+                        engine,
+                        specs.stream().map(FactSetTemplate::variable).toArray(String[]::new));
         Search search = new Search(engine, specs, candidates, params);
         try {
             search.run(0, new Fact[specs.size()]);
@@ -110,12 +112,7 @@ public final class FactSetFunction implements Function {
             }
             // (break) ends the query
         } finally {
-            // a variable bound before the query gets its value back
-            for (int idx = 0; idx < saved.length; idx++) {
-                if (saved[idx] != null) {
-                    engine.setBindingValue(specs.get(idx).variable(), saved[idx]);
-                }
-            }
+            locals.restore();
         }
         Object value =
                 switch (this.kind) {
