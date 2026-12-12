@@ -196,11 +196,11 @@ public final class FactSetFunction implements Function {
         private boolean walk(int depth, Fact[] tuple) {
             if (depth == tuple.length) {
                 // the actions of an earlier combination may have retracted one of these facts
-                for (int idx = 0; idx < tuple.length; idx++) {
-                    tuple[idx] = this.engine.currentFact(tuple[idx]);
-                    if (tuple[idx] == null) {
-                        return false;
-                    }
+                // (the facts go into an array of their own: writing a null into the walk's
+                // array failed at the next combination)
+                tuple = current(tuple);
+                if (tuple == null) {
+                    return false;
                 }
                 bind(tuple);
                 if (!Truth.isTrue(Truth.value(this.engine, this.params[1]))) {
@@ -239,6 +239,18 @@ public final class FactSetFunction implements Function {
                 }
             }
             return false;
+        }
+
+        /** The facts as they are now, or null when one of them was retracted. */
+        private Fact[] current(Fact[] tuple) {
+            Fact[] now = new Fact[tuple.length];
+            for (int idx = 0; idx < tuple.length; idx++) {
+                now[idx] = this.engine.currentFact(tuple[idx]);
+                if (now[idx] == null) {
+                    return null;
+                }
+            }
+            return now;
         }
 
         private void bind(Fact[] tuple) {

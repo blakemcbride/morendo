@@ -110,4 +110,20 @@ public class Bugs04Test {
                                         (printout t ?c crlf)
                                         """)));
     }
+
+    // ---- 1.1: do-for-all-facts whose action retracts a fact
+
+    @Test
+    public void doForAllFactsWithARetractInItsAction() {
+        assertEquals(
+                "1 1|left 3",
+                run(
+                        """
+                        (deftemplate a (slot x)) (deftemplate b (slot x))
+                        (assert (a (x 1))) (assert (b (x 1))) (assert (b (x 2))) (assert (b (x 3)))
+                        (do-for-all-facts ((?f a) (?g b)) TRUE
+                          (printout t ?f:x " " ?g:x crlf) (retract ?f))
+                        (printout t "left " (length$ (find-all-facts ((?f a b)) TRUE)) crlf)
+                        """));
+    }
 }
