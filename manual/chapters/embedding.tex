@@ -267,6 +267,8 @@ never matches.
 
 In the shell, \fn{(derive-templates "rules/orders.clp")} defines the
 templates such a file needs, after which \fn{(batch ...)} loads it.
+An engine keeps its derived templates through a \fn{(clear)}, so a file
+that starts by clearing the engine still finds them.
 
 \subsection{Loading rules}
 

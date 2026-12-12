@@ -5,7 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.morendo.rete.Rete;
 import org.morendo.rete.RuleBase;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /** Regression tests for the defects listed in the fourth bug analysis (Bugs-04). */
 public class Bugs04Test {
@@ -195,5 +200,28 @@ public class Bugs04Test {
         // in an assert-temporal the names are the fact's attributes, not slots
         assertTrue(templates.contains("(deftemplate tick (slot n))"), templates);
         base.newEngine().close();
+    }
+
+    // ---- 4.2: a (clear) in the source leaves the derived templates
+
+    @Test
+    public void aClearInTheSourceLeavesTheDerivedTemplates(@TempDir Path dir) throws Exception {
+        String source =
+                """
+                (clear)
+                (defrule r (thing (x ?x)) => (printout t "thing " ?x crlf))
+                (assert (thing (x 4)))
+                (fire)
+                """;
+        Rete engine = new RuleBase().eval(source).deriveTemplates().newEngine();
+        try {
+            assertEquals(2, engine.getAllFacts().size());
+        } finally {
+            engine.close();
+        }
+        Path file = dir.resolve("rules.clp");
+        Files.writeString(file, source);
+        assertEquals(
+                "thing 4", run("(derive-templates \"%s\") (batch \"%s\")".formatted(file, file)));
     }
 }

@@ -16,8 +16,6 @@
  */
 package org.morendo.rete.functions;
 
-import org.morendo.parser.clips.CLIPSParser;
-import org.morendo.rete.ClipsSource;
 import org.morendo.rete.Constants;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
@@ -30,10 +28,8 @@ import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.util.IOUtilities;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 
 /**
  * (derive-templates file+): defines a template for every fact name the files use that neither they
@@ -69,15 +65,8 @@ public class DeriveTemplatesFunction implements Function {
                                 name ->
                                         scratch.findTemplate(name) != null
                                                 || engine.findTemplate(name) != null);
-                if (!templates.isEmpty()) {
-                    ClipsSource.load(
-                            engine,
-                            new CLIPSParser(
-                                    engine,
-                                    new ByteArrayInputStream(
-                                            templates.getBytes(StandardCharsets.UTF_8))),
-                            DERIVE_TEMPLATES);
-                }
+                // kept by the engine: a (clear) at the head of the file leaves them defined
+                engine.defineDerivedTemplates(templates);
             } catch (IOException | IllegalArgumentException e) {
                 engine.writeMessage(
                         DERIVE_TEMPLATES + ": " + e.getMessage() + Constants.LINEBREAK,

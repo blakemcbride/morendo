@@ -189,10 +189,8 @@ public final class RuleBase {
         String templates = derivedTemplates();
         Rete engine = new Rete();
         try {
-            if (!templates.isEmpty()) {
-                clips(templates.getBytes(StandardCharsets.UTF_8), "derived templates")
-                        .accept(engine);
-            }
+            // kept by the engine, which defines them again after a (clear) in a step
+            engine.defineDerivedTemplates(templates);
             for (Step step : recorded) {
                 step.action().accept(engine);
             }

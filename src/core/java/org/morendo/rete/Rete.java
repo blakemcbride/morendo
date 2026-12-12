@@ -21,6 +21,7 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.morendo.messagerouter.MessageRouter;
+import org.morendo.parser.clips.CLIPSParser;
 import org.morendo.rete.exception.AssertException;
 import org.morendo.rete.exception.ExecuteException;
 import org.morendo.rete.exception.FunctionException;
@@ -308,6 +309,38 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         declareInitialFact();
         declareGraph();
         rules.forEach(this::ruleGone);
+        // a (clear) at the head of a rule file took away the templates derived for that file
+        for (String templates : this.derivedTemplates) {
+            defineTemplates(templates);
+        }
+    }
+
+    /** Templates worked out from the rules, as CLIPS text; clearAll defines them again. */
+    private final List<String> derivedTemplates = new ArrayList<>();
+
+    /**
+     * Defines templates worked out from rule sources ({@link RuleBase#deriveTemplates}, the {@code
+     * derive-templates} function) and keeps them: they are defined again after a {@code (clear)},
+     * so a source that starts by clearing the engine still finds them.
+     *
+     * @param templates deftemplate constructs as CLIPS text
+     * @throws IllegalArgumentException for text that does not parse or a template not defined
+     */
+    public void defineDerivedTemplates(String templates) {
+        if (!templates.isEmpty()) {
+            defineTemplates(templates);
+            this.derivedTemplates.add(templates);
+        }
+    }
+
+    private void defineTemplates(String templates) {
+        ClipsSource.load(
+                this,
+                new CLIPSParser(
+                        this,
+                        new java.io.ByteArrayInputStream(
+                                templates.getBytes(java.nio.charset.StandardCharsets.UTF_8))),
+                "derived templates");
     }
 
     /** Tells the compiler's listeners that a rule was removed. */
