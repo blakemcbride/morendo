@@ -101,23 +101,32 @@ public class Evaluate {
     }
 
     private static Object numberKey(Number n) {
-        if (isIntegral(n)) {
-            if (n instanceof BigInteger big && big.bitLength() >= 64) {
-                return big.doubleValue();
-            }
+        if (isIntegral(n) && !(n instanceof BigInteger)) {
             return n.longValue();
         }
-        if (n instanceof java.math.BigDecimal bd) {
+        java.math.BigDecimal bd =
+                n instanceof java.math.BigDecimal decimal
+                        ? decimal
+                        : n instanceof BigInteger big ? new java.math.BigDecimal(big) : null;
+        if (bd != null) {
             java.math.BigDecimal stripped = bd.stripTrailingZeros();
             // a whole number that fits a long keys as a long, as a Long of that value does (19
             // digits keyed as a double, so 10^18 never matched a bean's long)
-            if (stripped.scale() <= 0) {
+            if (stripped.scale() <= 0 && stripped.precision() - stripped.scale() <= 19) {
                 BigInteger whole = stripped.toBigIntegerExact();
                 if (whole.bitLength() < 64) {
                     return whole.longValue();
                 }
             }
-            return bd.doubleValue();
+            // the double of that value when there is one, so 0.5 is a bean's 0.5; else the
+            // number itself. (Every other number keyed as its nearest double: 1e400 and 1e401,
+            // both infinity, were equal, and so were two numbers apart past the 17th digit,
+            // though < told them apart.)
+            double d = bd.doubleValue();
+            if (Double.isFinite(d) && java.math.BigDecimal.valueOf(d).compareTo(bd) == 0) {
+                return d;
+            }
+            return stripped;
         }
         double d = toDouble(n);
         if (d == Math.rint(d) && Math.abs(d) < 9.0e18) {

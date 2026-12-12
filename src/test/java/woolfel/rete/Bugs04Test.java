@@ -832,4 +832,32 @@ public class Bugs04Test {
                           (+ "3" 5) " " (within-seconds 1 nil (now)) crlf)
                         """));
     }
+
+    // ---- 3.8: numbers no double holds are equal only when they are the same number
+
+    @Test
+    public void numbersPastADoublesPrecisionCompareExactly() {
+        assertEquals(
+                "FALSE FALSE TRUE TRUE TRUE TRUE FALSE TRUE|big 1|fine 1",
+                run(
+                        """
+                        (printout t (= 1e400 1e401) " "
+                          (= 0.1234567890123456789 0.12345678901234568) " "
+                          (= 1e400 1e400) " " (= 1 1.0) " " (= 0.5 0.50) " "
+                          (= 12345678901234567890 12345678901234567890.0) " "
+                          (= 12345678901234567890 12345678901234567891) " "
+                          (neq 1e400 1e401) crlf)
+                        (deftemplate n (slot v) (slot k))
+                        (defrule big (n (v 1e400) (k ?k)) => (printout t "big " ?k crlf))
+                        (defrule fine (declare (salience 10))
+                          (n (v ?v) (k ?k)) (n (v ?v) (k ?j&~?k)) (test (< ?k ?j))
+                          => (printout t "fine " ?k crlf))
+                        (assert (n (v 1e400) (k 1)))
+                        (assert (n (v 1e401) (k 2)))
+                        (assert (n (v 0.1234567890123456789) (k 1)))
+                        (assert (n (v 0.12345678901234568) (k 2)))
+                        (assert (n (v 0.1234567890123456789000) (k 3)))
+                        (fire)
+                        """));
+    }
 }

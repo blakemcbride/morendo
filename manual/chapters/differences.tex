@@ -65,6 +65,12 @@ or behaves differently. It is written against \Morendo\ \version.
   matches a fact or Java bean holding \fn{"iceman"}; \fn{eq} and
   \fn{neq} tell them apart. Numbers compare numerically, so \fn{(eq 1
   1.0)} and \fn{(= 1 1.0)} are both true.
+\item Numbers are exact decimals, not doubles. A comparison is exact
+  however many digits a number has, and \fn{(+ 0.1 0.2)} is 0.3. A
+  division that does not end is rounded to 16 digits and a function
+  such as \fn{sqrt} answers a double's digits, and what is computed from
+  them is exact again: \fn{(* (/ 1 3) 3)} is 0.9999999999999999, where
+  CLIPS answers 1.0. There is no negative zero.
 \item Argument types are looser in two places. Arithmetic and the
   numeric comparisons take a string that holds a number,
   \fn{(+ "3" 5)} is 8, and \fn{integer} and \fn{float} convert one. The
