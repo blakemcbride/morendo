@@ -383,4 +383,28 @@ public class Bugs04Test {
                 "(p (s 5) (f nil) (m))|(p (s 9) (f 2) (m 2 2))",
                 Files.readString(file).strip().replace(System.lineSeparator(), "|"));
     }
+
+    // ---- 5.1: a primitive array given to assertFact or modifyFact is a list
+
+    @Test
+    public void aPrimitiveArrayIsAMultislotsValue() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.loadRuleset(
+                    new java.io.ByteArrayInputStream(
+                            "(deftemplate p (slot id) (multislot items))"
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            org.morendo.rete.Fact fact =
+                    engine.assertFact("p", java.util.Map.of("id", 1, "items", new int[] {1, 2}));
+            assertEquals(java.util.List.of(1, 2), engine.getFactValues("p").get(0).get("items"));
+            engine.modifyFact(fact, java.util.Map.of("items", new double[] {1.5, 2.5, 3.5}));
+            assertEquals(
+                    java.util.List.of(1.5, 2.5, 3.5),
+                    engine.getFactValues("p").get(0).get("items"));
+            engine.modifyFact(fact, java.util.Map.of("items", new boolean[0]));
+            assertEquals(java.util.List.of(), engine.getFactValues("p").get(0).get("items"));
+        } finally {
+            engine.close();
+        }
+    }
 }

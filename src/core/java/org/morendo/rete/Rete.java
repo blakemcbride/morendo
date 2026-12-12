@@ -1771,6 +1771,10 @@ public class Rete implements PropertyChangeListener, CompilerListener {
             return new MultiSlot(name, javaList(list.toArray()));
         } else if (value instanceof Object[] list) {
             return new MultiSlot(name, javaList(list));
+        } else if (value != null && value.getClass().isArray()) {
+            // an int[] or other primitive array: its elements are the fields (the array itself
+            // was stored as the slot's one field)
+            return new MultiSlot(name, javaList((Object[]) Defclass.boxArray(value)));
         }
         return new Slot(name, value == null ? Symbol.NIL : value);
     }
