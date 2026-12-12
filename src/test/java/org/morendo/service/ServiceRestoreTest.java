@@ -674,6 +674,34 @@ public class ServiceRestoreTest {
         }
     }
 
+    // ---- Bugs-04 6.1: a request's deffacts and undeffacts end with it
+
+    @Test
+    public void theDeffactsOfARequestEndWithIt() throws Exception {
+        RuleService service =
+                service(
+                        """
+                        (deftemplate item (slot n))
+                        (deffacts base (item (n 1)))
+                        (defrule r (item (n ?n)) => (printout t "r" ?n crlf))
+                        (reset)
+                        """);
+        try {
+            RuleApplication app = app(service);
+            assertEquals("2 r1", request(service, null));
+            for (String change : List.of("(deffacts mine (item (n 99)))", "(undeffacts base)")) {
+                EngineContext ctx = service.getEngine(app.getName(), app.getVersion());
+                load(ctx.getRuleEngine(), change);
+                ctx.close();
+                ctx = service.getEngine(app.getName(), app.getVersion());
+                assertEquals("r1", eval(ctx.getRuleEngine(), "(reset) (fire)"), change);
+                ctx.close();
+            }
+        } finally {
+            service.close();
+        }
+    }
+
     // ---- Bugs-03 8.6: the objects the rulesets asserted were lost in a full restore
 
     private static final String ACCOUNTS =

@@ -37,7 +37,10 @@ public final class CheckedOutEngine {
     /** The highest fact id at check-out; facts above it belong to the request. */
     private long mark = 0;
 
-    /** The rules at check-out, and the modules, templates and functions, all by identity. */
+    /**
+     * The rules and deffacts at check-out, and the modules, templates and functions, all by
+     * identity.
+     */
     private final Set<Object> rules;
 
     private final Set<Object> definitions;
@@ -118,6 +121,8 @@ public final class CheckedOutEngine {
         Set<Object> rules = identitySet();
         for (Module module : modules(engine)) {
             rules.addAll(module.getAllRules());
+            // the deffacts too: one a request added or removed changed every later (reset)
+            rules.addAll(module.getAllDeffacts());
         }
         return rules;
     }
@@ -133,8 +138,9 @@ public final class CheckedOutEngine {
     }
 
     /**
-     * Whether the engine still has the application's definitions: exactly the rules it had, and
-     * every module, template and function. A template or function the request added does no harm.
+     * Whether the engine still has the application's definitions: exactly the rules and deffacts it
+     * had, and every module, template and function. A template or function the request added does
+     * no harm.
      */
     private boolean definitionsKept() {
         Set<Object> now = rules(this.engine);
