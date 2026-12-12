@@ -1624,6 +1624,136 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     }
 
     /**
+     * Asserts a fact of a template from slot names and values, for a caller that has plain Java
+     * values: null is nil, a List or an array the value of a multislot, and a slot that is not
+     * given keeps its default.
+     *
+     * @return the fact in working memory: the new one, or the equal fact that was already there
+     * @throws IllegalArgumentException for an unknown template or slot, or a value its slot's type
+     *     does not take
+     */
+    public Fact assertFact(String template, Map<String, ?> values) throws AssertException {
+        if (!(findTemplate(template) instanceof Deftemplate found)) {
+            throw new IllegalArgumentException("no template named " + template);
+        }
+        List<Slot> slots = new ArrayList<>();
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            slots.add(javaSlot(entry.getKey(), entry.getValue()));
+        }
+        Fact fact = found.createFact(slots.toArray(), -1);
+        assertFact(fact);
+        Fact live = currentFact(fact);
+        return live != null ? live : fact;
+    }
+
+    /**
+     * Changes slots of a fact, as {@code (modify)} does: the fact is replaced by one with the same
+     * id, and nothing happens when no value differs.
+     *
+     * @param fact a fact that is or was in working memory; a modify since is followed
+     * @return the fact in working memory now
+     * @throws RetractException when the fact was retracted
+     * @throws IllegalArgumentException for an unknown slot, a value its slot's type does not take,
+     *     or the fact of a Java object
+     */
+    public Fact modifyFact(Fact fact, Map<String, ?> values)
+            throws RetractException, AssertException {
+        if (!(currentFact(fact) instanceof Deffact live)) {
+            throw new RetractException("modify: f-" + fact.getFactId() + " does not exist");
+        }
+        if (live.getObjectInstance() != null) {
+            throw new IllegalArgumentException(
+                    "modify: f-" + live.getFactId() + " is the fact of a Java object");
+        }
+        Template template = live.getDeftemplate();
+        BaseSlot[] updates = new BaseSlot[values.size()];
+        int next = 0;
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            int column = template.getColumnIndex(entry.getKey());
+            if (column == -1) {
+                throw new IllegalArgumentException(
+                        "template " + template.getName() + " has no slot named " + entry.getKey());
+            }
+            Slot slot = javaSlot(entry.getKey(), entry.getValue());
+            slot.setId(column);
+            updates[next++] = slot;
+        }
+        Deffact updated = live.copyForModify();
+        updated.updateSlots(this, updates);
+        updated.checkSlotTypes();
+        if (updated.slotEquals(live)) {
+            return live;
+        }
+        modifyFact(live, updated);
+        Fact now = currentFact(updated);
+        return now != null ? now : updated;
+    }
+
+    private static Slot javaSlot(String name, @Nullable Object value) {
+        if (value instanceof Collection<?> list) {
+            return new MultiSlot(name, javaList(list.toArray()));
+        } else if (value instanceof Object[] list) {
+            return new MultiSlot(name, javaList(list));
+        }
+        return new Slot(name, value == null ? Symbol.NIL : value);
+    }
+
+    private static Object[] javaList(Object[] list) {
+        Object[] copy = new Object[list.length];
+        for (int i = 0; i < list.length; i++) {
+            copy[i] = list[i] == null ? Symbol.NIL : list[i];
+        }
+        return copy;
+    }
+
+    /**
+     * The facts of a template, in fact-id order, each as its slot names and values in the
+     * template's order: a symbol is its name, nil is null and a multislot's value a List. Empty
+     * when there is no such template.
+     */
+    public List<Map<String, @Nullable Object>> getFactValues(String template) {
+        List<Map<String, @Nullable Object>> rows = new ArrayList<>();
+        Template found = findTemplate(template);
+        if (found == null) {
+            return rows;
+        }
+        List<Fact> facts = new ArrayList<>();
+        for (Object fact : this.workingMem.getDeffactMap().values()) {
+            if (fact instanceof Fact f && f.getDeftemplate() == found) {
+                facts.add(f);
+            }
+        }
+        facts.sort(java.util.Comparator.comparingLong(Fact::getFactId));
+        BaseSlot[] slots = found.getAllSlots();
+        for (Fact fact : facts) {
+            Map<String, @Nullable Object> row = new LinkedHashMap<>();
+            for (BaseSlot slot : slots) {
+                Object value = Symbol.toJava(fact.getSlotValue(slot.getId()));
+                row.put(
+                        slot.getName(),
+                        value instanceof Object[] list
+                                ? java.util.Collections.unmodifiableList(
+                                        java.util.Arrays.asList(list))
+                                : value);
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    /** The names of a template's slots, in its order; empty when there is no such template. */
+    public List<String> getSlotNames(String template) {
+        List<String> names = new ArrayList<>();
+        Template found = findTemplate(template);
+        if (found != null) {
+            for (BaseSlot slot : found.getAllSlots()) {
+                names.add(slot.getName());
+            }
+        }
+        return names;
+    }
+
+    /**
      * Method is for asserting a temporal fact
      *
      * @param fact
