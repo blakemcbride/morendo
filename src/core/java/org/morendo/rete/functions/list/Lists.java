@@ -66,8 +66,7 @@ final class Lists {
     /** A 1-based index argument. */
     static int index(Rete engine, Parameter param) {
         Object value = param.getValue(engine, ValueType.OBJECT);
-        BigDecimal number =
-                value instanceof BigDecimal bd ? bd : new BigDecimal(String.valueOf(value).trim());
+        BigDecimal number = org.morendo.rete.functions.Arguments.number(value);
         // clamped to an int (int conversion wrapped 3000000000 to a negative index)
         if (number.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
             return Integer.MAX_VALUE;

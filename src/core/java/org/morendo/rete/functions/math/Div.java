@@ -63,7 +63,7 @@ public class Div implements Function {
         if (value instanceof BigDecimal bd) {
             return bd;
         }
-        return new BigDecimal(String.valueOf(value).trim());
+        return org.morendo.rete.functions.Arguments.number(value);
     }
 
     public String getName() {

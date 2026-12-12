@@ -44,7 +44,7 @@ public class SetgenFunction implements Function {
             long n =
                     value instanceof Number number
                             ? number.longValue()
-                            : new BigDecimal(String.valueOf(value).trim()).longValue();
+                            : org.morendo.rete.functions.Arguments.number(value).longValue();
             gensym.setCounter(n);
             result = BigDecimal.valueOf(n);
         }

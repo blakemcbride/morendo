@@ -860,4 +860,23 @@ public class Bugs04Test {
                         (fire)
                         """));
     }
+
+    // ---- 3.9: messages that say what is wrong
+
+    @Test
+    public void errorsSayWhatIsWrong() {
+        String[][] cases = {
+            {"(loop-for-count abc do 1)", "loop-for-count: expected a whole number, not abc"},
+            {"(nth$ abc (create$ a))", "expected a number, got abc"},
+            {"(subseq$ (create$ a) x 1)", "expected a number, got x"},
+            {"(sub-string 1 abc \"abc\")", "sub-string"},
+            {"(random a b)", "expected a number, got a"},
+            {"(before \"x\" 1)", "expected a time, got \"x\""},
+            {"(before nil (now))", "expected a time, got nil"},
+            {"(eval (create$ a b))", "eval: expected a string, not a list"},
+        };
+        for (String[] each : cases) {
+            assertTrue(error(each[0]).contains(each[1]), each[0] + ": " + error(each[0]));
+        }
+    }
 }

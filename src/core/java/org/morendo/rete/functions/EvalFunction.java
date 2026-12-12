@@ -60,6 +60,10 @@ public class EvalFunction implements Function {
         ReturnVector result = null;
         if (params != null && params.length > 0) {
             Object command = params[0].getValue(engine, ValueType.STRING);
+            if (command instanceof Object[] || command instanceof java.util.Collection) {
+                // the message was: unexpected ; after [Ljava.lang.Object
+                throw new IllegalArgumentException("eval: expected a string, not a list");
+            }
             if (command != null) {
                 result = eval(engine, command.toString());
             }

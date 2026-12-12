@@ -28,8 +28,7 @@ final class Texts {
      * conversion wrapped 3000000000 to a negative number).
      */
     static int index(Object value) {
-        BigDecimal number =
-                value instanceof BigDecimal bd ? bd : new BigDecimal(String.valueOf(value).trim());
+        BigDecimal number = org.morendo.rete.functions.Arguments.number(value);
         if (number.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
             return Integer.MAX_VALUE;
         } else if (number.compareTo(BigDecimal.valueOf(Integer.MIN_VALUE)) < 0) {
