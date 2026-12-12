@@ -190,7 +190,10 @@ operations (`batch`, `build`, `eval`, `deftemplate`, `defrule`, `fire`, `assert`
   by `InterpretedFunction` (deffunction bodies) and by the two activation classes (a `return`
   ends the rule's remaining actions). The loop specification `(?i 1 10)` / `(?x <list>)` is
   parsed by `valueParams` as a `FunctionParam2` named `bind` whose first parameter is the
-  variable name. `-Dmorendo.loop.limit=<n>` caps the turns of any loop.
+  variable name. `-Dmorendo.loop.limit=<n>` caps the turns of any loop. A `break` that no loop encloses is
+  refused when the deffunction or rule is defined (`control/BreakCheck`, called by
+  `DeffunctionFunction` and `TemplateValidation`); one built at run time with `eval` is an error
+  when it runs.
   `eval` and `batch` nest at most `Rete.SOURCE_LIMIT` deep (`-Dmorendo.source.limit=<n>`, default
   500; `Rete.enterSource`/`leaveSource`), so source that evaluates or loads itself ends in an error.
 - A slot value in `assert`/`modify`/`duplicate` may be a `FunctionParam2`, evaluated by

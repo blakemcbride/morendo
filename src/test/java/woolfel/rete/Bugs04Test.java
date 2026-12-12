@@ -451,9 +451,37 @@ public class Bugs04Test {
 
     @Test
     public void breakOutsideALoopIsAnError() {
+        // refused when it is defined, as in CLIPS, in a branch too
+        assertEquals(
+                "The function f8 was not defined: break: not inside a loop|done",
+                run(
+                        """
+                        (deffunction f8 (?x) (if (> ?x 100) then (break)) ?x)
+                        (printout t "done" crlf)
+                        """));
+        assertThrows(
+                RuntimeException.class,
+                () -> new RuleBase().eval("(deffunction f8 () (break) 5)").newEngine());
+        // a rule too: the break ended its actions
+        String refused =
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule r (a (x ?x)) => (if (> ?x 1) then (break)) (printout t ?x crlf))
+                        (defrule ok (a (x ?x)) =>
+                          (foreach ?e (create$ 1 2 3) (if (> ?e ?x) then (break)) (printout t ?e))
+                          (do-for-all-facts ((?f a)) TRUE (break))
+                          (printout t crlf))
+                        (assert (a (x 2)))
+                        (fire)
+                        """);
+        assertTrue(refused.contains("Rule r was not added"), refused);
+        assertTrue(refused.contains("break: not inside a loop"), refused);
+        assertTrue(refused.endsWith("|12"), refused);
+        // built at run time, where no definition is checked
         assertTrue(
-                error("(deffunction f8 () (break) 5) (f8)")
-                        .contains("break: not inside a loop, in the function f8"));
+                error("(deffunction f9 () (eval \"(break)\") 5) (f9)")
+                        .contains("break: not inside a loop, in the function f9"));
         assertTrue(error("(progn (break) 5)").contains("break: not inside a loop"));
         assertTrue(error("(return 5)").contains("return: not inside a function"));
         // inside a loop, and a return through a loop, as before

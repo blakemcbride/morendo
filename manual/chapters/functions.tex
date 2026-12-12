@@ -149,7 +149,7 @@ while & (while <test> [do] <action>*) & Repeats the actions while the test is tr
 loop-for-\br{}count & (loop-for-count (?<var> [<start>] <end>) [do] <action>*), (loop-for-count <n> <action>*) & Counts from \fn{start} (default 1) to \fn{end} inclusive with the variable bound, or runs \fn{n} times; returns \fn{false}. \\
 foreach & (foreach ?<var> <list> <action>*) & Runs the actions once per element, with the variable bound to the element and \fn{?<var>-index} to its position from 1; returns \fn{false}. \\
 progn\$ & (progn\$ (?<var> <list>) <action>*) & Like \fn{foreach}; returns the value of the last action. \\
-break & (break) & Leaves the innermost loop. \\
+break & (break) & Leaves the innermost loop. A rule or \fn{deffunction} with a \fn{break} that no loop encloses is refused. \\
 return & (return [<value>]) & Leaves the enclosing \fn{deffunction} with the value, or ends the current rule's actions and the focus of its module. \\
 \bottomrule
 \end{longtable}

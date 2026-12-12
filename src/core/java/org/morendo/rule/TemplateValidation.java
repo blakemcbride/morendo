@@ -27,6 +27,7 @@ import org.morendo.rete.SlotParam;
 import org.morendo.rete.Template;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.functions.ShellFunction;
+import org.morendo.rete.functions.control.BreakCheck;
 import org.morendo.rule.util.GenerateFacts;
 
 /**
@@ -220,6 +221,12 @@ public class TemplateValidation implements Analysis {
                     result = Analysis.VALIDATION_FAILED;
                 }
             }
+        }
+        // a break no loop encloses: refused, as in CLIPS (it ended the rule's actions)
+        if (BreakCheck.hasStrayBreak(acts)
+                || BreakCheck.hasStrayBreak(rule.getModificationActions())) {
+            this.error.addMessage(BreakCheck.MESSAGE);
+            result = Analysis.VALIDATION_FAILED;
         }
         return result;
     }

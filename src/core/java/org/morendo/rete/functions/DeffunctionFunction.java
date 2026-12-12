@@ -55,6 +55,15 @@ public class DeffunctionFunction implements Function {
             engine.writeMessage(
                     "Cannot redefine the built-in function " + this.name + Constants.LINEBREAK,
                     Constants.DEFAULT_OUTPUT);
+        } else if (org.morendo.rete.functions.control.BreakCheck.hasStrayBreak(this.functions)) {
+            // refused when it is defined, as in CLIPS, not when the line runs
+            engine.writeMessage(
+                    "The function "
+                            + this.name
+                            + " was not defined: "
+                            + org.morendo.rete.functions.control.BreakCheck.MESSAGE
+                            + Constants.LINEBREAK,
+                    Constants.DEFAULT_OUTPUT);
         } else {
             // a new definition replaces an earlier deffunction of the same name
             // first we get the actual function from the shell function
