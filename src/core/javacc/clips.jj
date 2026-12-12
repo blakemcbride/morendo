@@ -1036,8 +1036,9 @@ Object expr() :
   }
 |
   // the fact a variable holds, or its index, (modify 3 (a 1)), as in CLIPS
+  // no slot at all is accepted, as in CLIPS: the fact stays as it is, a duplicate of it exists
   (exp = <MODIFY> | exp = <DUPLICATE>) (exp2 = <BIND> | exp2 = <INTEGER_LITERAL>)
-  (assertContents(list))+
+  (assertContents(list))*
   {
     func = new ShellFunction();
     func.setName(exp.image);

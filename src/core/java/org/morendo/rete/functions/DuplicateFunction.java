@@ -59,7 +59,7 @@ public class DuplicateFunction implements RuleFunction {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         // the new fact's id, as assert (an equal fact's when there is one)
         long id = 0;
-        if (params != null && params.length >= 2) {
+        if (params != null && params.length >= 1) {
             // the fact a variable holds, or an index: (duplicate 3 (a 1))
             Deffact fact =
                     params[0] instanceof BoundParam bp ? (Deffact) bp.getFactAddress(engine) : null;

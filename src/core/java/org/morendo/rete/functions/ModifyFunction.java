@@ -66,7 +66,7 @@ public class ModifyFunction implements RuleFunction {
         long id = 0;
         Deffact fact = null;
         BoundParam bp = null;
-        if (params != null && params.length >= 2) {
+        if (params != null && params.length >= 1) {
             if (params[0].isObjectBinding()) {
                 bp = (BoundParam) params[0];
                 fact = (Deffact) bp.getFactAddress(engine);

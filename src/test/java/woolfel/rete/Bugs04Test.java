@@ -903,4 +903,21 @@ public class Bugs04Test {
                                 + "(do-for-fact ((?f a)) TRUE (modify ?f (x 7))"
                                 + " (printout t ?f:x crlf))"));
     }
+
+    // ---- 3.2, related: duplicate and modify with no slot
+
+    @Test
+    public void duplicateAndModifyWithNoSlot() {
+        assertEquals(
+                "2 2 1|2 2",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (bind ?f (assert (a (x 1))))
+                        (printout t (duplicate ?f) " " (modify ?f) " "
+                          (length$ (find-all-facts ((?q a)) TRUE)) crlf)
+                        (defrule r ?g <- (a (x 1)) => (printout t (duplicate ?g) " " (modify ?g) crlf))
+                        (fire)
+                        """));
+    }
 }
