@@ -34,17 +34,23 @@ public class PrognDollarFunction implements Function {
                 return Control.result(null);
             }
             long index = 0;
-            for (Object element : elements) {
-                engine.setBindingValue(variable, element);
-                engine.setBindingValue(variable + "-index", Control.number(++index));
-                try {
-                    last = Control.runBody(engine, params, 1);
-                } catch (ControlFlow flow) {
-                    if (flow.isReturn()) {
-                        throw flow;
+            // the loop's two variables are its own
+            LocalVariables locals = new LocalVariables(engine, variable, variable + "-index");
+            try {
+                for (Object element : elements) {
+                    engine.setBindingValue(variable, element);
+                    engine.setBindingValue(variable + "-index", Control.number(++index));
+                    try {
+                        last = Control.runBody(engine, params, 1);
+                    } catch (ControlFlow flow) {
+                        if (flow.isReturn()) {
+                            throw flow;
+                        }
+                        break;
                     }
-                    break;
                 }
+            } finally {
+                locals.restore();
             }
         }
         return Control.result(last);

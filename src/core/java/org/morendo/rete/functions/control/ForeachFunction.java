@@ -21,17 +21,23 @@ public class ForeachFunction implements Function {
             String variable = Control.variableName(params[0]);
             Object[] elements = Control.elements(Control.eval(engine, params[1]));
             long index = 0;
-            for (Object element : elements) {
-                engine.setBindingValue(variable, element);
-                engine.setBindingValue(variable + "-index", Control.number(++index));
-                try {
-                    Control.runBody(engine, params, 2);
-                } catch (ControlFlow flow) {
-                    if (flow.isReturn()) {
-                        throw flow;
+            // the loop's two variables are its own
+            LocalVariables locals = new LocalVariables(engine, variable, variable + "-index");
+            try {
+                for (Object element : elements) {
+                    engine.setBindingValue(variable, element);
+                    engine.setBindingValue(variable + "-index", Control.number(++index));
+                    try {
+                        Control.runBody(engine, params, 2);
+                    } catch (ControlFlow flow) {
+                        if (flow.isReturn()) {
+                            throw flow;
+                        }
+                        break;
                     }
-                    break;
                 }
+            } finally {
+                locals.restore();
             }
         }
         return Control.result(Boolean.FALSE);

@@ -1,5 +1,6 @@
 package woolfel.rete;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,5 +39,75 @@ public class Bugs04Test {
                         new RuleBase()
                                 .eval("(deftemplate ok1 (slot a)) (assert (nosuch (a 1)))")
                                 .newEngine());
+    }
+
+    // ---- 2.1: loop variables are local to their loop
+
+    @Test
+    public void loopVariablesAreLocal() {
+        assertEquals(
+                "1 2 3 after 10|a b after 10 20|a b after 10 20",
+                run(
+                        """
+                        (progn (bind ?i 10) (bind ?i-index 20)
+                          (loop-for-count (?i 1 3) do (printout t ?i " "))
+                          (printout t "after " ?i crlf)
+                          (foreach ?i (create$ a b) (printout t ?i " "))
+                          (printout t "after " ?i " " ?i-index crlf)
+                          (progn$ (?i (create$ a b)) (printout t ?i " "))
+                          (printout t "after " ?i " " ?i-index crlf))
+                        """));
+        // an outer loop of the same name, a parameter, a parameter changed by bind
+        assertEquals(
+                "outer 1|outer 2|9 4|x 1|y 2",
+                run(
+                        """
+                        (loop-for-count (?j 1 2) do
+                          (loop-for-count (?j 5 6) do (bind ?z ?j))
+                          (printout t "outer " ?j crlf))
+                        (deffunction g (?x) (loop-for-count (?x 1 2) do (bind ?z ?x)) ?x)
+                        (deffunction h (?x) (bind ?x 4) (foreach ?x (create$ a b) (bind ?z ?x)) ?x)
+                        (printout t (g 9) " " (h 9) crlf)
+                        (foreach ?e (create$ x y)
+                          (foreach ?e (create$ p q r) (bind ?z ?e))
+                          (printout t ?e " " ?e-index crlf))
+                        """));
+        // a variable with no value before the loop has none after it
+        assertTrue(
+                error("(loop-for-count (?q 1 2) do (bind ?z 1)) (printout t ?q crlf)")
+                        .contains("?q"));
+    }
+
+    @Test
+    public void aLoopVariableLeavesARulesVariableAlone() {
+        assertEquals(
+                "7 8 1|7 8 5",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule r1 (a (x ?x)) =>
+                          (loop-for-count (?x 7 8) do (printout t ?x " ")) (printout t ?x crlf))
+                        (defrule r2 (declare (salience 10)) (a (x ?x)) =>
+                          (bind ?x 5)
+                          (loop-for-count (?x 7 8) do (printout t ?x " ")) (printout t ?x crlf))
+                        (assert (a (x 1)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void aLoopOnAWhileVariableEnds() {
+        assertEquals(
+                "3",
+                org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                        java.time.Duration.ofSeconds(10),
+                        () ->
+                                run(
+                                        """
+                                        (bind ?c 0)
+                                        (while (< ?c 3) do (bind ?c (+ ?c 1))
+                                          (loop-for-count (?c 1 2) do (bind ?z ?c)))
+                                        (printout t ?c crlf)
+                                        """)));
     }
 }

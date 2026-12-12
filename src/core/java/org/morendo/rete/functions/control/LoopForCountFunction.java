@@ -40,19 +40,28 @@ public class LoopForCountFunction implements Function {
             }
             int from = params.length > 1 && Control.isKeyword(params[1], "do") ? 2 : 1;
             long turns = 0;
-            for (long i = start; i <= end; i++) {
-                Control.checkLimit(++turns);
-                if (variable != null) {
-                    engine.setBindingValue(variable, Control.number(i));
-                }
-                try {
-                    Control.runBody(engine, params, from);
-                } catch (ControlFlow flow) {
-                    if (flow.isReturn()) {
-                        throw flow;
+            // the loop variable is the loop's own
+            LocalVariables locals =
+                    variable == null
+                            ? new LocalVariables(engine)
+                            : new LocalVariables(engine, variable);
+            try {
+                for (long i = start; i <= end; i++) {
+                    Control.checkLimit(++turns);
+                    if (variable != null) {
+                        engine.setBindingValue(variable, Control.number(i));
                     }
-                    break;
+                    try {
+                        Control.runBody(engine, params, from);
+                    } catch (ControlFlow flow) {
+                        if (flow.isReturn()) {
+                            throw flow;
+                        }
+                        break;
+                    }
                 }
+            } finally {
+                locals.restore();
             }
         }
         return Control.result(Boolean.FALSE);
