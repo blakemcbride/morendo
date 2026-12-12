@@ -259,7 +259,11 @@ public class Deffact implements Fact {
 
     private static String saveText(Object value) {
         if (value instanceof java.time.Instant || value instanceof java.util.Date) {
-            Object time = value instanceof java.util.Date d ? d.toInstant() : value;
+            // getTime(), not toInstant(): java.sql.Date and java.sql.Time refuse the latter
+            Object time =
+                    value instanceof java.util.Date d
+                            ? java.time.Instant.ofEpochMilli(d.getTime())
+                            : value;
             return ConversionUtils.quote(time.toString());
         } else if (value instanceof Object[] list) {
             StringBuilder buf = new StringBuilder();

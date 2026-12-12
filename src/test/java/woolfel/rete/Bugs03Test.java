@@ -2607,4 +2607,44 @@ public class Bugs03Test {
                                 + " (test (ok (nosuch ?x))))");
         assertTrue(out.startsWith("Query q was not added. "), out);
     }
+
+    // ---- 11.1: a java.sql.Date or java.sql.Time in the time functions and in save-facts
+
+    @Test
+    public void sqlDatesWorkInTheTimeFunctions() throws Exception {
+        Rete engine = new Rete();
+        try {
+            StringWriter out = new StringWriter();
+            engine.addPrintWriter("test", out);
+            engine.loadRuleset(
+                    new ByteArrayInputStream(
+                            """
+                            (deftemplate orders (slot v))
+                            (defrule r (orders (v ?v&:(before ?v (now))))
+                              => (printout t "old " (eq-year ?v ?v) (after ?v (now)) crlf))
+                            """
+                                    .getBytes(StandardCharsets.UTF_8)));
+            Deftemplate orders = (Deftemplate) engine.findTemplate("orders");
+            Object[] values = {
+                java.sql.Date.valueOf("2020-01-02"),
+                java.sql.Time.valueOf("10:11:12"),
+                java.sql.Timestamp.valueOf("2020-01-02 10:11:12")
+            };
+            for (Object value : values) {
+                Deffact fact = (Deffact) orders.createFact(new Object[] {new Slot("v", value)}, -1);
+                engine.assertFact(fact);
+                assertEquals(
+                        "(orders (v \""
+                                + java.time.Instant.ofEpochMilli(((java.util.Date) value).getTime())
+                                + "\"))",
+                        fact.toSaveString());
+            }
+            assertEquals(3, engine.fire());
+            assertEquals(
+                    "old TRUEFALSE|old TRUEFALSE|old TRUEFALSE",
+                    out.toString().strip().replace(System.lineSeparator(), "|"));
+        } finally {
+            engine.close();
+        }
+    }
 }

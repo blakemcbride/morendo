@@ -45,7 +45,8 @@ public abstract class AbstractTimeFunction {
         if (value instanceof Instant instantValue) {
             return instantValue;
         } else if (value instanceof Date dateValue) {
-            return (dateValue).toInstant();
+            // not toInstant(): java.sql.Date and java.sql.Time refuse it
+            return Instant.ofEpochMilli(dateValue.getTime());
         } else if (value instanceof Calendar calendarValue) {
             return (calendarValue).toInstant();
         } else if (value instanceof ZonedDateTime zonedDateTime) {
