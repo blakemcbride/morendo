@@ -2647,4 +2647,31 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 11.2: createFact(List, long) refuses a slot the template doesn't have
+
+    @Test
+    public void createFactFromAListRefusesAnUnknownSlot() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.loadRuleset(
+                    new ByteArrayInputStream(
+                            "(deftemplate p (slot a) (slot b (default 7)))"
+                                    .getBytes(StandardCharsets.UTF_8)));
+            Deftemplate p = (Deftemplate) engine.findTemplate("p");
+            IllegalArgumentException e =
+                    assertThrows(
+                            IllegalArgumentException.class,
+                            () -> p.createFact(List.of(new Slot("a", 1), new Slot("zz", 2)), -1));
+            assertEquals("template p has no slot named zz", e.getMessage());
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> p.createFact(List.of(new Slot("a", 1), new Slot("a", 2)), -1));
+            assertEquals(
+                    "(p (a 1) (b 7))",
+                    ((Deffact) p.createFact(List.of(new Slot("a", 1)), -1)).toSaveString());
+        } finally {
+            engine.close();
+        }
+    }
 }

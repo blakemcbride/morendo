@@ -301,6 +301,8 @@ public class Deftemplate implements Template, Serializable {
      * @return
      */
     public Fact createFact(List<?> data, long id) {
+        // as the array form does: a slot the template doesn't have was dropped silently
+        requireSlots(data.toArray());
         BaseSlot[] values = cloneAllSlots();
         Iterator<?> itr = data.iterator();
         while (itr.hasNext()) {
