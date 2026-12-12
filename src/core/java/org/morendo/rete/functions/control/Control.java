@@ -1,6 +1,7 @@
 package org.morendo.rete.functions.control;
 
 import org.morendo.rete.BoundParam;
+import org.morendo.rete.ConversionUtils;
 import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.FunctionParam2;
@@ -82,11 +83,34 @@ final class Control {
         return new Object[] {value};
     }
 
-    static long toLong(Object value) {
-        if (value instanceof Number n) {
-            return n.longValue();
+    /**
+     * The elements a foreach or progn$ goes through: a list. A single value is an error, as in
+     * CLIPS (the loop ran once with it).
+     */
+    static Object[] list(Object value, String function) {
+        if (value instanceof Object[] || value instanceof List<?> || value == null) {
+            return elements(value);
         }
-        return Long.parseLong(String.valueOf(value).trim());
+        throw new IllegalArgumentException(
+                function + ": expected a list, not " + ConversionUtils.formatSlot(value));
+    }
+
+    /**
+     * A loop count or bound: a whole number. Anything else is an error that says so (1.5 was cut to
+     * 1, and a symbol gave a NumberFormatException's text).
+     */
+    static long toLong(Object value) {
+        try {
+            BigDecimal number =
+                    value instanceof BigDecimal exact
+                            ? exact
+                            : new BigDecimal(String.valueOf(value).trim());
+            return number.longValueExact();
+        } catch (ArithmeticException | NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "loop-for-count: expected a whole number, not "
+                            + ConversionUtils.formatSlot(value));
+        }
     }
 
     static BigDecimal number(long value) {

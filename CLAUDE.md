@@ -193,7 +193,9 @@ operations (`batch`, `build`, `eval`, `deftemplate`, `defrule`, `fire`, `assert`
   variable name. `-Dmorendo.loop.limit=<n>` caps the turns of any loop. A `break` that no loop encloses is
   refused when the deffunction or rule is defined (`control/BreakCheck`, called by
   `DeffunctionFunction` and `TemplateValidation`); one built at run time with `eval` is an error
-  when it runs.
+  when it runs. `control/VariableCheck` refuses, at the same two places, a variable that is read but
+  that no parameter, pattern, `bind` or enclosing loop gives a value, and a `bind` of a loop's
+  variable inside the loop.
   `eval` and `batch` nest at most `Rete.SOURCE_LIMIT` deep (`-Dmorendo.source.limit=<n>`, default
   500; `Rete.enterSource`/`leaveSource`), so source that evaluates or loads itself ends in an error.
 - A slot value in `assert`/`modify`/`duplicate` may be a `FunctionParam2`, evaluated by

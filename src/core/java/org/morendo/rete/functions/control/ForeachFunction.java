@@ -19,7 +19,7 @@ public class ForeachFunction implements Function {
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         if (params != null && params.length >= 2) {
             String variable = Control.variableName(params[0]);
-            Object[] elements = Control.elements(Control.eval(engine, params[1]));
+            Object[] elements = Control.list(Control.eval(engine, params[1]), "foreach");
             long index = 0;
             // the loop's two variables are its own
             LocalVariables locals = new LocalVariables(engine, variable, variable + "-index");

@@ -144,6 +144,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
 
                     attachTerminalNode(last, tnode);
                     // compile the actions
+                    checkActionVariables(rule);
                     compileActions(rule, rule.getActions());
                     // the rule is complete: connect it to the network and replay the facts
                     attachPendingInputs();
@@ -180,6 +181,7 @@ public class DefaultRuleCompiler implements RuleCompiler {
                 // the rule has no LHS, this means it only has actions
                 BaseNode last = this.inputnodes.get(engine.initFact);
                 TerminalNode tnode = createTerminalNode(rule);
+                checkActionVariables(rule);
                 compileActions(rule, rule.getActions());
                 attachTerminalNode(last, tnode);
                 // now we add the rule to the module
@@ -201,6 +203,22 @@ public class DefaultRuleCompiler implements RuleCompiler {
             engine.writeMessage(warn.getMessage(), Constants.DEFAULT_OUTPUT);
             reject(rule, error.getMessage().strip());
             return false;
+        }
+    }
+
+    /**
+     * The variables of the actions, checked when the rule is defined as in CLIPS: one that no
+     * pattern and no bind gives a value, a loop variable given another value.
+     */
+    private static void checkActionVariables(Rule rule) {
+        for (Object actions : new Object[] {rule.getActions(), rule.getModificationActions()}) {
+            String problem =
+                    org.morendo.rete.functions.control.VariableCheck.check(
+                            actions, name -> rule.getBinding(name) != null);
+            if (problem != null) {
+                throw new IllegalArgumentException(
+                        problem + " in the actions of " + rule.getName());
+            }
         }
     }
 

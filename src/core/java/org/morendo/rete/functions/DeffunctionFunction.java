@@ -55,13 +55,13 @@ public class DeffunctionFunction implements Function {
             engine.writeMessage(
                     "Cannot redefine the built-in function " + this.name + Constants.LINEBREAK,
                     Constants.DEFAULT_OUTPUT);
-        } else if (org.morendo.rete.functions.control.BreakCheck.hasStrayBreak(this.functions)) {
+        } else if (problem() != null) {
             // refused when it is defined, as in CLIPS, not when the line runs
             engine.writeMessage(
                     "The function "
                             + this.name
                             + " was not defined: "
-                            + org.morendo.rete.functions.control.BreakCheck.MESSAGE
+                            + problem()
                             + Constants.LINEBREAK,
                     Constants.DEFAULT_OUTPUT);
         } else {
@@ -87,6 +87,33 @@ public class DeffunctionFunction implements Function {
         DefaultReturnValue rv = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, add);
         ret.addReturnValue(rv);
         return ret;
+    }
+
+    /**
+     * What CLIPS refuses a deffunction for, or null: a parameter named twice, a parameter after a
+     * wildcard one, a break outside a loop, a variable that nothing gives a value, a loop variable
+     * given another value.
+     */
+    private String problem() {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        if (this.parameters != null) {
+            for (int idx = 0; idx < this.parameters.length; idx++) {
+                if (this.parameters[idx] instanceof org.morendo.rete.BoundParam param) {
+                    if (!names.add(param.getVariableName())) {
+                        return "the parameter ?" + param.getVariableName() + " is named twice";
+                    }
+                    if (param.isMultislot() && idx < this.parameters.length - 1) {
+                        return "no parameter may follow the wildcard parameter $?"
+                                + param.getVariableName();
+                    }
+                }
+            }
+        }
+        if (org.morendo.rete.functions.control.BreakCheck.hasStrayBreak(this.functions)) {
+            return org.morendo.rete.functions.control.BreakCheck.MESSAGE;
+        }
+        return org.morendo.rete.functions.control.VariableCheck.check(
+                this.functions, names::contains);
     }
 
     public void setName(String name) {

@@ -1732,8 +1732,6 @@ public class Bugs03Test {
                     "(defrule r (a) => (printout t (str-cat \"a\" ?never)))\n(fire)",
                     "(defrule r (a) => (if (eq ?never 1) then (printout t yes)))\n(fire)",
                     "(defrule r (exists (a (x ?x))) => (printout t ?x))\n(fire)",
-                    "(deffunction g () (str-cat \"g\" ?zz))\n(g)",
-                    "(deffunction g () ?zz)\n(printout t (g))",
                     "(str-cat \"top\" ?zz)",
                     "(printout t ?zz)",
                     "(printout t ?*zz*)"
@@ -1741,6 +1739,12 @@ public class Bugs03Test {
             RuntimeException e =
                     assertThrows(RuntimeException.class, () -> run(facts + wrong), wrong);
             assertTrue(e.getMessage().contains("unbound"), wrong + ": " + e.getMessage());
+        }
+        // in a deffunction it is found when the function is defined (Bugs-04 2.3)
+        for (String body : new String[] {"(str-cat \"g\" ?zz)", "?zz"}) {
+            assertEquals(
+                    "The function g was not defined: variable ?zz is unbound",
+                    run("(deffunction g () " + body + ")"));
         }
         // foreach and defglobal take the variable itself
         assertEquals(

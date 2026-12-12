@@ -692,4 +692,94 @@ public class Bugs04Test {
         assertTrue(printed.contains("the variable ?f is used twice"), printed);
         assertTrue(printed.endsWith("|TRUE") && !printed.contains("TRUE|"), printed);
     }
+
+    // ---- 2.3: a deffunction's parameters and variables, checked when it is defined
+
+    @Test
+    public void aDeffunctionsVariablesAreChecked() {
+        String[][] refused = {
+            {"(deffunction f (?x ?x) ?x)", "the parameter ?x is named twice"},
+            {"(deffunction f ($?a ?b) ?b)", "no parameter may follow the wildcard parameter $?a"},
+            {"(deffunction f (?a) ?n)", "variable ?n is unbound"},
+            {"(deffunction f (?a) (loop-for-count (?i 1 3) do 1) ?i)", "variable ?i is unbound"},
+            {
+                "(deffunction f (?a) (loop-for-count (?i 1 3) do (bind ?i 5)))",
+                "the loop variable ?i cannot be given another value"
+            },
+            {
+                "(deffunction f (?a) (foreach ?e (create$ 1) (bind ?e-index 5)))",
+                "the loop variable ?e-index cannot be given another value"
+            },
+            {
+                "(deffunction f (?a) (progn$ (?e (create$ 1)) (bind ?e 5)))",
+                "the loop variable ?e cannot be given another value"
+            },
+        };
+        for (String[] each : refused) {
+            assertEquals("The function f was not defined: " + each[1], run(each[0]), each[0]);
+        }
+        // accepted, as in CLIPS: a bind anywhere in the body, loop and query variables in place
+        assertEquals(
+                "1 3 x1 2 TRUE",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (assert (a (x 2)))
+                        (deffunction f4 (?a) (if (> ?a 0) then (bind ?n 1)) ?n)
+                        (deffunction f5 (?a $?rest) (bind ?a 3) ?a)
+                        (deffunction f6 (?a)
+                          (bind ?s "")
+                          (foreach ?e (create$ x) (bind ?s (str-cat ?s ?e ?e-index)))
+                          (progn$ (?p (create$ y)) (bind ?q ?p-index))
+                          (loop-for-count (?i 1 2) do (bind ?q ?i))
+                          (do-for-all-facts ((?f a)) (eq ?f:x ?a) (bind ?q ?f:x))
+                          (str-cat ?s " " ?q " " (any-factp ((?f a)) (> ?f:x ?*g*))))
+                        (defglobal ?*g* = 1)
+                        (printout t (f4 1) " " (f5 1 2 3) " " (f6 2) crlf)
+                        """));
+    }
+
+    @Test
+    public void aRulesActionVariablesAreChecked() {
+        for (String[] each :
+                new String[][] {
+                    {"(printout t ?n)", "variable ?n is unbound in the actions of r"},
+                    {
+                        "(loop-for-count (?x 1 3) do (bind ?x 2))",
+                        "the loop variable ?x cannot be given another value in the actions of r"
+                    }
+                }) {
+            assertTrue(
+                    error("(deftemplate a (slot x)) (defrule r (a (x ?x)) => " + each[0] + ")")
+                            .contains(each[1]),
+                    each[0]);
+        }
+        assertEquals(
+                "2 3 2",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (defrule r ?f <- (a (x ?x)) =>
+                          (printout t ?x " ") (bind ?x 3) (bind ?n ?x) (printout t ?n " " ?f:x crlf))
+                        (assert (a (x 2)))
+                        (fire)
+                        """));
+    }
+
+    @Test
+    public void loopsCheckWhatTheyAreGiven() {
+        assertTrue(error("(foreach ?x 5 (printout t ?x))").contains("foreach: expected a list"));
+        assertTrue(error("(progn$ (?x abc) (printout t ?x))").contains("progn$: expected a list"));
+        for (String range : List.of("(?i 1.5 3)", "(?i 1 abc)", "2.5", "abc")) {
+            assertTrue(
+                    error("(loop-for-count " + range + " do (printout t x))")
+                            .contains("loop-for-count: expected a whole number"),
+                    range);
+        }
+        assertEquals(
+                "12xx",
+                run(
+                        "(loop-for-count (?i 1 2.0) do (printout t ?i))"
+                                + " (loop-for-count 2 do (printout t x)) (printout t crlf)"));
+    }
 }

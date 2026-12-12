@@ -29,7 +29,7 @@ public class PrognDollarFunction implements Function {
             if (params[0] instanceof FunctionParam2 spec && "bind".equals(spec.getFunctionName())) {
                 Parameter[] range = spec.getParameters();
                 variable = Control.variableName(range[0]);
-                elements = Control.elements(Control.eval(engine, range[1]));
+                elements = Control.list(Control.eval(engine, range[1]), "progn$");
             } else {
                 return Control.result(null);
             }
