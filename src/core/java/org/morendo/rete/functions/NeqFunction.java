@@ -43,6 +43,8 @@ public class NeqFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (neq x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "neq");
         DefaultReturnVector ret = new DefaultReturnVector();
         Boolean neq = Boolean.TRUE;
         if (params != null && params.length > 1) {

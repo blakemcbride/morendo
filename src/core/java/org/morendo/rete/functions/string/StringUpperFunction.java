@@ -43,6 +43,8 @@ public class StringUpperFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (upcase) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.exactly(params, 1, "upcase");
         String txt = null;
         boolean symbol = false;
         if (params != null && params.length == 1) {

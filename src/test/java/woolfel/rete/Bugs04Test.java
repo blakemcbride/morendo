@@ -13,6 +13,7 @@ import woolfel.examples.model.Account;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Regression tests for the defects listed in the fourth bug analysis (Bugs-04). */
@@ -490,5 +491,39 @@ public class Bugs04Test {
         assertTrue(parts[1].startsWith(parts[0]), printed);
         assertTrue(printed.contains("|c6 "), printed);
         assertTrue(error("(topology-cost nosuch)").contains("no rule named nosuch"));
+    }
+
+    // ---- 3.7: too few arguments is an error, as in CLIPS
+
+    @Test
+    public void tooFewArgumentsIsAnError() {
+        for (String call :
+                List.of(
+                        "(- 5)",
+                        "(+ 1)",
+                        "(* 2)",
+                        "(/ 2)",
+                        "(> 1)",
+                        "(>= 5)",
+                        "(< 1)",
+                        "(<= 5)",
+                        "(eq a)",
+                        "(neq a)",
+                        "(= 1)",
+                        "(<> 1)",
+                        "(str-cat)",
+                        "(sym-cat)",
+                        "(lowcase)",
+                        "(upcase)",
+                        "(upcase a b)")) {
+            assertTrue(error("(printout t " + call + " crlf)").contains("expected"), call);
+        }
+        assertEquals(
+                "-5 3 TRUE a A",
+                run(
+                        """
+                        (printout t (- 0 5) " " (+ 1 2) " " (> 2 1) " " (str-cat a) " " (upcase a)
+                          crlf)
+                        """));
     }
 }

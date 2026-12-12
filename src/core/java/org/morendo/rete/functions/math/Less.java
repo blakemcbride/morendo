@@ -47,6 +47,8 @@ public class Less implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (< x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "<");
         Boolean eval = Boolean.TRUE;
         BigDecimal left = null;
         BigDecimal right = null;

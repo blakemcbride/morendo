@@ -35,6 +35,8 @@ public class SymCatFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (sym-cat) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 1, "sym-cat");
         StringBuilder buf = new StringBuilder();
         if (params != null) {
             for (Parameter param : params) {

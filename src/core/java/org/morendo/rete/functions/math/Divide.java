@@ -51,6 +51,8 @@ public class Divide implements Function {
      * repeating sequences like 1/3
      */
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (/ x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "/");
         if (params == null || params.length == 0) {
             throw new IllegalArgumentException("/: expected numbers");
         }

@@ -1870,10 +1870,11 @@ public class Bugs02Test {
     @Test
     public void otherFunctions() {
         assertEquals(
-                "TRUE TRUE TRUE|(a b) (a b)|TRUE FALSE",
+                // (>= 5) and (<= 5) answered TRUE here; they are errors now (Bugs-04 3.7)
+                "TRUE|(a b) (a b)|TRUE FALSE",
                 run(
                         """
-                        (printout t (is-nil nil) " " (>= 5) " " (<= 5) crlf)
+                        (printout t (is-nil nil) crlf)
                         (bind $?x (create$ a b))
                         (printout t ?x " " $?x crlf)
                         (printout t (evenp 4) " " (build "(+ 1 2)") crlf)

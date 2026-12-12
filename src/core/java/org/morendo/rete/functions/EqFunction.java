@@ -43,6 +43,8 @@ public class EqFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (eq x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "eq");
         DefaultReturnVector ret = new DefaultReturnVector();
         Boolean eq = Boolean.FALSE;
         if (params != null && params.length > 1) {

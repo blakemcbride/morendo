@@ -46,6 +46,8 @@ public class Subtract implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (- x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "-");
         BigDecimal bdval = null;
         if (params != null) {
             bdval = Numbers.of(engine, params[0], getName());

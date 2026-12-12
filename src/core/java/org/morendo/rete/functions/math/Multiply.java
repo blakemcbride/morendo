@@ -45,6 +45,8 @@ public class Multiply implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (* x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "*");
         BigDecimal bdval = new BigDecimal(0);
         if (params != null) {
             if (params[0] instanceof ValueParam) {

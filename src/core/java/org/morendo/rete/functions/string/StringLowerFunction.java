@@ -44,6 +44,8 @@ public class StringLowerFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (lowcase) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.exactly(params, 1, "lowcase");
         String txt = null;
         boolean symbol = false;
         if (params != null && params.length == 1) {

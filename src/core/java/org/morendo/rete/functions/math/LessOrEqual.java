@@ -47,6 +47,8 @@ public class LessOrEqual implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
+        // as in CLIPS: (<= x) with too few arguments answered something
+        org.morendo.rete.functions.Arguments.atLeast(params, 2, "<=");
         // TRUE for one argument, as < and > (it was FALSE)
         Boolean eval = Boolean.TRUE;
         BigDecimal left = null;
