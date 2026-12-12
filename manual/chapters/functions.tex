@@ -54,7 +54,7 @@ fact-id & (fact-id <id>) & Prints the fact with the given id. \\
 fact-index & (fact-index <fact>) & The id of a bound fact. \\
 fact-relation & (fact-relation <fact> | <id>) & The template name of a fact. \\
 fact-slot-names & (fact-slot-names <fact> | <id>) & The names of the fact's slots, a list. \\
-fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{FALSE} for an unknown fact, an error for an unknown slot. \fn{?f:slot} is short for \fn{(fact-slot-value ?f slot)}. \\
+fact-slot-value & (fact-slot-value <fact> | <id> <slot>) & The value of one slot; \fn{FALSE} for an id that names no fact, an error for a fact that was retracted and for an unknown slot. \fn{?f:slot} is short for \fn{(fact-slot-value ?f slot)}. \\
 facts & (facts [<template>]* [<start> [<end> [<max>]]]) & Prints working memory: the facts of the named templates, from fact index \fn{start} to \fn{end}, at most \fn{max} of them. \\
 fire & (fire [<n>]) & Fires the agenda, or at most \fn{n} activations (a negative \fn{n} fires them all); returns the number fired. This is CLIPS's \fn{run}. \\
 focus & (focus [<module>+]) & Without arguments, returns the name of the module in focus; with modules, pushes them so the first is in focus, and returns TRUE. \\

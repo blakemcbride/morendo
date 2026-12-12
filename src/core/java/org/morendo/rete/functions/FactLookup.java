@@ -30,6 +30,20 @@ final class FactLookup {
 
     private FactLookup() {}
 
+    /**
+     * The fact the argument holds, by a rule's binding or as a value, in memory or not; or null.
+     */
+    static Fact heldFact(Rete engine, Parameter param) {
+        if (param instanceof BoundParam bp && bp.getFactAddress(engine) != null) {
+            return bp.getFactAddress(engine);
+        }
+        Object value =
+                param instanceof BoundParam bp && bp.getFact() == null
+                        ? engine.getBinding(bp.getVariableName())
+                        : param.getValue(engine, ValueType.OBJECT);
+        return value instanceof Fact fact ? fact : null;
+    }
+
     static Fact find(Rete engine, Parameter param) {
         Object value;
         if (param instanceof BoundParam bp) {

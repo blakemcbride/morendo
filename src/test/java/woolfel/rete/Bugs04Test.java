@@ -879,4 +879,28 @@ public class Bugs04Test {
             assertTrue(error(each[0]).contains(each[1]), each[0] + ": " + error(each[0]));
         }
     }
+
+    // ---- 1.2, related: a slot of a retracted fact
+
+    @Test
+    public void aSlotOfARetractedFactIsAnError() {
+        String rules = "(deftemplate a (slot x)) (assert (a (x 1))) ";
+        assertTrue(
+                error(rules + "(do-for-fact ((?f a)) TRUE (retract ?f) (printout t ?f:x crlf))")
+                        .contains("the fact f-2 has been retracted"));
+        assertTrue(
+                error(
+                                rules
+                                        + "(defrule r ?f <- (a) => (retract ?f)"
+                                        + " (printout t (fact-slot-value ?f x) crlf)) (fire)")
+                        .contains("the fact f-2 has been retracted"));
+        // an id that names no fact, as documented; a modified fact is the fact now
+        assertEquals(
+                "FALSE 7",
+                run(
+                        rules
+                                + "(printout t (fact-slot-value 99 x) \" \")"
+                                + "(do-for-fact ((?f a)) TRUE (modify ?f (x 7))"
+                                + " (printout t ?f:x crlf))"));
+    }
 }

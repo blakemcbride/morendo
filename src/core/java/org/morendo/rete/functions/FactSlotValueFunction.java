@@ -54,6 +54,16 @@ public class FactSlotValueFunction implements Function {
             ret.addReturnValue(new DefaultReturnValue(type, value));
             return ret;
         }
+        if (params != null && params.length == 2) {
+            // a fact that was retracted is an error, as in CLIPS: ?f:slot answered FALSE, which
+            // an action after a retract printed as if it were the slot's value. An id that names
+            // no fact still answers FALSE
+            Fact gone = FactLookup.heldFact(engine, params[0]);
+            if (gone != null) {
+                throw new IllegalArgumentException(
+                        "the fact f-" + gone.getFactId() + " has been retracted");
+            }
+        }
         ret.addReturnValue(new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE));
         return ret;
     }
@@ -67,7 +77,7 @@ public class FactSlotValueFunction implements Function {
     }
 
     public String toPPString(Parameter[] params, int indents) {
-        return "(fact-slot-value <fact> <slot>)\n the value of a slot; false for an unknown"
-                + " fact.";
+        return "(fact-slot-value <fact> <slot>)\n the value of a slot; false for an id that"
+                + " names no fact.";
     }
 }
