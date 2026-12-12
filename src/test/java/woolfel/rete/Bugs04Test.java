@@ -330,4 +330,29 @@ public class Bugs04Test {
         // the count starts again: the engine is as usable as before
         assertEquals("3", run("(printout t (eval \"(eval \\\"(+ 1 2)\\\")\") crlf)"));
     }
+
+    // ---- 3.2: assert, duplicate and modify answer the fact's id as a number
+
+    @Test
+    public void assertDuplicateAndModifyAnswerTheFactId() {
+        assertEquals(
+                "2 TRUE FALSE TRUE|3 4 3|2 yes|2|f-1 (_initialFact)|f-2 (p (s 5) (f nil) )"
+                        + "|f-4 (p (s 5) (f 2) )|for a total of 3|left 2",
+                run(
+                        """
+                        (deftemplate p (slot s) (slot f))
+                        (bind ?f (assert (p (s 5))))
+                        (printout t ?f " " (integerp ?f) " " (stringp ?f) " " (eq ?f 2) crlf)
+                        (bind ?h (duplicate ?f (s 3)))
+                        (bind ?g (assert (p (s 7) (f ?f))))
+                        (printout t ?h " " ?g " " (modify ?h (s 4)) crlf)
+                        (printout t (assert (p (s 5)))
+                          (if (assert (p (s 5))) then " yes" else " no") crlf)
+                        (retract ?h)
+                        (modify ?g (s 5))
+                        (printout t (duplicate ?f (s 5)) crlf)
+                        (facts)
+                        (printout t "left " (length$ (find-all-facts ((?x p)) TRUE)) crlf)
+                        """));
+    }
 }

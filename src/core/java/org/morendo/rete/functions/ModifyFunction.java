@@ -18,7 +18,6 @@ package org.morendo.rete.functions;
 
 import org.morendo.rete.BaseSlot;
 import org.morendo.rete.BoundParam;
-import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Defclass;
 import org.morendo.rete.Deffact;
@@ -59,11 +58,12 @@ public class ModifyFunction implements RuleFunction {
     }
 
     public ValueType getReturnType() {
-        return ValueType.RETURN_VOID;
+        return ValueType.BIG_DECIMAL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean exec = Boolean.FALSE;
+        // the fact's id, which a modify keeps; as assert
+        long id = 0;
         Deffact fact = null;
         BoundParam bp = null;
         if (params != null && params.length >= 2) {
@@ -118,7 +118,7 @@ public class ModifyFunction implements RuleFunction {
                         // the new fact has the same id
                         engine.modifyFact(fact, updated);
                     }
-                    exec = Boolean.TRUE;
+                    id = fact.getFactId();
                 } else {
                     Object instance = fact.getObjectInstance();
                     Defclass dc = engine.findDeclassByTemplate(fact.getDeftemplate().getName());
@@ -156,7 +156,8 @@ public class ModifyFunction implements RuleFunction {
                         }
                         engine.modifyObject(instance);
                     }
-                    exec = Boolean.TRUE;
+                    Fact shadow = engine.getShadowFact(instance);
+                    id = shadow != null ? shadow.getFactId() : fact.getFactId();
                 }
             } catch (RetractException | AssertException | NumberFormatException e) {
                 engine.writeMessage(e.getMessage() + System.lineSeparator());
@@ -164,8 +165,7 @@ public class ModifyFunction implements RuleFunction {
         }
 
         DefaultReturnVector rv = new DefaultReturnVector();
-        DefaultReturnValue rval = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, exec);
-        rv.addReturnValue(rval);
+        rv.addReturnValue(AssertFunction.factId(id));
         return rv;
     }
 

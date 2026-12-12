@@ -43,7 +43,7 @@ defrule & (defrule <name> ["comment"] [(declare ...)] <CE>+ => <action>*) & Comp
 defstrategy & (defstrategy <classname>) & Instantiates a user class implementing \fn{Strategy} and registers it for \fn{set-strategy}. \\
 deftemplate & (deftemplate <name> (slot <name> [(type T)] [(default v)]) | (multislot <name> [(type T)] [(default v*)])+) & Declares a template. Grammar construct. \\
 derive-\br{}templates & (derive-templates <file>+) & Defines a template for every fact name the files use that neither they nor the engine define, with a slot for each slot they mention (Section~\ref{sec:derive}). The files are read, not loaded; FALSE when one cannot be read or parsed. \\
-duplicate & (duplicate ?<fact> | <id> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed. \\
+duplicate & (duplicate ?<fact> | <id> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed; returns the copy's id. \\
 echo & (echo <value>+) & Echoes its arguments. \\
 eq & (eq <value>+) & True if all arguments are equal: a string never equals a symbol, and text compares exactly (\fn{(eq "true" "TRUE")} is false). \\
 eval & (eval <string>) & Evaluates CLIPS text held in a string: calls, or one constant or variable. \\
@@ -77,7 +77,7 @@ list-\br{}focus-\br{}stack & (list-focus-stack) & Prints the focus stack, the fo
 load-function & (load-function <classname>+) & Instantiates Java \fn{Function} classes and declares them (group ``User Defined Functions''). A class that cannot be loaded is reported, and the answer is then \fn{FALSE}. \\
 load-\br{}function-\br{}group & (load-function-group <classname>+) & Loads every function of a Java \fn{FunctionGroup} class; answers as \fn{load-function}. \\
 measures & (measures) & Prints the declared cube measures. \\
-modify & (modify ?<fact> | <id> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id, or nothing when no slot changes. Grammar construct. \\
+modify & (modify ?<fact> | <id> (<slot> <value>)+) & Changes slots of a fact; a retract followed by an assert under the same id, or nothing when no slot changes; returns the id. Grammar construct. \\
 modules & (modules) & Prints the module names. \\
 or & (or <expr>+) & Logical or of its arguments. \\
 pop-focus & (pop-focus) & Takes the focus off the stack and returns its name; \fn{FALSE}, leaving it in focus, when it is the only module on the stack. \\

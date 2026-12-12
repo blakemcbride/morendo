@@ -138,7 +138,7 @@ true
 Morendo> (bind ?f (assert (item (name (str-cat "part-" 7)) (price (* 2 3)) (total 0))))
 2
 Morendo> (modify ?f (total (* 6 4)))
-true
+2
 Morendo> (facts)
 f-1 (_initialFact)
 f-2 (item (name "part-7") (price 6) (total 24) )
@@ -617,7 +617,7 @@ Morendo> (bind ?h (assert (hold (customer acme) (reason credit))))
 Morendo> (agenda)
 for a total of 0
 Morendo> (modify ?h (reason paid))
-true
+3
 Morendo> (agenda)
 100 ship: f-2
 for a total of 1

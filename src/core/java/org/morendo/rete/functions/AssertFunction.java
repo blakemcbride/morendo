@@ -40,7 +40,7 @@ public class AssertFunction implements RuleFunction {
     protected Fact[] triggerFacts = null;
 
     public ValueType getReturnType() {
-        return ValueType.STRING;
+        return ValueType.BIG_DECIMAL;
     }
 
     public void setTriggerFacts(Fact[] facts) {
@@ -49,11 +49,11 @@ public class AssertFunction implements RuleFunction {
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
         // several facts, as in CLIPS: (assert (a) (b)) gives the last one's id
-        String asrt = "false";
+        long id = 0;
         if (params.length > 0 && params[0].getValue() instanceof Deffact) {
             for (Parameter param : params) {
-                asrt = assertCompiled(engine, (Deffact) param.getValue());
-                if (asrt.startsWith("false")) {
+                id = assertCompiled(engine, (Deffact) param.getValue());
+                if (id <= 0) {
                     break;
                 }
             }
@@ -61,8 +61,8 @@ public class AssertFunction implements RuleFunction {
             engine.beginChange();
             try {
                 for (int idx = 0; idx + 1 < params.length; idx += 2) {
-                    asrt = assertOne(engine, params[idx], params[idx + 1]);
-                    if (asrt.startsWith("false")) {
+                    id = assertOne(engine, params[idx], params[idx + 1]);
+                    if (id <= 0) {
                         break;
                     }
                 }
@@ -71,13 +71,24 @@ public class AssertFunction implements RuleFunction {
             }
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, asrt);
-        ret.addReturnValue(rv);
+        ret.addReturnValue(factId(id));
         return ret;
     }
 
+    /**
+     * What assert, duplicate and modify answer: the fact's id as a number, which retract, modify
+     * and the fact functions take, or FALSE when there is no fact (a duplicate of an existing one).
+     * It was the id as a string for assert, so (eq ?f 2) was false and a slot given the value held
+     * "2", and TRUE for the other two, which left the new fact out of reach.
+     */
+    static DefaultReturnValue factId(long id) {
+        return id > 0
+                ? new DefaultReturnValue(ValueType.BIG_DECIMAL, java.math.BigDecimal.valueOf(id))
+                : new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, Boolean.FALSE);
+    }
+
     /** A fact a rule's actions compiled. */
-    private String assertCompiled(Rete engine, Deffact compiled) {
+    private long assertCompiled(Rete engine, Deffact compiled) {
         // the rule's compiled fact is a pattern: every firing asserts a new copy of it
         // (it used to assert the pattern itself, so its id and values were shared)
         Deffact fact = compiled;
@@ -88,7 +99,7 @@ public class AssertFunction implements RuleFunction {
     }
 
     /** A fact given as its template's name and its slots. */
-    private String assertOne(Rete engine, Parameter name, Parameter slots) {
+    private long assertOne(Rete engine, Parameter name, Parameter slots) {
         Deftemplate tmpl = (Deftemplate) engine.findTemplate(name.getStringValue());
         if (tmpl == null) {
             // an error, as for an unknown slot: it used to be the call's value, which nothing
@@ -98,15 +109,16 @@ public class AssertFunction implements RuleFunction {
         return assertFact(engine, (Deffact) tmpl.createFact((Object[]) slots.getValue(), -1));
     }
 
-    private String assertFact(Rete engine, Deffact fact) {
+    /** The id of the asserted fact, or of the equal fact working memory has already. */
+    private long assertFact(Rete engine, Deffact fact) {
         if (fact.hasBinding()) {
             fact.resolveValues(engine, this.triggerFacts);
             fact = fact.cloneFact();
         }
         try {
             engine.assertFact(fact);
-            // a fact id still -1 means the fact was not asserted (a duplicate): "false"
-            return fact.getFactId() > 0 ? String.valueOf(fact.getFactId()) : "false";
+            // an equal fact that exists already gave this one its id, as in CLIPS 6.4
+            return fact.getFactId();
         } catch (AssertException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }

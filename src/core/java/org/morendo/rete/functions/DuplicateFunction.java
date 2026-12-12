@@ -18,7 +18,6 @@ package org.morendo.rete.functions;
 
 import org.morendo.rete.BaseSlot;
 import org.morendo.rete.BoundParam;
-import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Defclass;
 import org.morendo.rete.Deffact;
@@ -54,11 +53,12 @@ public class DuplicateFunction implements RuleFunction {
     }
 
     public ValueType getReturnType() {
-        return ValueType.RETURN_VOID;
+        return ValueType.BIG_DECIMAL;
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        Boolean exec = Boolean.FALSE;
+        // the new fact's id, as assert (an equal fact's when there is one)
+        long id = 0;
         if (params != null && params.length >= 2) {
             // the fact a variable holds, or an index: (duplicate 3 (a 1))
             Deffact fact =
@@ -90,7 +90,7 @@ public class DuplicateFunction implements RuleFunction {
                     }
                     // now assert the fact using the same fact-id
                     engine.assertFact(clone);
-                    exec = Boolean.TRUE;
+                    id = clone.getFactId();
                 }
             } catch (AssertException | NumberFormatException e) {
                 engine.writeMessage(e.getMessage() + System.lineSeparator());
@@ -98,8 +98,7 @@ public class DuplicateFunction implements RuleFunction {
         }
 
         DefaultReturnVector rv = new DefaultReturnVector();
-        DefaultReturnValue rval = new DefaultReturnValue(ValueType.BOOLEAN_OBJECT, exec);
-        rv.addReturnValue(rval);
+        rv.addReturnValue(AssertFunction.factId(id));
         return rv;
     }
 

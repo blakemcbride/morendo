@@ -17,7 +17,6 @@
 package org.morendo.rete.functions;
 
 import org.morendo.rete.BoundParam;
-import org.morendo.rete.DefaultReturnValue;
 import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Deffact;
 import org.morendo.rete.Deftemplate;
@@ -56,7 +55,7 @@ public class AssertTemporalFunction implements Function {
     }
 
     public ReturnVector executeFunction(Rete engine, Parameter[] params) {
-        String asrt = "";
+        long id = 0;
         if (params.length > 0) {
             Deffact fact = null;
             if (params[0].getValue() instanceof Deffact) {
@@ -103,24 +102,15 @@ public class AssertTemporalFunction implements Function {
                 // effective and expiration time, so we don't have to call
                 // assertFact(TemporalFact,Date,Date).
                 engine.assertFact(fact);
-                // if the fact id is still -1, it means it wasn't asserted
-                // if it was asserted, we return the fact id, otherwise
-                // we return "false".
-                if (fact.getFactId() > 0) {
-                    asrt = String.valueOf(fact.getFactId());
-                } else {
-                    asrt = "false";
-                }
+                // a fact id still -1 means it wasn't asserted
+                id = fact.getFactId();
             } catch (AssertException e) {
-                // we should log this and output an error
-                asrt = "false";
+                throw new IllegalStateException(e.getMessage(), e);
             }
-        } else {
-            asrt = "false";
         }
         DefaultReturnVector ret = new DefaultReturnVector();
-        DefaultReturnValue rv = new DefaultReturnValue(ValueType.STRING, asrt);
-        ret.addReturnValue(rv);
+        // the id as a number, as assert
+        ret.addReturnValue(AssertFunction.factId(id));
         return ret;
     }
 
