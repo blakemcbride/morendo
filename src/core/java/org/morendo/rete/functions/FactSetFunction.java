@@ -187,8 +187,12 @@ public final class FactSetFunction implements Function {
             walk(depth, tuple);
             // delayed-do-for-all-facts: the actions run once every combination is known
             for (Fact[] facts : this.delayed) {
-                bind(facts);
-                act();
+                // a set with a fact an earlier action retracted is skipped, as in CLIPS
+                Fact[] now = current(facts);
+                if (now != null) {
+                    bind(now);
+                    act();
+                }
             }
         }
 

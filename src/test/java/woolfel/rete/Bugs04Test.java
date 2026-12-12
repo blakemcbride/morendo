@@ -126,4 +126,19 @@ public class Bugs04Test {
                         (printout t "left " (length$ (find-all-facts ((?f a b)) TRUE)) crlf)
                         """));
     }
+
+    // ---- 1.2: delayed-do-for-all-facts skips a set with a retracted fact
+
+    @Test
+    public void delayedDoForAllFactsSkipsRetractedFacts() {
+        assertEquals(
+                "1 1|2 2",
+                run(
+                        """
+                        (deftemplate a (slot x))
+                        (assert (a (x 1))) (assert (a (x 2)))
+                        (delayed-do-for-all-facts ((?f a) (?g a)) TRUE
+                          (printout t ?f:x " " ?g:x crlf) (retract ?f))
+                        """));
+    }
 }
