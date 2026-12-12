@@ -76,6 +76,12 @@ public class DefaultWM implements WorkingMemory {
      */
     protected Map<Object, Object> deffactMap = null;
 
+    /**
+     * The facts of {@link #deffactMap} by fact id, kept by assertFact and retractFact, so that a
+     * fact is found by its id without a search of every fact.
+     */
+    private final Map<Long, Fact> factsById = new HashMap<>();
+
     /** Container for Defglobals */
     protected DefglobalMap defglobals = null;
 
@@ -180,6 +186,7 @@ public class DefaultWM implements WorkingMemory {
         if (!this.containsFact(f)) {
             this.deffactMap.put(fact.equalityIndex(), f);
             f.setFactId(engine);
+            this.factsById.put(f.getFactId(), f);
             // watched whether or not profiled (profiling silenced the watch)
             if (this.watchFact) {
                 engine.writeMessage("==> " + fact.toFactString() + Constants.LINEBREAK, "t");
@@ -419,6 +426,9 @@ public class DefaultWM implements WorkingMemory {
             ((Module) mitr.next()).clear();
         }
         this.cubes.clear();
+        // (clear) and close(): every fact goes
+        this.deffactMap.clear();
+        this.factsById.clear();
         this.addModule(this.main);
     }
 
@@ -786,11 +796,11 @@ public class DefaultWM implements WorkingMemory {
     }
 
     public Fact getFactById(long id) {
-        for (Object fact : this.getDeffactMap().values()) {
-            if (((Fact) fact).getFactId() == id) {
-                return (Fact) fact;
-            }
+        Fact indexed = this.factsById.get(id);
+        if (indexed != null) {
+            return indexed;
         }
+        // an object whose fact equals one already there is in these maps only
         for (Object fact : this.getDynamicFacts().values()) {
             if (((Fact) fact).getFactId() == id) {
                 return (Fact) fact;
@@ -968,6 +978,7 @@ public class DefaultWM implements WorkingMemory {
             return;
         }
         this.deffactMap.remove(fact.equalityIndex());
+        this.factsById.remove(fact.getFactId(), fact);
         if (watchFact) {
             engine.writeMessage("<== " + fact.toFactString() + Constants.LINEBREAK, "t");
         }

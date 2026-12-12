@@ -1643,15 +1643,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
      * @param id
      */
     public void retractById(long id) throws RetractException {
-        Iterator<?> itr = this.workingMem.getDeffactMap().values().iterator();
-        Fact ft = null;
-        while (itr.hasNext()) {
-            Fact f = (Fact) itr.next();
-            if (f.getFactId() == id) {
-                ft = f;
-                break;
-            }
-        }
+        // by the index of fact ids (it searched every fact)
+        Fact ft = this.workingMem.getFactById(id);
         if (ft == null) {
             // (retract 99) answered TRUE
             throw new RetractException("no fact f-" + id);

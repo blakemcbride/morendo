@@ -2674,4 +2674,55 @@ public class Bugs03Test {
             engine.close();
         }
     }
+
+    // ---- 11.3: a fact is found by its id without a search of every fact
+
+    @Test
+    public void factsAreFoundByIdThroughModifyRetractResetAndClear() throws Exception {
+        assertEquals(
+                "TRUE FALSE 3|5|TRUE FALSE|TRUE FALSE|FALSE",
+                run(
+                        """
+                        (deftemplate p (slot a))
+                        (deffacts d (p (a 9)))
+                        (assert (p (a 1)) (p (a 2)) (p (a 3)))
+                        (retract 3)
+                        (printout t (fact-existp 2) " " (fact-existp 3) " " (fact-slot-value 4 a)
+                          crlf)
+                        (modify 2 (a 5))
+                        (printout t (fact-slot-value 2 a) crlf)
+                        (assert (p (a 7)))
+                        (printout t (fact-existp 5) " ")
+                        (retract 5)
+                        (printout t (fact-existp 5) crlf)
+                        (reset)
+                        (printout t (fact-existp 2) " " (fact-existp 3) crlf)
+                        (clear)
+                        (printout t (fact-existp 2) crlf)
+                        """));
+        Rete engine = new Rete();
+        try {
+            engine.loadRuleset(
+                    new ByteArrayInputStream(
+                            "(deftemplate p (slot a))".getBytes(StandardCharsets.UTF_8)));
+            Deftemplate p = (Deftemplate) engine.findTemplate("p");
+            int count = 20000;
+            for (int i = 0; i < count; i++) {
+                engine.assertFact(p.createFact(new Object[] {new Slot("a", i)}, -1));
+            }
+            // it took seconds when each retract searched every fact
+            assertTimeout(
+                    Duration.ofSeconds(5),
+                    () -> {
+                        for (long id = count + 1; id > 1; id--) {
+                            engine.retractById(id);
+                        }
+                    });
+            assertEquals(1, engine.getDeffactCount());
+            assertThrows(
+                    org.morendo.rete.exception.RetractException.class, () -> engine.retractById(2));
+        } finally {
+            engine.close();
+        }
+    }
 }
