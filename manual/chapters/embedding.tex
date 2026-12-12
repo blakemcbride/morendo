@@ -227,6 +227,45 @@ object inside the step or keep shared objects read-only. And a step that
 runs \fn{(fire)} fires again in every new engine, which is usually what
 is wanted when the base's own rules settle its facts.
 
+\subsection{Templates worked out from the rules}
+\label{sec:derive}
+
+A rule base may leave its templates out. After \fn{deriveTemplates()},
+every new engine starts with a template for each fact name the base's
+CLIPS sources use and nothing defines, with a single-field slot for
+every slot they mention for that name:
+
+\begin{lstlisting}[style=java]
+RuleBase base = new RuleBase()
+        .load("rules/orders.clp")      // rules and deffacts, no deftemplate
+        .deriveTemplates()
+        .eval("(reset)");
+
+String made = base.derivedTemplates();     // the deftemplates, as CLIPS text
+\end{lstlisting}
+
+The sources are looked through once, whatever the number of engines,
+and in all of them together, so a slot one file matches and another
+asserts are slots of the same template. A fact name and its slots are
+taken from patterns (inside \fn{not}, \fn{exists}, \fn{or}, \fn{forall}
+and \fn{(not (and ...))} too), from the facts of \fn{assert},
+\fn{assert-temporal} and \fn{deffacts}, from a \fn{modify} or
+\fn{duplicate} of a fact that a pattern of the same rule bound, from
+queries, from the bodies of functions and from files the source loads
+with \fn{batch}. \fn{deriveTemplates("id", ...)} gives every derived
+template the named slots besides its own.
+
+A template the base defines, with \fn{deftemplate} or as a Java class,
+is used as written, and one is needed for whatever the rules' text
+cannot tell: a multislot, a type or a default. A name written with its
+module, \fn{MAIN::order}, is not derived. Without the call nothing
+changes: a fact name with no template is an error, as it is in the
+shell. With it a misspelled fact name is not noticed; the rule simply
+never matches.
+
+In the shell, \fn{(derive-templates "rules/orders.clp")} defines the
+templates such a file needs, after which \fn{(batch ...)} loads it.
+
 \subsection{Loading rules}
 
 \begin{lstlisting}[style=java]
@@ -281,6 +320,29 @@ Fact f = order.createFact(new Object[] {
 engine.assertFact(f);
 engine.retractFact(f);             // or engine.retractById(f.getFactId())
 \end{lstlisting}
+
+or, with nothing but JDK types, from a map of slot names and values:
+
+\begin{lstlisting}[style=java]
+Fact f = engine.assertFact("order", Map.of("id", 42, "customer", "acme"));
+f = engine.modifyFact(f, Map.of("customer", "apex"));    // as (modify) does
+
+List<Map<String, Object>> orders = engine.getFactValues("order");
+List<String> slots = engine.getSlotNames("order");
+\end{lstlisting}
+
+In \fn{assertFact} a slot that is not given keeps its default, a null
+value is \fn{nil}, and a \fn{List} or an array is the value of a
+multislot; it returns the fact in working memory, which is the equal
+fact when there already was one. \fn{modifyFact} replaces the fact by
+one with the same id and returns it, or does nothing when no value
+differs; the fact given may be one that an earlier modify replaced. Both
+throw an \fn{IllegalArgumentException} for an unknown template or slot
+and for a value the slot's type does not take. \fn{getFactValues}
+answers the facts of a template in fact-id order, each as a map in the
+template's slot order, with a symbol as its name, \fn{nil} as null and a
+multislot as a \fn{List}; it and \fn{getSlotNames} answer an empty list
+for a name that has no template.
 
 \subsection{Records from a database}
 \label{sec:records}

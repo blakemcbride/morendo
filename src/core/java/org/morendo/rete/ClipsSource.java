@@ -44,6 +44,7 @@ public final class ClipsSource {
                     "defclass",
                     "defmodule",
                     "batch",
+                    "derive-templates",
                     "batch-objects",
                     "batch-static-objects",
                     "load-facts",

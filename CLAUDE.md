@@ -150,7 +150,14 @@ and templates), `FunctionRegistry` (functions, function groups, measures; also l
 thread, or through the `MessageRouter` command thread as the shell and GUI do. Serving many
 threads means one engine per thread or a pool (the service module's `EnginePool`);
 `rete/RuleBase` records a base set (CLIPS read into memory, `declareObject`, `Consumer<Rete>`
-steps) and `newEngine()` replays it into a fresh, independent engine, from any thread. The only
+steps) and `newEngine()` replays it into a fresh, independent engine, from any thread. With
+`RuleBase.deriveTemplates()` a base needs no `deftemplate`: `rete/TemplateUsage` reads the CLIPS
+steps in a scratch engine (running only what parsing depends on: templates, modules, globals,
+functions, classes), collects every fact name and the slots mentioned for it, and each new engine
+starts with a template for the names nothing defines (`derivedTemplates()` is that text, made once
+per list of steps); `(derive-templates file+)` does the same in the shell. `Rete.assertFact(String,
+Map)`, `modifyFact(Fact, Map)`, `getFactValues(String)` and `getSlotNames(String)` take and give
+facts as JDK maps, for a caller that links to nothing else (Kiss, by reflection). The only
 JVM-wide state shared between engines is the `Strategies` registry and, in the messaging module,
 the content-handler and agent registries, all three thread-safe. Profiling counters are per engine
 (`Rete.getProfileStats()`, a `ProfileStats` instance; nothing static is left). A module's

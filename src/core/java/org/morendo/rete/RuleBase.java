@@ -43,7 +43,18 @@ import java.util.function.Consumer;
 @NullMarked
 public final class RuleBase {
 
-    private volatile List<Consumer<Rete>> steps = List.of();
+    /** A recorded step; a CLIPS one keeps its source, for {@link #deriveTemplates}. */
+    private record Step(Consumer<Rete> action, byte @Nullable [] clips, String origin) {}
+
+    /** The templates derived for a list of steps: CLIPS text, empty when none is needed. */
+    private record Derived(List<Step> steps, String templates) {}
+
+    private volatile List<Step> steps = List.of();
+
+    /** The extra slots of derived templates; null while templates are not derived. */
+    private volatile String @Nullable [] derive = null;
+
+    private volatile @Nullable Derived derived = null;
 
     /**
      * Records the CLIPS source at a location (a file path, URL or {@code classpath:} resource),
@@ -53,7 +64,7 @@ public final class RuleBase {
      */
     public RuleBase load(String location) {
         try (InputStream in = IOUtilities.open(location)) {
-            return add(clips(in.readAllBytes(), location));
+            return addClips(in.readAllBytes(), location);
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + location, e);
         }
@@ -66,7 +77,7 @@ public final class RuleBase {
      */
     public RuleBase load(InputStream in) {
         try {
-            return add(clips(in.readAllBytes(), "stream"));
+            return addClips(in.readAllBytes(), "stream");
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read the rule base stream", e);
         }
@@ -74,7 +85,7 @@ public final class RuleBase {
 
     /** Records CLIPS text, any number of constructs and calls. */
     public RuleBase eval(String clips) {
-        return add(clips(clips.getBytes(StandardCharsets.UTF_8), "text"));
+        return addClips(clips.getBytes(StandardCharsets.UTF_8), "text");
     }
 
     /** Records the declaration of a Java class as a template named after the class. */
@@ -96,6 +107,65 @@ public final class RuleBase {
     }
 
     /**
+     * Has every new engine start with a template for each fact name the base's CLIPS sources use
+     * and nothing defines, so that a rule base needs no {@code deftemplate}. Such a template has a
+     * single-field slot for every slot the sources mention for that name, in any of them: in
+     * patterns, in the facts of {@code assert} and {@code deffacts}, in {@code modify} and {@code
+     * duplicate} of a fact a pattern of the same rule bound, in queries and in functions. A
+     * template the base defines, with {@code deftemplate} or as a Java class, is used as written;
+     * one is needed for a multislot, a type or a default.
+     *
+     * <p>The sources are looked through once, at the first {@link #newEngine()} after the last step
+     * was added. Without this call a name with no template is an error, as it always was; with it a
+     * misspelled fact name is not noticed.
+     *
+     * @param extraSlots slots every derived template gets besides those the sources mention
+     */
+    public synchronized RuleBase deriveTemplates(String... extraSlots) {
+        this.derive = extraSlots.clone();
+        this.derived = null;
+        return this;
+    }
+
+    /**
+     * The templates {@link #deriveTemplates} makes, as CLIPS text; empty when it was not called or
+     * the base defines every template it uses.
+     *
+     * @throws RuntimeException as {@link #newEngine()}, for CLIPS that does not parse
+     */
+    public String derivedTemplates() {
+        String[] extra = this.derive;
+        List<Step> recorded = this.steps;
+        if (extra == null) {
+            return "";
+        }
+        Derived made = this.derived;
+        if (made == null || made.steps() != recorded) {
+            made = new Derived(recorded, derive(recorded, extra));
+            this.derived = made;
+        }
+        return made.templates();
+    }
+
+    /** Looks through the CLIPS steps in a scratch engine, which runs the other steps as usual. */
+    private static String derive(List<Step> recorded, String[] extra) {
+        TemplateUsage usage = new TemplateUsage();
+        Rete scratch = new Rete();
+        try {
+            for (Step step : recorded) {
+                if (step.clips() != null) {
+                    usage.scan(scratch, step.clips(), step.origin());
+                } else {
+                    step.action().accept(scratch);
+                }
+            }
+            return usage.deftemplates(scratch, extra);
+        } finally {
+            scratch.close();
+        }
+    }
+
+    /**
      * Creates an engine and replays every recorded step into it, in the order they were added.
      *
      * @throws RuntimeException the first step's failure (a {@link IllegalArgumentException} for
@@ -103,11 +173,16 @@ public final class RuleBase {
      *     closed
      */
     public Rete newEngine() {
-        List<Consumer<Rete>> recorded = steps;
+        List<Step> recorded = steps;
+        String templates = derivedTemplates();
         Rete engine = new Rete();
         try {
-            for (Consumer<Rete> step : recorded) {
-                step.accept(engine);
+            if (!templates.isEmpty()) {
+                clips(templates.getBytes(StandardCharsets.UTF_8), "derived templates")
+                        .accept(engine);
+            }
+            for (Step step : recorded) {
+                step.action().accept(engine);
             }
         } catch (RuntimeException | Error e) {
             // an Error (TokenMgrError from bad CLIPS, ...) closes the engine too; it leaked
@@ -117,8 +192,16 @@ public final class RuleBase {
         return engine;
     }
 
-    private synchronized RuleBase add(Consumer<Rete> step) {
-        List<Consumer<Rete>> next = new ArrayList<>(steps);
+    private RuleBase add(Consumer<Rete> step) {
+        return add(new Step(step, null, ""));
+    }
+
+    private RuleBase addClips(byte[] source, String origin) {
+        return add(new Step(clips(source, origin), source, origin));
+    }
+
+    private synchronized RuleBase add(Step step) {
+        List<Step> next = new ArrayList<>(steps);
         next.add(step);
         steps = List.copyOf(next);
         return this;

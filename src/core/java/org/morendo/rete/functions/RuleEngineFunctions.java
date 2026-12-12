@@ -394,6 +394,9 @@ public class RuleEngineFunctions implements FunctionGroup {
             UnDeftemplateFunction udt = new UnDeftemplateFunction();
             engine.declareFunction(udt);
             funcs.add(udt);
+            DeriveTemplatesFunction derive = new DeriveTemplatesFunction();
+            engine.declareFunction(derive);
+            funcs.add(derive);
             UnWatchFunction uwatchf = new UnWatchFunction();
             engine.declareFunction(uwatchf);
             funcs.add(uwatchf);

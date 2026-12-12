@@ -6,23 +6,58 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.morendo.rete.Fact;
 import org.morendo.rete.Rete;
+import org.morendo.rete.RuleBase;
 import org.morendo.rete.exception.RetractException;
 
 import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The engine's methods that take and give facts as maps. */
+/**
+ * Templates worked out from the rules ({@link RuleBase#deriveTemplates}, {@code derive-templates})
+ * and the engine's methods that take and give facts as maps.
+ */
 public class DerivedTemplatesTest {
+
+    /** Every construct that names a fact, and one template written out. */
+    private static final String ALL =
+            """
+            (deftemplate kept (slot a) (multislot items))
+            (deffacts base (level (minimum 10)) (kept (a 1) (items x y)))
+            (deffunction note (?t) (assert (log (text ?t))))
+            (defrule r1
+              ?o <- (orders (order_id ?id) (amount ?a&:(> ?a 5)))
+              (not (hold (order_id ?id)))
+              (exists (payment (customer ?c)))
+              (or (vip (level gold)) (vip2 (rank 1)))
+              (forall (item (order_id ?id) (sku ?s)) (stock (sku ?s) (qty ?q&:(> ?q 0))))
+              (not (and (block (order_id ?id)) (reason (code ?k))))
+              (kept (a ?x))
+            =>
+              (if (> ?a 100) then (assert (big (order_id ?id) (extra (+ ?a 1)))))
+              (modify ?o (flagged yes))
+              (duplicate ?o (copy_of ?id))
+              (note "x"))
+            (defquery q (declare (variables ?z)) (thing (zed ?z) (other ?o)))
+            (deffunction total ()
+              (bind ?s 0)
+              (do-for-all-facts ((?f line)) (> ?f:price 1) (bind ?s (+ ?s ?f:qty)))
+              ?s)
+            (defrule r2 (vip (level ?l)) => (assert-temporal (tfact (expiration-time 5) (v 1))))
+            """;
 
     private static String run(Rete engine, String clips) {
         StringWriter out = new StringWriter();
@@ -33,6 +68,185 @@ public class DerivedTemplatesTest {
             engine.removePrintWriter("test");
         }
         return out.toString().strip().replace(System.lineSeparator(), "|");
+    }
+
+    @Test
+    public void everyConstructThatNamesAFactGivesItsSlots() {
+        RuleBase base = new RuleBase().eval(ALL).deriveTemplates();
+        assertEquals(
+                """
+                (deftemplate level (slot minimum))
+                (deftemplate log (slot text))
+                (deftemplate orders (slot order_id) (slot amount) (slot flagged) (slot copy_of))
+                (deftemplate hold (slot order_id))
+                (deftemplate payment (slot customer))
+                (deftemplate vip (slot level))
+                (deftemplate item (slot order_id) (slot sku))
+                (deftemplate stock (slot sku) (slot qty))
+                (deftemplate block (slot order_id))
+                (deftemplate reason (slot code))
+                (deftemplate big (slot order_id) (slot extra))
+                (deftemplate vip2 (slot rank))
+                (deftemplate thing (slot zed) (slot other))
+                (deftemplate line (slot price) (slot qty))
+                (deftemplate tfact (slot v))
+                """,
+                base.derivedTemplates());
+        Rete engine = base.newEngine();
+        try {
+            // the template that was written is used as written
+            assertEquals(List.of("a", "items"), engine.getSlotNames("kept"));
+            assertEquals(16, engine.getCurrentFocus().getTemplates().size() - templatesOfNew());
+        } finally {
+            engine.close();
+        }
+    }
+
+    private static int templatesOfNew() {
+        Rete fresh = new Rete();
+        try {
+            return fresh.getCurrentFocus().getTemplates().size();
+        } finally {
+            fresh.close();
+        }
+    }
+
+    @Test
+    public void rulesRunOnDerivedTemplates() throws Exception {
+        RuleBase base =
+                new RuleBase()
+                        .eval(
+                                """
+                                (deffacts levels (level (minimum 1000) (percent 5)))
+                                (defrule large-order
+                                  (level (minimum ?min) (percent ?p))
+                                  (orders (order_id ?id) (amount ?a&:(>= ?a ?min)))
+                                =>
+                                  (assert (discount (order_id ?id) (percent ?p))))
+                                (defrule no-orders
+                                  (customer (customer_id ?c))
+                                  (not (orders (customer_id ?c)))
+                                =>
+                                  (assert (notice (customer_id ?c))))
+                                """)
+                        .deriveTemplates("_row")
+                        .eval("(reset)");
+        Rete engine = base.newEngine();
+        try {
+            assertEquals(
+                    List.of("order_id", "amount", "customer_id", "_row"),
+                    engine.getSlotNames("orders"));
+            engine.assertFact("customer", Map.of("customer_id", 1));
+            engine.assertFact("customer", Map.of("customer_id", 2));
+            // equal but for the extra slot: two facts
+            engine.assertFact(
+                    "orders", row("order_id", 7, "amount", 1500, "customer_id", 1, "_row", 1));
+            engine.assertFact(
+                    "orders", row("order_id", 7, "amount", 1500, "customer_id", 1, "_row", 2));
+            assertEquals(3, engine.fire());
+            assertEquals(
+                    List.of(row("order_id", 7L, "percent", 5L, "_row", null)),
+                    longs(engine.getFactValues("discount")));
+            assertEquals(
+                    List.of(row("customer_id", 2L, "_row", null)),
+                    longs(engine.getFactValues("notice")));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void aSlotMentionedInALaterSourceIsInTheTemplate() {
+        RuleBase base =
+                new RuleBase()
+                        .eval("(defrule a (orders (order_id ?id)) => )")
+                        .deriveTemplates()
+                        .eval("(defrule b (orders (amount ?a)) => (assert (seen (amount ?a))))");
+        assertEquals(
+                "(deftemplate orders (slot order_id) (slot amount))\n"
+                        + "(deftemplate seen (slot amount))\n",
+                base.derivedTemplates());
+        // looked through once for the same steps
+        assertSame(base.derivedTemplates(), base.derivedTemplates());
+        base.eval("(defrule c (orders (status ?s)) => )");
+        assertTrue(base.derivedTemplates().contains("(slot status)"));
+        base.newEngine().close();
+    }
+
+    @Test
+    public void withoutTheCallAnUnknownTemplateIsStillAnError() {
+        RuleBase base = new RuleBase().eval("(defrule a (orders (order_id ?id)) => )");
+        assertEquals("", base.derivedTemplates());
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, base::newEngine);
+        assertTrue(e.getMessage().contains("orders"), e.getMessage());
+    }
+
+    @Test
+    public void sourceThatDoesNotParseIsReportedWithItsOrigin() {
+        RuleBase base =
+                new RuleBase().eval("(defrule a (orders (order_id ?id) => )").deriveTemplates();
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, base::newEngine);
+        assertTrue(e.getMessage().startsWith("text: "), e.getMessage());
+    }
+
+    @Test
+    public void aBatchedFileIsLookedThroughToo(@TempDir Path dir) throws Exception {
+        Path inner = dir.resolve("inner.clp");
+        Files.writeString(inner, "(defrule in (stock (sku ?s)) => (assert (low (sku ?s))))\n");
+        String path = inner.toString().replace("\\", "/");
+        RuleBase base =
+                new RuleBase()
+                        .eval("(defrule out (stock (qty ?q)) => )\n(batch \"" + path + "\")")
+                        .deriveTemplates();
+        assertEquals(
+                "(deftemplate stock (slot qty) (slot sku))\n(deftemplate low (slot sku))\n",
+                base.derivedTemplates());
+        Rete engine = base.newEngine();
+        try {
+            engine.assertFact("stock", Map.of("sku", "a1", "qty", 3));
+            assertEquals(2, engine.fire());
+            assertEquals(List.of(row("sku", "a1")), engine.getFactValues("low"));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    public void theShellFunctionDefinesTheTemplatesOfAFile(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("rules.clp");
+        Files.writeString(
+                file,
+                """
+                (deftemplate own (slot z))
+                (defrule r (orders (order_id ?id)) (known (k ?k)) (own (z ?z))
+                  => (assert (seen (order_id ?id))))
+                """);
+        String path = file.toString().replace("\\", "/");
+        Rete engine = new Rete();
+        try {
+            assertEquals(
+                    "(deftemplate orders|   (slot order_id))",
+                    run(
+                            engine,
+                            "(deftemplate known (slot k) (slot j))\n"
+                                    + "(derive-templates \""
+                                    + path
+                                    + "\")\n(ppdeftemplate orders)"));
+            // the engine's template and the file's own are left alone
+            assertEquals(List.of("k", "j"), engine.getSlotNames("known"));
+            assertNull(engine.findTemplate("own"));
+            assertEquals(List.of("order_id"), engine.getSlotNames("seen"));
+            run(engine, "(batch \"" + path + "\")");
+            engine.assertFact("orders", Map.of("order_id", 4));
+            engine.assertFact("known", Map.of("k", 1));
+            engine.assertFact("own", Map.of("z", 1));
+            assertEquals(1, engine.fire());
+            assertTrue(
+                    run(engine, "(derive-templates \"" + path + ".none\")")
+                            .startsWith("derive-templates: "));
+        } finally {
+            engine.close();
+        }
     }
 
     // ---- facts as maps

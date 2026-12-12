@@ -64,6 +64,13 @@ try {
 }
 ```
 
+Plain facts need no Java class. `engine.assertFact("order", Map.of("id", 42, "total", 250.0))`
+asserts one from a map, `modifyFact(fact, map)` changes it, and `getFactValues("order")` answers a
+template's facts as maps. A `RuleBase` can also leave the templates out: after
+`deriveTemplates()` each new engine has a template for every fact name the rules use and nothing
+defines, with the slots they mention; in the shell `(derive-templates "rules.clp")` does the same
+for a file.
+
 Rules match the bean's properties by name, `(Order (total ?t&:(> ?t 100)))`, and
 `engine.addPrintWriter(name, writer)` captures what the rules print. The manual's Part III covers
 listeners, temporal facts, writing functions in Java, driving the engine through its message

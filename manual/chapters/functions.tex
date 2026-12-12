@@ -42,6 +42,7 @@ defmodule & (defmodule <name>) & Creates a module. \\
 defrule & (defrule <name> ["comment"] [(declare ...)] <CE>+ => <action>*) & Compiles a rule into the current module. Grammar construct; see Chapter~\ref{ch:language}. \\
 defstrategy & (defstrategy <classname>) & Instantiates a user class implementing \fn{Strategy} and registers it for \fn{set-strategy}. \\
 deftemplate & (deftemplate <name> (slot <name> [(type T)] [(default v)]) | (multislot <name> [(type T)] [(default v*)])+) & Declares a template. Grammar construct. \\
+derive-\br{}templates & (derive-templates <file>+) & Defines a template for every fact name the files use that neither they nor the engine define, with a slot for each slot they mention (Section~\ref{sec:derive}). The files are read, not loaded; FALSE when one cannot be read or parsed. \\
 duplicate & (duplicate ?<fact> | <id> (<slot> <value>)+) & Asserts a copy of a fact with some slots changed. \\
 echo & (echo <value>+) & Echoes its arguments. \\
 eq & (eq <value>+) & True if all arguments are equal: a string never equals a symbol, and text compares exactly (\fn{(eq "true" "TRUE")} is false). \\
