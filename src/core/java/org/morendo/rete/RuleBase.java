@@ -144,8 +144,15 @@ public final class RuleBase {
      * misspelled fact name is not noticed.
      *
      * @param extraSlots slots every derived template gets besides those the sources mention
+     * @throws IllegalArgumentException for a name that is not one word
      */
     public synchronized RuleBase deriveTemplates(String... extraSlots) {
+        for (String slot : extraSlots) {
+            // found only by the first new engine, as a parse error in "derived templates"
+            if (slot == null || !slot.matches("[^\\s()\"?;]+")) {
+                throw new IllegalArgumentException("not a slot name: \"" + slot + "\"");
+            }
+        }
         this.derive = extraSlots.clone();
         this.derived = null;
         return this;

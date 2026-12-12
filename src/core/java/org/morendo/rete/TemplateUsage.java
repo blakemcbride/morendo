@@ -35,6 +35,7 @@ import org.morendo.rule.ObjectCondition;
 import org.morendo.rule.OrCondition;
 import org.morendo.rule.Query;
 import org.morendo.rule.Rule;
+import org.morendo.rule.TestCondition;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -354,6 +355,10 @@ public final class TemplateUsage {
                         add(name, constraint.getName());
                     }
                 }
+            } else if (condition instanceof TestCondition test) {
+                // (test (> (fact-slot-value ?f w) 1)): the slot of a fact an earlier pattern
+                // bound (a test was not looked into)
+                collect(test.getFunction(), facts);
             } else if (condition instanceof NotAndCondition group) {
                 conditions(group.getConditions(), facts);
             } else if (condition instanceof AndCondition group) {

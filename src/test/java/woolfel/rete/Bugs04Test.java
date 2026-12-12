@@ -539,4 +539,22 @@ public class Bugs04Test {
         // refused, as without the derivation
         assertThrows(RuntimeException.class, base::newEngine);
     }
+
+    // ---- 4.5: a slot read in a test condition; an extra slot that is not a name
+
+    @Test
+    public void derivedTemplatesSmallGaps() {
+        String templates =
+                new RuleBase()
+                        .eval(
+                                """
+                                (defrule r ?f <- (thing (x ?x)) (test (> (fact-slot-value ?f w) 1))
+                                  (test (> ?f:v 1)) => )
+                                """)
+                        .deriveTemplates("id")
+                        .derivedTemplates();
+        assertEquals("(deftemplate thing (slot x) (slot w) (slot v) (slot id))", templates.strip());
+        assertThrows(IllegalArgumentException.class, () -> new RuleBase().deriveTemplates("a b"));
+        assertThrows(IllegalArgumentException.class, () -> new RuleBase().deriveTemplates(""));
+    }
 }
