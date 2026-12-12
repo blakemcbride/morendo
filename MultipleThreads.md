@@ -182,13 +182,18 @@ RuleBase base = new RuleBase()
 ```java
 session.build("(defrule ...)");                    // definitions only; false if refused
 session.loadRuleset("rules/customer-42.clp");      // a file of definitions and calls
-session.loadRuleset(inputStream);                  // the same from a stream, as run() above
+session.loadRuleset(inputStream);                  // from a stream, as run() above; see below
 session.assertObject(order, null, false, true);    // a Java object as a fact
 session.fire();
 ```
 
 `build` and `loadRuleset` return `false` when something was refused. The reason goes to the session's
 output, so add a print writer first. Neither undoes the part that did load.
+
+The two forms of `loadRuleset` differ in one thing. With a file name an expression that fails
+while it runs (an unknown function, a division by zero) is reported like a syntax error and the
+rest of the file is loaded. With a stream that error is thrown, and nothing after the expression
+runs; only a syntax error is reported and skipped.
 
 ## What to watch for
 

@@ -284,6 +284,9 @@ path relative to the working directory, an \fn{http:}, \fn{file:} or
 the engine output rather than thrown, so register a print writer before
 loading if you want to see them. The broken expression is skipped, the
 rest of the file is loaded, and \fn{loadRuleset} returns \fn{false}.
+An expression that fails while it runs (an unknown function, a division
+by zero) is reported the same way when the rules come from a location;
+from a stream it is thrown, and nothing after it runs.
 \fn{build} defines the constructs held in a string (rules, templates,
 functions) and returns \fn{false} when one cannot be defined. Like the
 CLIPS function it runs nothing else: for calls such as \fn{(assert ...)}

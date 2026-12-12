@@ -600,4 +600,31 @@ public class Bugs04Test {
             engine.close();
         }
     }
+
+    // ---- 5.3: the two forms of loadRuleset, as documented
+
+    @Test
+    public void loadRulesetFromAFileGoesOnFromAStreamThrows(@TempDir Path dir) throws Exception {
+        String source = "(printout t before crlf) (nosuchfn 1) (printout t after crlf)";
+        Path file = dir.resolve("r.clp");
+        Files.writeString(file, source);
+        Rete engine = new Rete();
+        try {
+            java.io.StringWriter out = new java.io.StringWriter();
+            engine.addPrintWriter("test", out);
+            assertTrue(!engine.loadRuleset(file.toString()));
+            assertTrue(out.toString().contains("after"), out.toString());
+            out.getBuffer().setLength(0);
+            assertThrows(
+                    RuntimeException.class,
+                    () ->
+                            engine.loadRuleset(
+                                    new java.io.ByteArrayInputStream(
+                                            source.getBytes(
+                                                    java.nio.charset.StandardCharsets.UTF_8))));
+            assertTrue(!out.toString().contains("after"), out.toString());
+        } finally {
+            engine.close();
+        }
+    }
 }
