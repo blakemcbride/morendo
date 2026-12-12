@@ -195,7 +195,9 @@ public final class TemplateUsage {
         StringBuilder text = new StringBuilder();
         for (Map.Entry<String, Set<String>> entry : this.slots.entrySet()) {
             String name = entry.getKey();
-            if (name.contains("::") || defined.test(name)) {
+            // (initial-fact) is CLIPS's name for a fact Morendo has no pattern for: with a
+            // template of that name the rule loaded and never fired
+            if (name.contains("::") || name.equals("initial-fact") || defined.test(name)) {
                 continue;
             }
             Set<String> all = new LinkedHashSet<>(entry.getValue());

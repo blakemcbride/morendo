@@ -526,4 +526,17 @@ public class Bugs04Test {
                           crlf)
                         """));
     }
+
+    // ---- 4.4: (initial-fact) gets no derived template
+
+    @Test
+    public void initialFactGetsNoDerivedTemplate() {
+        RuleBase base =
+                new RuleBase()
+                        .eval("(defrule q (initial-fact) (thing (x 1)) => )")
+                        .deriveTemplates();
+        assertEquals("(deftemplate thing (slot x))", base.derivedTemplates().strip());
+        // refused, as without the derivation
+        assertThrows(RuntimeException.class, base::newEngine);
+    }
 }
