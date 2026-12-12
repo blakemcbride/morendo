@@ -355,4 +355,32 @@ public class Bugs04Test {
                         (printout t "left " (length$ (find-all-facts ((?x p)) TRUE)) crlf)
                         """));
     }
+
+    // ---- 3.3: save-facts writes a fact held in a slot so that load-facts reads it
+
+    @Test
+    public void aFactInASlotIsSavedAsItsId(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("facts.txt");
+        assertEquals(
+                "TRUE|TRUE|f-1 (_initialFact)|f-2 (p (s 5) (f nil) (m) )"
+                        + "|f-3 (p (s 9) (f 2) (m 2 2) )|for a total of 3|5",
+                run(
+                        """
+                        (deftemplate p (slot s) (slot f) (multislot m))
+                        (defrule r ?x <- (p (s 5)) => (assert (p (s 9) (f ?x) (m ?x ?x))))
+                        (assert (p (s 5)))
+                        (fire)
+                        (printout t (save-facts "%s") crlf)
+                        (undefrule r)
+                        (reset)
+                        (printout t (load-facts "%s") crlf)
+                        (facts)
+                        (do-for-fact ((?q p)) (eq ?q:s 9)
+                          (printout t (fact-slot-value ?q:f s) crlf))
+                        """
+                                .formatted(file, file)));
+        assertEquals(
+                "(p (s 5) (f nil) (m))|(p (s 9) (f 2) (m 2 2))",
+                Files.readString(file).strip().replace(System.lineSeparator(), "|"));
+    }
 }

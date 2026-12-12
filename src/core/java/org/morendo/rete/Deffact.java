@@ -272,6 +272,11 @@ public class Deffact implements Fact {
             }
             return buf.toString();
         }
+        if (value instanceof Fact fact) {
+            // a fact held in a slot is saved as its id, which the fact functions take; it was
+            // written <Fact-2>, which load-facts cannot read
+            return String.valueOf(fact.getFactId());
+        }
         return ConversionUtils.formatSlot(value);
     }
 
