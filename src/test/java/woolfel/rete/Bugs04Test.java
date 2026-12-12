@@ -557,4 +557,47 @@ public class Bugs04Test {
         assertThrows(IllegalArgumentException.class, () -> new RuleBase().deriveTemplates("a b"));
         assertThrows(IllegalArgumentException.class, () -> new RuleBase().deriveTemplates(""));
     }
+
+    // ---- 5.2: odd values in assertFact and modifyFact
+
+    @Test
+    public void oddValuesInTheMapApi() throws Exception {
+        Rete engine = new Rete();
+        try {
+            engine.loadRuleset(
+                    new java.io.ByteArrayInputStream(
+                            "(deftemplate p (slot id) (multislot items))"
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            java.util.Map<String, Object> values = new java.util.HashMap<>();
+            values.put("id", 1);
+            values.put("items", null);
+            org.morendo.rete.Fact fact = engine.assertFact("p", values);
+            // null for a multislot is the empty list, in both calls
+            assertEquals(java.util.List.of(), engine.getFactValues("p").get(0).get("items"));
+            engine.modifyFact(fact, java.util.Map.of("items", List.of(1)));
+            engine.modifyFact(fact, values);
+            assertEquals(java.util.List.of(), engine.getFactValues("p").get(0).get("items"));
+            // a list for a single slot, an empty one too
+            for (Object list : List.of(List.of(), List.of(1, 2), new int[0])) {
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> engine.assertFact("p", java.util.Map.of("id", list)));
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> engine.modifyFact(fact, java.util.Map.of("id", list)));
+            }
+            // a list or a map inside a list
+            for (Object inner : List.of(List.of(1), java.util.Map.of("a", 1), new int[] {1})) {
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> engine.assertFact("p", java.util.Map.of("items", List.of(inner))));
+            }
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> engine.assertFact(null, java.util.Map.of("id", 1)));
+            assertEquals(1, engine.getFactValues("p").size());
+        } finally {
+            engine.close();
+        }
+    }
 }

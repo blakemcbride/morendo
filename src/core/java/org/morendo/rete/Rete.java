@@ -1702,20 +1702,22 @@ public class Rete implements PropertyChangeListener, CompilerListener {
 
     /**
      * Asserts a fact of a template from slot names and values, for a caller that has plain Java
-     * values: null is nil, a List or an array the value of a multislot, and a slot that is not
-     * given keeps its default.
+     * values: null is nil (the empty list for a multislot), a List or an array the value of a
+     * multislot, and a slot that is not given keeps its default.
      *
      * @return the fact in working memory: the new one, or the equal fact that was already there
      * @throws IllegalArgumentException for an unknown template or slot, or a value its slot's type
      *     does not take
      */
     public Fact assertFact(String template, Map<String, ?> values) throws AssertException {
-        if (!(findTemplate(template) instanceof Deftemplate found)) {
+        // a null name too (it was a NullPointerException)
+        Template known = template == null ? null : findTemplate(template);
+        if (!(known instanceof Deftemplate found)) {
             throw new IllegalArgumentException("no template named " + template);
         }
         List<Slot> slots = new ArrayList<>();
         for (Map.Entry<String, ?> entry : values.entrySet()) {
-            slots.add(javaSlot(entry.getKey(), entry.getValue()));
+            slots.add(javaSlot(found, entry.getKey(), entry.getValue()));
         }
         Fact fact = found.createFact(slots.toArray(), -1);
         assertFact(fact);
@@ -1751,7 +1753,7 @@ public class Rete implements PropertyChangeListener, CompilerListener {
                 throw new IllegalArgumentException(
                         "template " + template.getName() + " has no slot named " + entry.getKey());
             }
-            Slot slot = javaSlot(entry.getKey(), entry.getValue());
+            Slot slot = javaSlot(template, entry.getKey(), entry.getValue());
             slot.setId(column);
             updates[next++] = slot;
         }
@@ -1766,25 +1768,53 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         return now != null ? now : updated;
     }
 
-    private static Slot javaSlot(String name, @Nullable Object value) {
-        if (value instanceof Collection<?> list) {
-            return new MultiSlot(name, javaList(list.toArray()));
-        } else if (value instanceof Object[] list) {
-            return new MultiSlot(name, javaList(list));
+    /**
+     * A slot from a Java value. Null for a multislot is the empty list (it was a list of one nil),
+     * and a list for a single-field slot is refused whatever its length (an empty one was ignored
+     * by assertFact).
+     */
+    private static Slot javaSlot(Template template, String name, @Nullable Object value) {
+        boolean multi = template.getSlot(name) instanceof MultiSlot;
+        Object[] list = null;
+        if (value instanceof Collection<?> several) {
+            list = several.toArray();
+        } else if (value instanceof Object[] several) {
+            list = several;
         } else if (value != null && value.getClass().isArray()) {
             // an int[] or other primitive array: its elements are the fields (the array itself
             // was stored as the slot's one field)
-            return new MultiSlot(name, javaList((Object[]) Defclass.boxArray(value)));
+            list = (Object[]) Defclass.boxArray(value);
+        } else if (value == null && multi) {
+            list = new Object[0];
         }
-        return new Slot(name, value == null ? Symbol.NIL : value);
+        if (list == null) {
+            return new Slot(name, value == null ? Symbol.NIL : value);
+        }
+        if (!multi && template.getSlot(name) != null) {
+            throw new IllegalArgumentException(
+                    "slot " + name + " of " + template.getName() + " takes one value, not a list");
+        }
+        return new MultiSlot(name, javaList(name, list));
     }
 
-    private static Object[] javaList(Object[] list) {
+    private static Object[] javaList(String name, Object[] list) {
         Object[] copy = new Object[list.length];
         for (int i = 0; i < list.length; i++) {
-            copy[i] = list[i] == null ? Symbol.NIL : list[i];
+            Object field = list[i];
+            if (field instanceof Collection || field instanceof Map || isArray(field)) {
+                // a list in a list was stored as the Java object
+                throw new IllegalArgumentException(
+                        "slot "
+                                + name
+                                + ": a field of a multislot is one value, not a list or map");
+            }
+            copy[i] = field == null ? Symbol.NIL : field;
         }
         return copy;
+    }
+
+    private static boolean isArray(@Nullable Object value) {
+        return value != null && value.getClass().isArray();
     }
 
     /**
