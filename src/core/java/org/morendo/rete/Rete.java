@@ -321,7 +321,8 @@ public class Rete implements PropertyChangeListener, CompilerListener {
     /**
      * Defines templates worked out from rule sources ({@link RuleBase#deriveTemplates}, the {@code
      * derive-templates} function) and keeps them: they are defined again after a {@code (clear)},
-     * so a source that starts by clearing the engine still finds them.
+     * so a source that starts by clearing the engine still finds them. A template whose name the
+     * engine has already is left out.
      *
      * @param templates deftemplate constructs as CLIPS text
      * @throws IllegalArgumentException for text that does not parse or a template not defined
@@ -333,7 +334,23 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         }
     }
 
-    private void defineTemplates(String templates) {
+    /** The name of a template in the text {@link TemplateUsage#deftemplates} writes, one a line. */
+    static String templateName(String deftemplate) {
+        String[] words = deftemplate.split("[ ()]+", 4);
+        return words.length > 2 ? words[2] : "";
+    }
+
+    private void defineTemplates(String all) {
+        StringBuilder missing = new StringBuilder();
+        for (String line : all.split("\n")) {
+            if (!line.isEmpty() && findTemplate(templateName(line)) == null) {
+                missing.append(line).append('\n');
+            }
+        }
+        String templates = missing.toString();
+        if (templates.isEmpty()) {
+            return;
+        }
         ClipsSource.load(
                 this,
                 new CLIPSParser(

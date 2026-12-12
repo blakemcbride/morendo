@@ -56,7 +56,8 @@ import java.util.Set;
  * assert-temporal} and {@code deffacts}, the slots a {@code modify} or {@code duplicate} gives a
  * fact that a pattern of the same rule bound, the queries, and the bodies of functions are looked
  * through, at any depth. Only what the parser itself depends on is run, in the engine given for
- * that: templates, modules, globals, functions and Java classes.
+ * that: templates, modules, functions, Java classes, and the globals and top-level variables whose
+ * value is a literal or computed with {@code str-cat} and the like (a file name for {@code batch}).
  */
 public final class TemplateUsage {
 
@@ -73,6 +74,13 @@ public final class TemplateUsage {
                     "load-function-group",
                     "load-measure",
                     "load-measure-group");
+
+    /** What gives a variable a value; run only when the value is {@link #isPlain plain}. */
+    private static final Set<String> VALUES = Set.of("defglobal", "bind");
+
+    /** The calls a value may be made of and still be run while scanning: they change nothing. */
+    private static final Set<String> PURE =
+            Set.of("str-cat", "sym-cat", "create$", "+", "-", "*", "/");
 
     /** Names in an assert-temporal that are not slots of the fact's template. */
     private static final Set<String> TEMPORAL =
@@ -118,6 +126,13 @@ public final class TemplateUsage {
         }
         try {
             if (function instanceof DeffunctionFunction || RUN.contains(function.getName())) {
+                if (VALUES.contains(function.getName())
+                        && !(function instanceof ShellFunction call
+                                && isPlain(call.getParameters()))) {
+                    // (bind ?z (save-facts "x.txt")) wrote the file while the source was only
+                    // being read
+                    return;
+                }
                 function.executeFunction(scratch, null);
             } else if ("batch".equals(function.getName())
                     && function instanceof ShellFunction batch
@@ -135,6 +150,23 @@ public final class TemplateUsage {
         } catch (RuntimeException e) {
             // reported when the source is loaded
         }
+    }
+
+    /** Literals, variables and calls that only compute: what scanning may evaluate. */
+    private static boolean isPlain(Parameter[] params) {
+        if (params == null) {
+            return true;
+        }
+        for (Parameter param : params) {
+            if (param instanceof FunctionParam2 call) {
+                if (!PURE.contains(call.getFunctionName()) || !isPlain(call.getParameters())) {
+                    return false;
+                }
+            } else if (!(param instanceof ValueParam || param instanceof BoundParam)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The fact names met so far. */

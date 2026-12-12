@@ -43,11 +43,19 @@ import java.util.function.Consumer;
 @NullMarked
 public final class RuleBase {
 
-    /** A recorded step; a CLIPS one keeps its source, for {@link #deriveTemplates}. */
-    private record Step(Consumer<Rete> action, byte @Nullable [] clips, String origin) {}
+    /**
+     * A recorded step; a CLIPS one keeps its source, for {@link #deriveTemplates}.
+     *
+     * @param setup a {@link #configure} step, which runs in the new engines only
+     */
+    private record Step(
+            Consumer<Rete> action, byte @Nullable [] clips, String origin, boolean setup) {}
 
-    /** The templates derived for a list of steps: CLIPS text, empty when none is needed. */
-    private record Derived(List<Step> steps, String templates) {}
+    /**
+     * The templates derived for a list of steps: CLIPS text, empty when none is needed, and the
+     * same text divided over the steps, each template with the CLIPS step that first uses its name.
+     */
+    private record Derived(List<Step> steps, String templates, List<String> perStep) {}
 
     private volatile List<Step> steps = List.of();
 
@@ -100,10 +108,10 @@ public final class RuleBase {
 
     /**
      * Records any other setup, such as declaring Java functions or function groups. The step runs
-     * once for every new engine, on the thread that calls {@link #newEngine()}.
+     * once for every new engine, on the thread that calls {@link #newEngine()}, and nowhere else.
      */
     public RuleBase configure(Consumer<Rete> step) {
-        return add(step);
+        return add(new Step(step, null, "", true));
     }
 
     /**
@@ -127,6 +135,10 @@ public final class RuleBase {
      * template the base defines, with {@code deftemplate} or as a Java class, is used as written;
      * one is needed for a multislot, a type or a default.
      *
+     * <p>A derived template is defined just before the first CLIPS step that uses its name, unless
+     * the engine has a template of that name by then, one a {@link #configure} step declared for
+     * instance.
+     *
      * <p>The sources are looked through once, at the first {@link #newEngine()} after the last step
      * was added. Without this call a name with no template is an error, as it always was; with it a
      * misspelled fact name is not noticed.
@@ -141,37 +153,61 @@ public final class RuleBase {
 
     /**
      * The templates {@link #deriveTemplates} makes, as CLIPS text; empty when it was not called or
-     * the base defines every template it uses.
+     * the base defines every template it uses. A {@link #configure} step is not run for this, so a
+     * template it declares is listed, and left out in the engines.
      *
      * @throws RuntimeException as {@link #newEngine()}, for CLIPS that does not parse
      */
     public String derivedTemplates() {
+        Derived made = derived();
+        return made == null ? "" : made.templates();
+    }
+
+    private @Nullable Derived derived() {
         String[] extra = this.derive;
         List<Step> recorded = this.steps;
         if (extra == null) {
-            return "";
+            return null;
         }
         Derived made = this.derived;
         if (made == null || made.steps() != recorded) {
-            made = new Derived(recorded, derive(recorded, extra));
+            made = derive(recorded, extra);
             this.derived = made;
         }
-        return made.templates();
+        return made;
     }
 
-    /** Looks through the CLIPS steps in a scratch engine, which runs the other steps as usual. */
-    private static String derive(List<Step> recorded, String[] extra) {
+    /**
+     * Looks through the CLIPS steps in a scratch engine, where the classes of the declareObject
+     * steps are declared too. A configure step is not run: it is the caller's code, promised to run
+     * once for each new engine (it ran here as well).
+     */
+    private static Derived derive(List<Step> recorded, String[] extra) {
         TemplateUsage usage = new TemplateUsage();
         Rete scratch = new Rete();
         try {
-            for (Step step : recorded) {
+            // the step that first uses each fact name
+            java.util.Map<String, Integer> first = new java.util.HashMap<>();
+            for (int idx = 0; idx < recorded.size(); idx++) {
+                Step step = recorded.get(idx);
                 if (step.clips() != null) {
                     usage.scan(scratch, step.clips(), step.origin());
-                } else {
+                    for (String name : usage.names()) {
+                        first.putIfAbsent(name, idx);
+                    }
+                } else if (!step.setup()) {
                     step.action().accept(scratch);
                 }
             }
-            return usage.deftemplates(scratch, extra);
+            String templates = usage.deftemplates(scratch, extra);
+            String[] perStep = new String[recorded.size()];
+            java.util.Arrays.fill(perStep, "");
+            for (String line : templates.split("\n")) {
+                if (!line.isEmpty()) {
+                    perStep[first.getOrDefault(Rete.templateName(line), 0)] += line + "\n";
+                }
+            }
+            return new Derived(recorded, templates, List.of(perStep));
         } finally {
             scratch.close();
         }
@@ -185,14 +221,17 @@ public final class RuleBase {
      *     closed
      */
     public Rete newEngine() {
-        List<Step> recorded = steps;
-        String templates = derivedTemplates();
+        Derived made = derived();
+        // the steps the templates were derived for
+        List<Step> recorded = made == null ? steps : made.steps();
         Rete engine = new Rete();
         try {
-            // kept by the engine, which defines them again after a (clear) in a step
-            engine.defineDerivedTemplates(templates);
-            for (Step step : recorded) {
-                step.action().accept(engine);
+            for (int idx = 0; idx < recorded.size(); idx++) {
+                if (made != null) {
+                    // kept by the engine, which defines them again after a (clear) in a step
+                    engine.defineDerivedTemplates(made.perStep().get(idx));
+                }
+                recorded.get(idx).action().accept(engine);
             }
         } catch (RuntimeException | Error e) {
             // an Error (TokenMgrError from bad CLIPS, ...) closes the engine too; it leaked
@@ -203,11 +242,11 @@ public final class RuleBase {
     }
 
     private RuleBase add(Consumer<Rete> step) {
-        return add(new Step(step, null, ""));
+        return add(new Step(step, null, "", false));
     }
 
     private RuleBase addClips(byte[] source, String origin) {
-        return add(new Step(clips(source, origin), source, origin));
+        return add(new Step(clips(source, origin), source, origin, false));
     }
 
     private synchronized RuleBase add(Step step) {

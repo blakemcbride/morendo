@@ -9,8 +9,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.morendo.rete.Rete;
 import org.morendo.rete.RuleBase;
 
+import woolfel.examples.model.Account;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Regression tests for the defects listed in the fourth bug analysis (Bugs-04). */
 public class Bugs04Test {
@@ -223,5 +226,67 @@ public class Bugs04Test {
         Files.writeString(file, source);
         assertEquals(
                 "thing 4", run("(derive-templates \"%s\") (batch \"%s\")".formatted(file, file)));
+    }
+
+    // ---- 4.3: deriving templates runs no configure step and no call with an effect
+
+    @Test
+    public void derivingTemplatesRunsNoConfigureStep() {
+        AtomicInteger runs = new AtomicInteger();
+        RuleBase base =
+                new RuleBase()
+                        .configure(
+                                engine -> {
+                                    runs.incrementAndGet();
+                                    engine.declareObject(Account.class, "acct");
+                                })
+                        .eval(
+                                """
+                                (defrule r (acct (first ?f)) (thing (x ?x)) => (assert (seen (n ?x))))
+                                """)
+                        .deriveTemplates();
+        base.derivedTemplates();
+        assertEquals(0, runs.get());
+        for (int i = 0; i < 2; i++) {
+            Rete engine = base.newEngine();
+            try {
+                // the class the step declared is the template, not a derived one
+                assertTrue(engine.findTemplate("acct").getSlot("last") != null);
+                assertTrue(engine.findTemplate("thing") != null);
+            } finally {
+                engine.close();
+            }
+        }
+        assertEquals(2, runs.get());
+    }
+
+    @Test
+    public void derivingTemplatesWritesNoFile(@TempDir Path dir) throws Exception {
+        Path saved = dir.resolve("saved.txt");
+        Path rules = dir.resolve("rules.clp");
+        Path more = dir.resolve("more.clp");
+        Files.writeString(more, "(defrule m (other (y ?y)) => )");
+        Files.writeString(
+                rules,
+                """
+                (bind ?z (save-facts "%s"))
+                (bind ?dir "%s")
+                (batch (str-cat ?dir "/more.clp"))
+                (defrule r (thing (x ?x)) => )
+                """
+                        .formatted(saved, dir));
+        assertEquals(
+                "TRUE",
+                run(
+                        """
+                        (printout t (derive-templates "%s") crlf)
+                        """
+                                .formatted(rules)));
+        assertTrue(!Files.exists(saved), "the scan ran save-facts");
+        // a file named with a variable is still followed
+        String templates =
+                new RuleBase().load(rules.toString()).deriveTemplates().derivedTemplates();
+        assertTrue(templates.contains("(deftemplate other (slot y))"), templates);
+        assertTrue(templates.contains("(deftemplate thing (slot x))"), templates);
     }
 }
