@@ -92,7 +92,7 @@ reset & (reset) & Retracts every fact, asserts the initial fact, the deffacts of
 reset-facts & (reset-facts) & Retracts every fact and asserts it again. \\
 reset-objects & (reset-objects) & Retracts every object and asserts it again. \\
 retract & (retract (?<fact> | <id>)+), (retract *) & Removes facts; \fn{*} removes every fact but the initial fact. Grammar construct. \\
-save-facts & (save-facts <file> [id|template]) & Writes the facts of templates to a file that \fn{load-facts} reads back, sorted by id (the default) or by template; a temporal fact with its window; not the initial fact nor the facts of Java objects. A fact held in a slot is saved as its id, a number, which names the same fact after loading only when the facts get the ids they had. \\
+save-facts & (save-facts <file> [id|template]) & Writes the facts of templates to a file that \fn{load-facts} reads back, sorted by id (the default) or by template; a temporal fact with its window; not the initial fact nor the facts of Java objects. A date is read back as a date in a slot or multislot of type \fn{DATE}, and as its text in one with no type. A fact held in a slot is saved as its id, a number, which names the same fact after loading only when the facts get the ids they had. \\
 set-\br{}current-\br{}module & (set-current-module <module>) & Makes the module current, which here is the focus; returns the previous one. \\
 set-focus & (set-focus <module>) & Sets the focus module; returns the previous one. \\
 setgen & (setgen <integer>) & Sets the number the next \fn{gensym} uses. \\
