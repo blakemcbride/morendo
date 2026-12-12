@@ -311,4 +311,23 @@ public class Bugs04Test {
         assertTrue(!printed.contains("TRUE"), printed);
         assertEquals("line", Files.readString(file));
     }
+
+    // ---- 3.5: endless recursion through eval or batch is an error, not the end of the JVM
+
+    @Test
+    public void endlessEvalOrBatchIsAnError(@TempDir Path dir) throws Exception {
+        assertTrue(
+                error(
+                                """
+                                (deffunction ev (?n) (eval (str-cat "(ev " (+ ?n 1) ")")))
+                                (ev 0)
+                                """)
+                        .contains("eval is nested"));
+        Path self = dir.resolve("self.clp");
+        // two calls: every level ends, or the second calls would never finish
+        Files.writeString(self, "(batch \"%s\")\n(batch \"%s\")\n".formatted(self, self));
+        assertTrue(error("(batch \"%s\")".formatted(self)).contains("batch is nested"));
+        // the count starts again: the engine is as usable as before
+        assertEquals("3", run("(printout t (eval \"(eval \\\"(+ 1 2)\\\")\") crlf)"));
+    }
 }

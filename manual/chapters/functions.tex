@@ -156,6 +156,9 @@ return & (return [<value>]) & Leaves the enclosing \fn{deffunction} with the val
 The JVM option \fn{-Dmorendo.loop.limit=<n>} caps the number of turns any
 loop may take; a loop that exceeds it stops with an error. By default
 there is no limit.
+\fn{eval} and \fn{batch} may nest 500 deep
+(\fn{-Dmorendo.source.limit=<n>}); source that evaluates or loads itself
+without end stops there with an error.
 
 \section{Boolean and bit functions}
 

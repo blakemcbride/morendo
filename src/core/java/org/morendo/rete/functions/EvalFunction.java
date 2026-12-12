@@ -71,6 +71,7 @@ public class EvalFunction implements Function {
 
     public ReturnVector eval(Rete engine, String command) {
         ReturnVector result = null;
+        engine.enterSource("eval");
         try {
             CLIPSParser parser = new CLIPSParser(engine, new StringReader(command));
             CLIPSInterpreter interpreter = new CLIPSInterpreter(engine);
@@ -92,6 +93,8 @@ public class EvalFunction implements Function {
             }
         } catch (ParseException | TokenMgrError e) {
             engine.writeMessage(e.getMessage() + Constants.LINEBREAK, Constants.DEFAULT_OUTPUT);
+        } finally {
+            engine.leaveSource();
         }
         return result;
     }

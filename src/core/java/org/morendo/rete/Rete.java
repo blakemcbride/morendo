@@ -315,6 +315,33 @@ public class Rete implements PropertyChangeListener, CompilerListener {
         }
     }
 
+    /**
+     * How deep eval and batch may nest ({@code -Dmorendo.source.limit=<n>}, default 500). Source
+     * that evaluates or loads itself without end used up the heap before the stack, which ended the
+     * shell with OutOfMemoryError.
+     */
+    public static final int SOURCE_LIMIT = Integer.getInteger("morendo.source.limit", 500);
+
+    private int sourceDepth = 0;
+
+    /**
+     * Called before CLIPS source is read inside a running call (eval, batch); {@link #leaveSource}
+     * must follow in a finally block.
+     *
+     * @throws SourceNestingException at the limit
+     */
+    public void enterSource(String what) {
+        if (this.sourceDepth >= SOURCE_LIMIT) {
+            throw new SourceNestingException(
+                    what + " is nested " + this.sourceDepth + " deep: endless recursion?");
+        }
+        this.sourceDepth++;
+    }
+
+    public void leaveSource() {
+        this.sourceDepth--;
+    }
+
     /** Templates worked out from the rules, as CLIPS text; clearAll defines them again. */
     private final List<String> derivedTemplates = new ArrayList<>();
 

@@ -28,6 +28,7 @@ import org.morendo.rete.Function;
 import org.morendo.rete.Parameter;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnVector;
+import org.morendo.rete.SourceNestingException;
 import org.morendo.rete.ValueParam;
 import org.morendo.rete.ValueType;
 import org.morendo.rete.util.IOUtilities;
@@ -108,6 +109,16 @@ public class BatchFunction implements Function {
      */
     public boolean parse(
             Rete engine, InputStream ins, DefaultReturnVector rv, boolean continueOnError) {
+        engine.enterSource("batch");
+        try {
+            return parseSource(engine, ins, rv, continueOnError);
+        } finally {
+            engine.leaveSource();
+        }
+    }
+
+    private boolean parseSource(
+            Rete engine, InputStream ins, DefaultReturnVector rv, boolean continueOnError) {
         boolean complete = true;
         CLIPSParser parser = new CLIPSParser(engine, ins);
         // (exit) in the file closes the engine
@@ -146,7 +157,8 @@ public class BatchFunction implements Function {
     }
 
     private static void report(Rete engine, RuntimeException e, boolean continueOnError) {
-        if (!continueOnError || engine.isClosed()) {
+        // a file that loads itself ends at every level, not only the innermost
+        if (!continueOnError || engine.isClosed() || e instanceof SourceNestingException) {
             throw e;
         }
         engine.writeMessage(

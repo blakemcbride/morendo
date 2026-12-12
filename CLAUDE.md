@@ -191,6 +191,8 @@ operations (`batch`, `build`, `eval`, `deftemplate`, `defrule`, `fire`, `assert`
   ends the rule's remaining actions). The loop specification `(?i 1 10)` / `(?x <list>)` is
   parsed by `valueParams` as a `FunctionParam2` named `bind` whose first parameter is the
   variable name. `-Dmorendo.loop.limit=<n>` caps the turns of any loop.
+  `eval` and `batch` nest at most `Rete.SOURCE_LIMIT` deep (`-Dmorendo.source.limit=<n>`, default
+  500; `Rete.enterSource`/`leaveSource`), so source that evaluates or loads itself ends in an error.
 - A slot value in `assert`/`modify`/`duplicate` may be a `FunctionParam2`, evaluated by
   `Deftemplate.createFact` and `Deffact.updateSlots`/`cloneFact` (`Deffact.callValue` adapts a
   list result to a multislot). A deffunction body is a list of expressions run by
