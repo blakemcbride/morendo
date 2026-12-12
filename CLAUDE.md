@@ -219,7 +219,7 @@ takes the value away (`Scope.unbind`).
 
 Text -> `CLIPSParser` (JavaCC) -> builds `Defrule`/`Defquery`/`GraphQuery`/`Deftemplate`/`Defcube` objects
 or `Function` + `Parameter[]` calls -> executed against `Rete`. The shell (`shell/Shell`, JLine
-line editing, collects input until the parentheses balance) does not call the parser directly: it
+line editing on a terminal and plain reading of piped input, collects input until the parentheses balance) does not call the parser directly: it
 sends each expression through a `StringChannel` on `messagerouter/MessageRouter`, whose daemon
 command thread takes it from a blocking queue, hands it to `CLIPSInterpreter`, and posts
 `MessageEvent`s (COMMAND, ENGINE output, RESULT or ERROR) that the channel reads back. The

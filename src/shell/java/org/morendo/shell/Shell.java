@@ -30,6 +30,7 @@ import org.morendo.rete.DefaultReturnVector;
 import org.morendo.rete.Rete;
 import org.morendo.rete.ReturnValue;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -66,7 +67,7 @@ public class Shell {
         System.out.println(Constants.PROJECT_MESSAGE);
         System.out.println(Constants.SHELL_MESSAGE);
         try (Terminal terminal = TerminalBuilder.builder().system(true).dumb(true).build()) {
-            LineReader reader = lineReader(terminal);
+            Lines reader = lines(terminal);
             // (readline t) and (read t) inside a command take the next line typed here
             engine.setInputSupplier(
                     () -> {
@@ -128,6 +129,52 @@ public class Shell {
                     "[ERROR] the input ended inside an expression: "
                             + (text.length() > 60 ? text.substring(0, 60) + "..." : text));
         }
+    }
+
+    /** Where the shell's lines come from. */
+    private interface Lines {
+        /** The next line, after the prompt; EndOfFileException when there is none. */
+        String readLine(String prompt);
+    }
+
+    /**
+     * The lines of a terminal, with JLine's editing and history, or of input that is not one (a
+     * pipe or a file), read as they are. JLine's editor is made for typing: it copies its buffer
+     * for every character, and a piped line of a megabyte ended the shell with OutOfMemoryError.
+     */
+    private static Lines lines(Terminal terminal) {
+        String type = terminal.getType();
+        if (type == null || !type.startsWith(Terminal.TYPE_DUMB)) {
+            LineReader editor = lineReader(terminal);
+            return editor::readLine;
+        }
+        BufferedReader input = new BufferedReader(terminal.reader());
+        return prompt -> {
+            System.out.print(prompt);
+            System.out.flush();
+            StringBuilder line = new StringBuilder();
+            try {
+                int c;
+                while ((c = input.read()) >= 0) {
+                    if (c == '\n') {
+                        int last = line.length() - 1;
+                        if (last >= 0 && line.charAt(last) == '\r') {
+                            line.setLength(last);
+                        }
+                        return line.toString();
+                    }
+                    line.append((char) c);
+                }
+            } catch (IOException e) {
+                // the input is gone: as its end
+            }
+            // a last line with no line end goes with the end of the input, as JLine reports it
+            EndOfFileException end = new EndOfFileException();
+            if (line.length() > 0) {
+                end.partialLine(line.toString());
+            }
+            throw end;
+        };
     }
 
     /**

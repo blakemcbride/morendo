@@ -953,4 +953,48 @@ public class Bugs04Test {
             engine.close();
         }
     }
+
+    // ---- 7.1: a very long line piped into the shell
+
+    @Test
+    public void theShellTakesAVeryLongPipedLine(@TempDir Path dir) throws Exception {
+        Path input = dir.resolve("big.clp");
+        StringBuilder list = new StringBuilder("(printout t (length$ (create$");
+        for (int i = 0; i < 150000; i++) {
+            list.append(' ').append(i);
+        }
+        Files.writeString(input, list + ")) crlf)\n(printout t \"done\" crlf)");
+        Path output = dir.resolve("out.txt");
+        // the classes the tests run with: the launcher gives them to a class loader of its own
+        String classPath = System.getProperty("java.class.path");
+        if (getClass().getClassLoader() instanceof java.net.URLClassLoader loader) {
+            StringBuilder paths = new StringBuilder();
+            for (java.net.URL url : loader.getURLs()) {
+                paths.append(Path.of(url.toURI())).append(java.io.File.pathSeparator);
+            }
+            classPath = paths + classPath;
+        }
+        Process shell =
+                new ProcessBuilder(
+                                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                "-Xmx256m",
+                                "-cp",
+                                classPath,
+                                "org.morendo.Morendo",
+                                "-shell")
+                        .redirectInput(input.toFile())
+                        .redirectErrorStream(true)
+                        .redirectOutput(output.toFile())
+                        .start();
+        try {
+            assertTrue(shell.waitFor(120, java.util.concurrent.TimeUnit.SECONDS), "still running");
+        } finally {
+            shell.destroyForcibly();
+        }
+        String printed = Files.readString(output);
+        assertEquals(0, shell.exitValue(), printed);
+        // the editor copied its buffer for every character: OutOfMemoryError
+        assertTrue(printed.contains("Morendo> 150000"), printed);
+        assertTrue(printed.strip().endsWith("Morendo> done"), printed);
+    }
 }
